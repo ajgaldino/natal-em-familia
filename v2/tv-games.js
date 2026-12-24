@@ -3197,7 +3197,7 @@
     }
 
     function playNumberCard(num) {
-      if (state.pendingAttack) return;
+      if (state.pendingAttack || state.finishOrder.length >= couples.length) return;
       var activeCouple = couples[state.turnIdx];
       if (isFinished(activeCouple.id)) {
         advanceTurn(1);
@@ -3237,7 +3237,16 @@
         var medal = place === 1 ? '🥇' : place === 2 ? '🥈' : '🥉';
         playFanfare();
         if (api.launchConfetti) api.launchConfetti();
-        state.toastMsg = medal + ' ' + activeCouple.emoji + ' ' + activeCouple.name + ' ZEROU o tabuleiro e fechou em ' + place + 'º lugar!';
+        var remaining = couples.filter(function (c) { return !isFinished(c.id); });
+        if (remaining.length === 1) {
+          var lastCouple = remaining[0];
+          state.finishOrder.push(lastCouple.id);
+          var lastPlace = state.finishOrder.length;
+          var lastMedal = lastPlace === 3 ? '🥉' : lastPlace + 'º';
+          state.toastMsg = medal + ' ' + activeCouple.emoji + ' ' + activeCouple.name + ' fechou em ' + place + 'º lugar! ' + lastMedal + ' ' + lastCouple.emoji + ' ' + lastCouple.name + ' fica automaticamente em ' + lastPlace + 'º — Corrida finalizada!';
+        } else {
+          state.toastMsg = medal + ' ' + activeCouple.emoji + ' ' + activeCouple.name + ' ZEROU o tabuleiro e fechou em ' + place + 'º lugar!';
+        }
       } else {
         playSuccess();
         state.toastMsg = activeCouple.emoji + ' ' + activeCouple.name + ' riscou +' + num + ' traços! (Faltam ' + (state.totalDashes - newDone) + ')';
@@ -3248,6 +3257,7 @@
     }
 
     function playActionCard(action) {
+      if (state.finishOrder.length >= couples.length) return;
       var activeCouple = couples[state.turnIdx];
       if (action === 'skip') {
         saveSnapshot();
@@ -3301,7 +3311,7 @@
         var finIdx = state.finishOrder.indexOf(c.id);
         var isActive = !allFinished && idx === state.turnIdx && finIdx === -1;
         var badge = finIdx !== -1
-          ? (finIdx === 0 ? '🥇 1º' : finIdx === 1 ? '🥈 2º' : '🥉 3º')
+          ? (finIdx === 0 ? '🥇 1º' : finIdx === 1 ? '🥈 2º' : '🥉 3º' + (done < state.totalDashes ? ' (' + done + '/' + state.totalDashes + ')' : ''))
           : done + '/' + state.totalDashes + ' (-' + left + ')';
 
         var dashesHtml = '';
@@ -3322,16 +3332,17 @@
         );
       }).join('');
 
+      var disabledAttr = allFinished ? ' disabled' : '';
       var numColors = ['u-red', 'u-blue', 'u-green', 'u-yellow'];
       var numCardsHtml = '';
       for (var n = 0; n <= 9; n++) {
-        numCardsHtml += '<button class="uno-card-btn ' + numColors[n % 4] + '" type="button" data-uno-num="' + n + '">' + n + '</button>';
+        numCardsHtml += '<button class="uno-card-btn ' + numColors[n % 4] + '" type="button" data-uno-num="' + n + '"' + disabledAttr + '>' + n + '</button>';
       }
       var actionCardsHtml = (
-        '<button class="uno-card-btn u-dark" type="button" data-uno-act="skip">⊘ Bloq</button>' +
-        '<button class="uno-card-btn u-dark" type="button" data-uno-act="reverse">⇄ Inv</button>' +
-        '<button class="uno-card-btn u-dark" type="button" data-uno-act="plus2">+2</button>' +
-        '<button class="uno-card-btn u-dark" type="button" data-uno-act="plus4">+4</button>'
+        '<button class="uno-card-btn u-dark" type="button" data-uno-act="skip"' + disabledAttr + '>⊘ Bloq</button>' +
+        '<button class="uno-card-btn u-dark" type="button" data-uno-act="reverse"' + disabledAttr + '>⇄ Inv</button>' +
+        '<button class="uno-card-btn u-dark" type="button" data-uno-act="plus2"' + disabledAttr + '>+2</button>' +
+        '<button class="uno-card-btn u-dark" type="button" data-uno-act="plus4"' + disabledAttr + '>+4</button>'
       );
 
       var attackHtml = '';
@@ -3356,7 +3367,7 @@
               '<option value="48" ' + (state.totalDashes === 48 ? 'selected' : '') + '>48 traços (Original)</option>' +
               '<option value="64" ' + (state.totalDashes === 64 ? 'selected' : '') + '>64 traços (Longa)</option>' +
             '</select></div>' +
-            '<button id="uno-random" class="btn btn-sm" type="button">' + ic('shuffle', 14) + ' Sortear Carta (1–9)</button>' +
+            '<button id="uno-random" class="btn btn-sm" type="button"' + disabledAttr + '>' + ic('shuffle', 14) + ' Sortear Carta (1–9)</button>' +
             '<button id="uno-undo" class="btn btn-sm btn-ghost" type="button" ' + (!state.history.length ? 'disabled' : '') + '>' + ic('undo', 14) + ' Desfazer</button>' +
           '</div>' +
           '<div class="milestone-note">' +
