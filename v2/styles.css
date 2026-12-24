@@ -2422,6 +2422,69 @@ body.tv-mode .game-title {
   text-align: center;
 }
 
+.cb-tie-section {
+  margin: 14px 0;
+  padding: 14px;
+  border-radius: var(--radius-md);
+  background: var(--red-soft);
+  border: 1.5px solid rgba(140, 45, 59, 0.35);
+}
+
+.cb-tie-section.resolved {
+  background: var(--bg-inset);
+  border-color: var(--green-bright);
+}
+
+.cb-tie-head {
+  margin-bottom: 10px;
+}
+
+.cb-tie-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.85rem;
+  font-weight: 700;
+  color: var(--red);
+}
+
+.cb-tie-badge.resolved {
+  color: var(--green-bright);
+}
+
+.cb-tie-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+
+.cb-tie-actions-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+
+.cb-tie-step-note {
+  font-size: 0.84rem;
+  color: var(--text-muted);
+}
+
+.cb-quick-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+
+@media (max-width: 640px) {
+  .cb-quick-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
 /* Turn Spotlight Banner */
 .turn-spotlight {
   max-width: 680px;
