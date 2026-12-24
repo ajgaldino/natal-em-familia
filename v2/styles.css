@@ -2325,6 +2325,78 @@ body.tv-mode .game-title {
   text-align: center;
 }
 
+.cb-matches-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-bottom: 14px;
+}
+
+.bracket-draw-btn {
+  padding: 8px 12px;
+  border-radius: 8px;
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-inset);
+  color: var(--text-muted);
+  font-family: inherit;
+  font-size: 0.78rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: border-color 0.15s ease, background 0.15s ease, color 0.15s ease;
+}
+
+.bracket-draw-btn:hover {
+  border-color: var(--gold);
+  color: var(--text-main);
+}
+
+.bracket-draw-btn.picked {
+  background: var(--gold-soft);
+  border-color: var(--gold);
+  color: var(--gold);
+}
+
+.cb-boards-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 1px dashed var(--border-subtle);
+  font-size: 0.78rem;
+  color: var(--text-muted);
+}
+
+.cb-boards-label {
+  font-weight: 600;
+}
+
+.cb-mini-counter {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  background: var(--bg-inset);
+  border: 1px solid var(--border-subtle);
+  border-radius: 999px;
+  padding: 2px 8px;
+}
+
+.cb-mini-counter strong {
+  min-width: 14px;
+  text-align: center;
+  color: var(--text-main);
+}
+
+.cb-clock {
+  font-family: 'Playfair Display', Georgia, serif;
+  font-size: 1.15rem;
+  font-weight: 800;
+  color: var(--gold);
+  min-width: 52px;
+  text-align: center;
+}
+
 /* Turn Spotlight Banner */
 .turn-spotlight {
   max-width: 680px;

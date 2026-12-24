@@ -246,6 +246,7 @@
       'race-timer-tv': 'clock',
       'uno-race-tv': 'cards',
       'bracket-tv': 'swords',
+      'couple-bracket-tv': 'swords',
       'mimica-tv': 'theater',
       'attempts-tv': 'target',
       'back-draw-tv': 'palette'
@@ -508,8 +509,8 @@
               ? '<button class="btn btn-gold btn-sm" type="button" data-action="open-cup-memory" data-game="' + escapeHtml(game.id) + '">' + ic('cup', 14) + ' Jogar Digital</button>'
               : game.interactiveGame === 'race-timer-tv'
                 ? '<button class="btn btn-gold btn-sm" type="button" data-action="open-tv-game" data-tv-type="race-timer-tv" data-game="' + escapeHtml(game.id) + '">' + ic('timer', 14) + ' Cronômetro TV</button>'
-                : game.interactiveGame === 'bracket-tv'
-                  ? '<button class="btn btn-gold btn-sm" type="button" data-action="open-tv-game" data-tv-type="bracket-tv" data-game="' + escapeHtml(game.id) + '">' + ic('swords', 14) + ' Chaves na TV</button>'
+                : (game.interactiveGame === 'bracket-tv' || game.interactiveGame === 'couple-bracket-tv')
+                  ? '<button class="btn btn-gold btn-sm" type="button" data-action="open-tv-game" data-tv-type="' + escapeHtml(game.interactiveGame) + '" data-game="' + escapeHtml(game.id) + '">' + ic('swords', 14) + ' Chaves na TV</button>'
                   : game.interactiveGame === 'attempts-tv'
                     ? '<button class="btn btn-gold btn-sm" type="button" data-action="open-tv-game" data-tv-type="attempts-tv" data-game="' + escapeHtml(game.id) + '">' + ic('target', 14) + ' Tentativas TV</button>'
                     : game.interactiveGame
