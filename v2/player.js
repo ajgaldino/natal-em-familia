@@ -412,6 +412,9 @@
       var sKey = g.roundKey || ('st-' + g.coupleId + '-' + g.qStep);
       var myVote = state.sentByRound[sKey];
       var members = g.members || ['Pessoa 1', 'Pessoa 2'];
+      var voteLabel = function (idx) {
+        return idx === 2 ? 'Nenhum dos dois' : (members[idx] || '');
+      };
       return (
         '<div class="player-card">' +
           '<div class="turn-spotlight-eyebrow">Voto Secreto • Pergunta ' + ((g.qStep || 0) + 1) + ' de ' + (g.totalQ || 7) + '</div>' +
@@ -426,7 +429,10 @@
               );
             }).join('') +
           '</div>' +
-          (myVote ? '<div class="tv-feedback" style="margin-top:12px;">Voto secreto enviado: <strong>' + escapeHtml(members[myVote.value]) + '</strong></div>' : '') +
+          '<button class="btn player-big-btn ' + (myVote && myVote.value === 2 ? 'btn-gold' : 'btn-ghost') + '" type="button" data-st-vote="2" style="width:100%;margin-top:10px;">' +
+            ic('ban', 16) + ' Nenhum dos dois' +
+          '</button>' +
+          (myVote ? '<div class="tv-feedback" style="margin-top:12px;">Voto secreto enviado: <strong>' + escapeHtml(voteLabel(myVote.value)) + '</strong></div>' : '') +
         '</div>'
       );
     }

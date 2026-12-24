@@ -2565,6 +2565,9 @@
           );
         } else {
           var stMembers = getCoupleMembers(currentCouple);
+          var voteLabel = function (idx) {
+            return idx === 2 ? 'Nenhum dos dois' : (stMembers[idx] || '');
+          };
           var sKey = currentCouple.id + ':' + state.qStep;
           var votesObj = state.phoneVotes[sKey] || {};
           var v0 = votesObj[0];
@@ -2572,8 +2575,8 @@
           var bothVoted = v0 !== undefined && v1 !== undefined;
           var voteStripHtml = (
             '<div class="live-votes-strip">' +
-              '<span class="live-vote-pill ' + (v0 !== undefined ? 'voted' : '') + '">' + escapeHtml(stMembers[0]) + ': ' + (bothVoted ? '<strong>' + escapeHtml(stMembers[v0]) + '</strong>' : (v0 !== undefined ? 'Votou!' : 'Aguardando...')) + '</span>' +
-              '<span class="live-vote-pill ' + (v1 !== undefined ? 'voted' : '') + '">' + escapeHtml(stMembers[1]) + ': ' + (bothVoted ? '<strong>' + escapeHtml(stMembers[v1]) + '</strong>' : (v1 !== undefined ? 'Votou!' : 'Aguardando...')) + '</span>' +
+              '<span class="live-vote-pill ' + (v0 !== undefined ? 'voted' : '') + '">' + escapeHtml(stMembers[0]) + ': ' + (bothVoted ? '<strong>' + escapeHtml(voteLabel(v0)) + '</strong>' : (v0 !== undefined ? 'Votou!' : 'Aguardando...')) + '</span>' +
+              '<span class="live-vote-pill ' + (v1 !== undefined ? 'voted' : '') + '">' + escapeHtml(stMembers[1]) + ': ' + (bothVoted ? '<strong>' + escapeHtml(voteLabel(v1)) + '</strong>' : (v1 !== undefined ? 'Votou!' : 'Aguardando...')) + '</span>' +
             '</div>' +
             (bothVoted
               ? '<div class="emoji-answer-box" style="margin-bottom:10px;">' + (v0 === v1 ? ic('check-circle', 16) + ' DEU MATCH NO CELULAR!' : ic('x-circle', 16) + ' NÃO COMBINOU NO CELULAR!') + '</div>'
