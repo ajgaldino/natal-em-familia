@@ -405,21 +405,22 @@ window.NATAL_DEFAULTS = {
       time: '13:45',
       duration: '20 min',
       timerSeconds: 60,
+      interactiveGame: 'quiques-tv',
       title: 'Desafio dos Quiques (1 a 10)',
-      category: 'Instagram',
+      category: 'Instagram + TV',
       pointsPreset: [30, 20, 10],
-      scoringNote: 'Cada papel conquistado (1 a 10) soma o valor dele na rodada; ao final, aplique 30 / 20 / 10 pelo pódio ou lance a pontuação exata conquistada.',
-      description: 'Inspirado no Reels (@moja_fam): os 3 casais se revezam arremessando a bolinha de pingue-pongue pela mesa tentando acertar o número exato de quiques dos papéis de 1 a 10 ainda disponíveis.',
+      scoringNote: '2 rodadas na TV (Homens × Homens e Mulheres × Mulheres)! Cada cartão (1 a 10) soma o valor dele e o painel soma os pontos do casal para o pódio (30 / 20 / 10).',
+      description: 'Inspirado no Reels (@moja_fam): dividido em 2 rodadas — primeiro os Homens disputam os cartões de 1 a 10, depois as Mulheres disputam novamente os cartões de 1 a 10 — e no final soma tudo para o casal!',
       rules: [
-        'Cole 10 post-its numerados de 1 a 10 lado a lado na borda da mesa.',
-        'Os 3 casais jogam em rodízio (alternando quem do casal arremessa a cada turno), lançando a bolinha do outro lado da mesa.',
-        'Conte exatamente quantas vezes a bolinha quica na mesa antes de cair da borda.',
-        'Se quicar N vezes (de 1 a 10) e o papel #N ainda estiver na mesa, o casal recolhe o papel e soma N pontos.',
-        'Se o número já tiver sido pego ou passar de 10 quiques (ex: 11), não pontua e passa a vez. O jogo termina quando todos os 10 números forem pegos.'
+        'Cole os 10 cartões/post-its numerados de 1 a 10 lado a lado na borda da mesa.',
+        'Rodada 1 (Homens × Homens): os 3 homens se revezam lançando a bolinha pela mesa. Ao acertar N quiques e o cartão #N estiver livre, ele pega o cartão e marca na TV.',
+        'Rodada 2 (Mulheres × Mulheres): devolva os 10 cartões para a mesa e repita a disputa só entre as 3 mulheres!',
+        'Se o número já tiver sido pego ou passar de 10 quiques, errou e passa a vez ("Errou / Passar a Vez" na TV).',
+        'Ao final das duas rodadas, a TV soma os pontos do homem + mulher de cada casal e exibe o Pódio Final!'
       ],
       materials: [
         'Mesa retangular livre',
-        '10 post-its numerados de 1 a 10 + fita adesiva',
+        '10 post-its ou cartões impressos de 1 a 10 + fita adesiva',
         '3 bolinhas de pingue-pongue'
       ],
       referenceUrl: 'https://www.instagram.com/p/DgF1MStPyGq/'

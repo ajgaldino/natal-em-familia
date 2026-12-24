@@ -6291,6 +6291,419 @@
     render();
   }
 
+  // =========================================================
+  // 14. DESAFIO DOS QUIQUES (1 A 10) — HOMENS x HOMENS + MULHERES x MULHERES
+  // =========================================================
+  function mountQuiquesTV(body, gameId) {
+    var api = getAPI();
+    var couples = api.getCouples();
+    var game = api.getGameById(gameId);
+    var storageKey = 'natal_v2_quiques_' + gameId;
+
+    function loadState() {
+      try {
+        var raw = localStorage.getItem(storageKey);
+        if (raw) {
+          var parsed = JSON.parse(raw);
+          if (parsed && typeof parsed === 'object') {
+            return {
+              round: parsed.round === 'women' || parsed.round === 'podium' ? parsed.round : 'men',
+              turnIdx: Number(parsed.turnIdx) || 0,
+              swapped: parsed.swapped || {},
+              menCards: parsed.menCards || {},
+              womenCards: parsed.womenCards || {}
+            };
+          }
+        }
+      } catch (e) {}
+      return { round: 'men', turnIdx: 0, swapped: {}, menCards: {}, womenCards: {} };
+    }
+
+    var persisted = loadState();
+    var state = {
+      round: persisted.round,
+      turnIdx: persisted.turnIdx % couples.length,
+      swapped: persisted.swapped,
+      menCards: persisted.menCards,
+      womenCards: persisted.womenCards,
+      history: []
+    };
+
+    function saveState() {
+      try {
+        localStorage.setItem(storageKey, JSON.stringify({
+          round: state.round,
+          turnIdx: state.turnIdx,
+          swapped: state.swapped,
+          menCards: state.menCards,
+          womenCards: state.womenCards
+        }));
+      } catch (e) {}
+    }
+
+    function saveSnapshot() {
+      state.history.push(JSON.stringify({
+        round: state.round,
+        turnIdx: state.turnIdx,
+        menCards: state.menCards,
+        womenCards: state.womenCards
+      }));
+      if (state.history.length > 40) state.history.shift();
+    }
+
+    function getMemberName(couple, groupIdx) {
+      var members = getCoupleMembers(couple);
+      var idx = state.swapped[couple.id] ? (groupIdx === 0 ? 1 : 0) : groupIdx;
+      return members[idx];
+    }
+
+    function countClaimed(map) {
+      var c = 0;
+      for (var n = 1; n <= 10; n++) {
+        if (map[n]) c += 1;
+      }
+      return c;
+    }
+
+    function computeRanking() {
+      var list = couples.map(function (c) {
+        var menPts = 0;
+        var womenPts = 0;
+        var menList = [];
+        var womenList = [];
+        var highest = 0;
+        for (var n = 1; n <= 10; n++) {
+          if (state.menCards[n] === c.id) {
+            menPts += n;
+            menList.push(n);
+            if (n > highest) highest = n;
+          }
+          if (state.womenCards[n] === c.id) {
+            womenPts += n;
+            womenList.push(n);
+            if (n > highest) highest = n;
+          }
+        }
+        var total = menPts + womenPts;
+        var cardCount = menList.length + womenList.length;
+        return {
+          couple: c,
+          menPts: menPts,
+          womenPts: womenPts,
+          menList: menList,
+          womenList: womenList,
+          total: total,
+          score: total,
+          cardCount: cardCount,
+          highestCard: highest,
+          tieKey: [total, cardCount, highest].join(':')
+        };
+      });
+
+      list.sort(function (a, b) {
+        if (b.total !== a.total) return b.total - a.total;
+        if (b.cardCount !== a.cardCount) return b.cardCount - a.cardCount;
+        return b.highestCard - a.highestCard;
+      });
+
+      for (var i = 0; i < list.length; i++) {
+        if (i > 0 && list[i].tieKey === list[i - 1].tieKey) {
+          list[i].rank = list[i - 1].rank;
+        } else {
+          list[i].rank = i + 1;
+        }
+      }
+      return list;
+    }
+
+    function render() {
+      var menDone = countClaimed(state.menCards);
+      var womenDone = countClaimed(state.womenCards);
+      var ranked = computeRanking();
+      var groupIdx = state.round === 'women' ? 1 : 0;
+      var activeMap = state.round === 'women' ? state.womenCards : state.menCards;
+      var activeCouple = couples[state.turnIdx] || couples[0];
+      var activeName = getMemberName(activeCouple, groupIdx);
+
+      var stepperHtml = (
+        '<div class="cm-stepper" style="grid-template-columns:repeat(3,minmax(0,1fr));margin-bottom:12px;">' +
+          '<button class="cm-step-pill ' + (state.round === 'men' ? 'current' : (menDone === 10 ? 'cleared' : '')) + '" type="button" data-qq-round="men" style="cursor:pointer;">' +
+            '<strong>1. Homens × Homens</strong>' + menDone + '/10 cartões' +
+          '</button>' +
+          '<button class="cm-step-pill ' + (state.round === 'women' ? 'current' : (womenDone === 10 ? 'cleared' : '')) + '" type="button" data-qq-round="women" style="cursor:pointer;">' +
+            '<strong>2. Mulheres × Mulheres</strong>' + womenDone + '/10 cartões' +
+          '</button>' +
+          '<button class="cm-step-pill ' + (state.round === 'podium' ? 'current' : (menDone === 10 && womenDone === 10 ? 'cleared' : '')) + '" type="button" data-qq-round="podium" style="cursor:pointer;">' +
+            '<strong>3. Pódio (Soma Casal)</strong>' + (menDone === 10 && womenDone === 10 ? 'Pronto ✓' : 'Ranking') +
+          '</button>' +
+        '</div>'
+      );
+
+      var swapStrip = (
+        '<div class="bracket-swap-strip">' +
+          '<span><strong>Integrantes nas rodadas:</strong></span>' +
+          couples.map(function (c) {
+            return (
+              '<button class="btn btn-sm btn-ghost" type="button" data-qq-swap="' + escapeHtml(c.id) + '" title="Inverter Homem/Mulher deste casal">' +
+                coupleEmblem(c, 'sm') + ' ' + ic('male', 13) + ' ' + escapeHtml(getMemberName(c, 0)) + ' / ' + ic('female', 13) + ' ' + escapeHtml(getMemberName(c, 1)) + ' ⇄' +
+              '</button>'
+            );
+          }).join('') +
+        '</div>'
+      );
+
+      var stageHtml = '';
+      var syncStatus = '';
+
+      if (state.round === 'podium') {
+        syncStatus = 'Pódio Final — Desafio dos Quiques!';
+        var preset = [30, 20, 10];
+        var podiumHtml = ranked.map(function (item, idx) {
+          var pts = idx > 0 && item.tieKey === ranked[idx - 1].tieKey ? (preset[idx - 1] || 0) : (preset[idx] || 0);
+          return (
+            '<div class="podium-col ' + (item.rank === 1 ? 'first' : '') + '">' +
+              '<div class="podium-medal">' + medalBadge(item.rank) + '</div>' +
+              '<div class="podium-name" style="display:flex;align-items:center;justify-content:center;gap:6px;">' + coupleEmblem(item.couple, 'sm') + ' <span>' + escapeHtml(item.couple.name) + '</span></div>' +
+              '<div class="podium-pts">' + item.total + ' pts</div>' +
+              '<div class="couple-wins">H: ' + item.menPts + ' pts • M: ' + item.womenPts + ' pts (' + item.cardCount + ' cartões)<br /><strong>+' + pts + ' pts no Geral</strong></div>' +
+            '</div>'
+          );
+        }).join('');
+
+        var tableHtml = (
+          '<div class="cb-table-wrap">' +
+            '<table class="cb-standings-table">' +
+              '<thead><tr>' +
+                '<th>#</th>' +
+                '<th>Casal</th>' +
+                '<th>Homens</th>' +
+                '<th>Mulheres</th>' +
+                '<th>Cartões</th>' +
+                '<th>Total</th>' +
+              '</tr></thead>' +
+              '<tbody>' +
+                ranked.map(function (item) {
+                  return (
+                    '<tr>' +
+                      '<td><strong>' + item.rank + 'º</strong></td>' +
+                      '<td><span style="display:inline-flex;align-items:center;gap:6px;">' + coupleEmblem(item.couple, 'sm') + ' ' + escapeHtml(item.couple.name) + '</span></td>' +
+                      '<td>' + item.menPts + ' pts <span style="color:var(--text-muted);font-size:0.74rem;">(' + (item.menList.length ? item.menList.join(',') : '—') + ')</span></td>' +
+                      '<td>' + item.womenPts + ' pts <span style="color:var(--text-muted);font-size:0.74rem;">(' + (item.womenList.length ? item.womenList.join(',') : '—') + ')</span></td>' +
+                      '<td>' + item.cardCount + '</td>' +
+                      '<td><strong>' + item.total + ' pts</strong></td>' +
+                    '</tr>'
+                  );
+                }).join('') +
+              '</tbody>' +
+            '</table>' +
+          '</div>'
+        );
+
+        stageHtml = (
+          '<div class="tv-stage-box">' +
+            '<div class="tv-round-bar-head" style="margin-bottom:10px;">' +
+              '<h4>Pódio Final — Soma Homens + Mulheres</h4>' +
+              '<div class="cm-round-btns">' +
+                '<button id="qq-apply-podium" class="btn btn-sm btn-gold" type="button">' + ic('trophy', 14) + ' Aplicar Pódio (30/20/10)</button>' +
+                '<button id="qq-apply-exact" class="btn btn-sm" type="button">' + ic('plus', 14) + ' Lançar Pontos Exatos</button>' +
+              '</div>' +
+            '</div>' +
+            tableHtml +
+            '<div class="podium-grid">' + podiumHtml + '</div>' +
+            '<div id="qq-fb" class="tv-feedback hidden"></div>' +
+          '</div>'
+        );
+      } else {
+        var roundTitle = state.round === 'men' ? 'Rodada 1 • Homens × Homens' : 'Rodada 2 • Mulheres × Mulheres';
+        var roundDone = state.round === 'men' ? menDone : womenDone;
+        syncStatus = roundTitle + ': ' + activeName + ' (' + activeCouple.name + ')';
+
+        var cardsHtml = '';
+        for (var n = 1; n <= 10; n++) {
+          var ownerId = activeMap[n];
+          var owner = ownerId ? couples.find(function (c) { return c.id === ownerId; }) : null;
+          var ownerName = owner ? getMemberName(owner, groupIdx) : '';
+          cardsHtml += (
+            '<button class="qq-card-btn ' + (owner ? 'claimed' : '') + '" type="button" data-qq-card="' + n + '"' + (owner ? ' style="--couple-color:' + escapeHtml(owner.color) + '"' : '') + '>' +
+              '<span class="qq-card-num">' + n + '</span>' +
+              (owner
+                ? '<span class="qq-card-owner">' + coupleEmblem(owner, 'sm') + ' ' + escapeHtml(ownerName) + '</span>'
+                : '<span class="qq-card-pts">+' + n + ' pts</span>') +
+            '</button>'
+          );
+        }
+
+        var nextRoundBtn = state.round === 'men'
+          ? '<button class="btn btn-sm btn-gold" type="button" data-qq-round="women">' + ic('arrow-right', 14) + ' Ir para Rodada 2: Mulheres × Mulheres</button>'
+          : '<button class="btn btn-sm btn-gold" type="button" data-qq-round="podium">' + ic('trophy', 14) + ' Ver Pódio Final (Soma do Casal)</button>';
+
+        stageHtml = (
+          '<div class="tv-stage-box">' +
+            renderTurnBanner({
+              eyebrow: roundTitle + ' • ' + roundDone + '/10 cartões pegos',
+              personName: activeName,
+              couple: activeCouple,
+              compact: true
+            }) +
+            '<div class="qq-cards-grid">' + cardsHtml + '</div>' +
+            '<div class="cb-stage-nav">' +
+              '<div class="cm-round-btns">' +
+                '<button id="qq-miss" class="btn btn-sm" type="button">' + ic('skip-forward', 14) + ' Errou / Passar a Vez</button>' +
+                '<button id="qq-undo" class="btn btn-sm btn-ghost" type="button" ' + (!state.history.length ? 'disabled' : '') + '>' + ic('undo', 14) + ' Desfazer</button>' +
+              '</div>' +
+              nextRoundBtn +
+            '</div>' +
+          '</div>'
+        );
+      }
+
+      var pillsHtml = ranked.map(function (item, idx) {
+        var isTurn = state.round !== 'podium' && couples[state.turnIdx] && couples[state.turnIdx].id === item.couple.id;
+        return (
+          '<button class="tv-couple-pill ' + (isTurn ? 'has-val' : '') + '" type="button" data-qq-turn="' + couples.findIndex(function (c) { return c.id === item.couple.id; }) + '" style="cursor:pointer;text-align:center;">' +
+            '<div style="display:inline-flex;align-items:center;gap:6px;">' + coupleEmblem(item.couple, 'sm') + ' <strong>' + escapeHtml(item.couple.name) + '</strong></div><br />' +
+            'H: ' + item.menPts + ' + M: ' + item.womenPts + ' = <strong>' + item.total + ' pts</strong>' +
+          '</button>'
+        );
+      }).join('');
+
+      body.innerHTML = (
+        '<div class="tv-toolbar">' +
+          '<div class="milestone-note">Toque no cartão conquistado pelo jogador da vez (clique novamente para liberar).</div>' +
+          '<button id="qq-reset" class="btn btn-sm btn-ghost" type="button">' + ic('trash', 14) + ' Zerar Tudo</button>' +
+        '</div>' +
+        swapStrip +
+        stepperHtml +
+        stageHtml +
+        '<div class="tv-round-bar">' +
+          '<div class="tv-round-bar-head"><h4>Soma do Casal (clique no casal para passar a vez)</h4></div>' +
+          '<div class="tv-couple-pills">' + pillsHtml + '</div>' +
+        '</div>'
+      );
+
+      body.querySelectorAll('[data-qq-swap]').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          var cid = this.getAttribute('data-qq-swap');
+          state.swapped[cid] = !state.swapped[cid];
+          saveState();
+          render();
+        });
+      });
+
+      body.querySelectorAll('[data-qq-round]').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          state.round = this.getAttribute('data-qq-round');
+          state.turnIdx = 0;
+          saveState();
+          if (state.round === 'podium') {
+            playFanfare();
+            if (api.launchConfetti) api.launchConfetti();
+          }
+          render();
+        });
+      });
+
+      body.querySelectorAll('[data-qq-turn]').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          state.turnIdx = Number(this.getAttribute('data-qq-turn')) || 0;
+          saveState();
+          render();
+        });
+      });
+
+      body.querySelectorAll('[data-qq-card]').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          var n = Number(this.getAttribute('data-qq-card'));
+          var map = state.round === 'women' ? state.womenCards : state.menCards;
+          saveSnapshot();
+          if (map[n]) {
+            delete map[n];
+            playTick();
+          } else {
+            var curC = couples[state.turnIdx] || couples[0];
+            map[n] = curC.id;
+            state.turnIdx = (state.turnIdx + 1) % couples.length;
+            if (countClaimed(map) === 10) {
+              playFanfare();
+              if (api.launchConfetti) api.launchConfetti();
+            } else {
+              playSuccess();
+            }
+          }
+          saveState();
+          render();
+        });
+      });
+
+      var missBtn = document.getElementById('qq-miss');
+      if (missBtn) {
+        missBtn.addEventListener('click', function () {
+          saveSnapshot();
+          state.turnIdx = (state.turnIdx + 1) % couples.length;
+          playTick();
+          saveState();
+          render();
+        });
+      }
+
+      var undoBtn = document.getElementById('qq-undo');
+      if (undoBtn) {
+        undoBtn.addEventListener('click', function () {
+          if (!state.history.length) return;
+          var snap = JSON.parse(state.history.pop());
+          state.round = snap.round;
+          state.turnIdx = snap.turnIdx;
+          state.menCards = snap.menCards;
+          state.womenCards = snap.womenCards;
+          saveState();
+          render();
+        });
+      }
+
+      document.getElementById('qq-reset').addEventListener('click', function () {
+        state.round = 'men';
+        state.turnIdx = 0;
+        state.menCards = {};
+        state.womenCards = {};
+        state.history = [];
+        saveState();
+        render();
+      });
+
+      var applyPodBtn = document.getElementById('qq-apply-podium');
+      if (applyPodBtn) {
+        applyPodBtn.addEventListener('click', function () {
+          applyRankedPodium(gameId, computeRanking());
+          var fb = document.getElementById('qq-fb');
+          fb.textContent = 'Pódio (30/20/10) aplicado no Placar Geral!';
+          fb.classList.remove('hidden');
+        });
+      }
+
+      var applyExactBtn = document.getElementById('qq-apply-exact');
+      if (applyExactBtn) {
+        applyExactBtn.addEventListener('click', function () {
+          var map = {};
+          computeRanking().forEach(function (item) { map[item.couple.id] = item.total; });
+          api.applyGameScores(gameId, map, true);
+          var fb = document.getElementById('qq-fb');
+          fb.textContent = 'Pontos exatos (Homens + Mulheres) lançados no Placar Geral!';
+          fb.classList.remove('hidden');
+        });
+      }
+
+      syncGame({
+        type: 'spectator',
+        gameId: gameId,
+        title: game ? game.title : 'Desafio dos Quiques (1 a 10)',
+        activePersonName: syncStatus
+      });
+    }
+
+    activeCleanup = null;
+    render();
+  }
+
   // ---------- Dispatcher ----------
   function open(type, gameId) {
     cleanup();
@@ -6321,6 +6734,7 @@
     else if (type === 'uno-race-tv') mountUnoRace(bodyEl, gameId);
     else if (type === 'bracket-tv') mountBracketMatches(bodyEl, gameId);
     else if (type === 'couple-bracket-tv') mountCoupleBracket(bodyEl, gameId);
+    else if (type === 'quiques-tv') mountQuiquesTV(bodyEl, gameId);
     else if (type === 'mimica-tv') mountMimicaTV(bodyEl, gameId);
     else if (type === 'attempts-tv') mountAttemptsGame(bodyEl, gameId);
     else if (type === 'back-draw-tv') mountBackDrawTV(bodyEl, gameId);

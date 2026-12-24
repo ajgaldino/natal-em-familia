@@ -247,6 +247,7 @@
       'uno-race-tv': 'cards',
       'bracket-tv': 'swords',
       'couple-bracket-tv': 'swords',
+      'quiques-tv': 'target',
       'mimica-tv': 'theater',
       'attempts-tv': 'target',
       'back-draw-tv': 'palette'
