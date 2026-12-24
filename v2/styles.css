@@ -2485,6 +2485,94 @@ body.tv-mode .game-title {
   }
 }
 
+.cb-table-wrap {
+  margin-bottom: 12px;
+  overflow-x: auto;
+}
+
+.cb-standings-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.84rem;
+  background: var(--bg-surface);
+  border-radius: var(--radius-sm);
+  overflow: hidden;
+  border: 1px solid var(--border-subtle);
+}
+
+.cb-standings-table th,
+.cb-standings-table td {
+  padding: 7px 10px;
+  text-align: center;
+  border-bottom: 1px solid var(--border-subtle);
+  color: var(--text-main);
+}
+
+.cb-standings-table th:nth-child(2),
+.cb-standings-table td:nth-child(2) {
+  text-align: left;
+}
+
+.cb-standings-table th {
+  font-size: 0.72rem;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--text-dim);
+  background: var(--bg-inset);
+}
+
+.cb-standings-table tbody tr:last-child td {
+  border-bottom: none;
+}
+
+.cb-criteria-note {
+  margin-top: 6px;
+  font-size: 0.75rem;
+  color: var(--text-muted);
+}
+
+.cb-match-spotlight {
+  padding: 12px 14px;
+  border-radius: var(--radius-md);
+  background: var(--gold-soft);
+  border: 1.5px solid var(--border-gold);
+  margin-bottom: 12px;
+  text-align: center;
+}
+
+.cb-match-vs {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  margin-top: 6px;
+}
+
+.cb-match-team {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 1.08rem;
+  color: var(--text-main);
+}
+
+.cb-resting-note {
+  margin-top: 6px;
+  font-size: 0.78rem;
+  color: var(--text-muted);
+}
+
+.cb-stage-nav {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-top: 14px;
+  padding-top: 10px;
+  border-top: 1px dashed var(--border-subtle);
+}
+
 /* Turn Spotlight Banner */
 .turn-spotlight {
   max-width: 680px;

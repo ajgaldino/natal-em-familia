@@ -531,7 +531,7 @@ window.NATAL_DEFAULTS = {
       title: 'Super Jogo da Velha com UNO (9 Tabuleiros)',
       category: 'Instagram + TV',
       pointsPreset: [30, 20, 10],
-      scoringNote: 'Chaveamento na TV! 3 confrontos todos contra todos (Casal 1×2, 2×3 e 1×3), cronômetro de 3 min, Desempate Duplo e Empate Triplo (Semifinal + Final ou Carta Maior UNO) e pódio automático (30 / 20 / 10)!',
+      scoringNote: 'Chaveamento na TV! 3 confrontos (Casal 1×2, 2×3 e 1×3) com contagem de Jogos Fechados como critério de desempate + Desempate Duplo/Triplo (Semifinal + Final ou Carta Maior UNO) e pódio (30 / 20 / 10)!',
       description: 'Inspirado no Reels (@davidshowshorts): 9 jogos da velha numerados de 1 a 9 na mesma folha — a carta de UNO sorteada decide em qual tabuleiro você é obrigado a jogar!',
       rules: [
         'Desenhe 9 jogos da velha (#) numerados de 1 a 9 (3×3) em uma folha branca.',

@@ -3902,19 +3902,23 @@
             return {
               results: parsed.results || {},
               boards: parsed.boards || {},
-              tiebreak: normalizeTiebreak(parsed.tiebreak)
+              tiebreak: normalizeTiebreak(parsed.tiebreak),
+              activeStep: parsed.activeStep || ''
             };
           }
         }
       } catch (e) {}
-      return { results: {}, boards: {}, tiebreak: defaultTiebreak() };
+      return { results: {}, boards: {}, tiebreak: defaultTiebreak(), activeStep: 'p-0' };
     }
 
     var persisted = loadBracketState();
+    var firstOpenMatch = ['p-0', 'p-1', 'p-2'].find(function (id) { return !persisted.results[id]; });
     var state = {
       results: persisted.results, // { 'p-0': coupleId | 'draw' }
       boards: persisted.boards, // { 'p-0': { a: number, b: number } }
       tiebreak: persisted.tiebreak,
+      activeStep: persisted.activeStep || firstOpenMatch || 'p-0', // 'p-0' | 'p-1' | 'p-2' | 'tiebreak' | 'podium'
+      tbStage: persisted.tiebreak.semiWinner ? 'final' : 'semi',
       timerSec: 180,
       timerRunning: false,
       timerInterval: null
@@ -3925,7 +3929,8 @@
         localStorage.setItem(storageKey, JSON.stringify({
           results: state.results,
           boards: state.boards,
-          tiebreak: state.tiebreak
+          tiebreak: state.tiebreak,
+          activeStep: state.activeStep
         }));
       } catch (e) {}
     }
@@ -4120,6 +4125,22 @@
         if (ranked[j].tieKey === ranked[j - 1].tieKey) hasUnresolvedTie = true;
       }
 
+      if (allDone && !hasUnresolvedTie) {
+        ranked.forEach(function (item) {
+          if (item.tbNote) return;
+          var peers = ranked.filter(function (p) {
+            return p.couple.id !== item.couple.id && p.pts === item.pts && p.wins === item.wins;
+          });
+          if (!peers.length) return;
+          var diffBoardsWon = peers.some(function (p) { return p.boardsWon !== item.boardsWon; });
+          if (diffBoardsWon) {
+            item.tbNote = 'Desempate: ' + item.boardsWon + ' jogos fechados';
+          } else {
+            item.tbNote = 'Desempate: saldo ' + (item.boardsDiff >= 0 ? '+' : '') + item.boardsDiff;
+          }
+        });
+      }
+
       return { ranked: ranked, tieInfo: tieInfo, hasUnresolvedTie: hasUnresolvedTie };
     }
 
@@ -4144,26 +4165,36 @@
           var semiB = getCoupleById(tb.tripleOrder[1]);
           var finalistC = getCoupleById(tb.tripleOrder[2]);
           var semiWinnerObj = tb.semiWinner ? getCoupleById(tb.semiWinner) : null;
+          var showFinal = semiWinnerObj && state.tbStage === 'final';
 
-          var semiCard = (
-            '<div class="bracket-match-card ' + (!tb.semiWinner ? 'next-up' : '') + '">' +
-              '<div class="bracket-match-label">Desempate 1 • Semifinal (quem perder fica em 3º) • Aguarda na Final: ' + escapeHtml(finalistC.name) + '</div>' +
-              '<div class="bracket-vs-row">' +
-                '<button class="bracket-pick-btn ' + (tb.semiWinner === semiA.id ? 'picked' : '') + '" type="button" data-cb-semi="' + escapeHtml(semiA.id) + '">' +
-                  '<strong style="display:inline-flex;align-items:center;gap:6px;">' + coupleEmblem(semiA, 'sm') + ' ' + escapeHtml(semiA.name) + (tb.semiWinner === semiA.id ? ' ' + ic('trophy', 14) : '') + '</strong>' +
-                '</button>' +
-                '<span class="bracket-vs-badge">VS</span>' +
-                '<button class="bracket-pick-btn ' + (tb.semiWinner === semiB.id ? 'picked' : '') + '" type="button" data-cb-semi="' + escapeHtml(semiB.id) + '">' +
-                  '<strong style="display:inline-flex;align-items:center;gap:6px;">' + coupleEmblem(semiB, 'sm') + ' ' + escapeHtml(semiB.name) + (tb.semiWinner === semiB.id ? ' ' + ic('trophy', 14) : '') + '</strong>' +
-                '</button>' +
+          if (!showFinal) {
+            bodyHtml = (
+              modeTabs +
+              '<div class="cb-tie-actions-row">' +
+                '<span class="cb-tie-step-note">Desempate 1 de 2 (quem perder fica em 3º). Aguarda na Final: <strong>' + escapeHtml(finalistC.name) + '</strong></span>' +
+                '<button id="cb-shuffle-triple" class="btn btn-sm btn-ghost" type="button">' + ic('shuffle', 13) + ' Sortear quem espera na Final</button>' +
               '</div>' +
-            '</div>'
-          );
-
-          var finalCard = '';
-          if (semiWinnerObj) {
-            finalCard = (
-              '<div class="bracket-match-card ' + (!tb.finalWinner ? 'next-up' : '') + '" style="margin-top:8px;">' +
+              '<div class="bracket-match-card ' + (!tb.semiWinner ? 'next-up' : '') + '">' +
+                '<div class="bracket-match-label">Desempate 1 • Semifinal</div>' +
+                '<div class="bracket-vs-row">' +
+                  '<button class="bracket-pick-btn ' + (tb.semiWinner === semiA.id ? 'picked' : '') + '" type="button" data-cb-semi="' + escapeHtml(semiA.id) + '">' +
+                    '<strong style="display:inline-flex;align-items:center;gap:6px;">' + coupleEmblem(semiA, 'sm') + ' ' + escapeHtml(semiA.name) + (tb.semiWinner === semiA.id ? ' ' + ic('trophy', 14) : '') + '</strong>' +
+                  '</button>' +
+                  '<span class="bracket-vs-badge">VS</span>' +
+                  '<button class="bracket-pick-btn ' + (tb.semiWinner === semiB.id ? 'picked' : '') + '" type="button" data-cb-semi="' + escapeHtml(semiB.id) + '">' +
+                    '<strong style="display:inline-flex;align-items:center;gap:6px;">' + coupleEmblem(semiB, 'sm') + ' ' + escapeHtml(semiB.name) + (tb.semiWinner === semiB.id ? ' ' + ic('trophy', 14) : '') + '</strong>' +
+                  '</button>' +
+                '</div>' +
+              '</div>' +
+              '<div class="cb-stage-nav">' +
+                '<button class="btn btn-sm btn-ghost" type="button" data-cb-step="p-2">' + ic('arrow-left', 13) + ' Voltar à Partida 3</button>' +
+                '<button id="cb-to-final" class="btn btn-sm btn-gold" type="button" ' + (!tb.semiWinner ? 'disabled' : '') + '>' + ic('arrow-right', 13) + ' Avançar para a Final</button>' +
+              '</div>'
+            );
+          } else {
+            bodyHtml = (
+              modeTabs +
+              '<div class="bracket-match-card ' + (!tb.finalWinner ? 'next-up' : '') + '">' +
                 '<div class="bracket-match-label">Desempate 2 • Final (define 1º e 2º lugar)</div>' +
                 '<div class="bracket-vs-row">' +
                   '<button class="bracket-pick-btn ' + (tb.finalWinner === semiWinnerObj.id ? 'picked' : '') + '" type="button" data-cb-final="' + escapeHtml(semiWinnerObj.id) + '">' +
@@ -4174,26 +4205,13 @@
                     '<strong style="display:inline-flex;align-items:center;gap:6px;">' + coupleEmblem(finalistC, 'sm') + ' ' + escapeHtml(finalistC.name) + (tb.finalWinner === finalistC.id ? ' ' + ic('trophy', 14) : '') + '</strong>' +
                   '</button>' +
                 '</div>' +
-              '</div>'
-            );
-          } else {
-            finalCard = (
-              '<div class="bracket-match-card" style="margin-top:8px;opacity:0.7;">' +
-                '<div class="bracket-match-label">Desempate 2 • Final (aguardando Semifinal)</div>' +
-                '<div class="cb-tie-step-note">Vencedor da Semifinal × ' + escapeHtml(finalistC.name) + '</div>' +
+              '</div>' +
+              '<div class="cb-stage-nav">' +
+                '<button id="cb-back-semi" class="btn btn-sm btn-ghost" type="button">' + ic('arrow-left', 13) + ' Ver Semifinal</button>' +
+                '<button class="btn btn-sm btn-gold" type="button" data-cb-step="podium" ' + (!tb.finalWinner ? 'disabled' : '') + '>' + ic('trophy', 13) + ' Ver Pódio Final</button>' +
               '</div>'
             );
           }
-
-          bodyHtml = (
-            modeTabs +
-            '<div class="cb-tie-actions-row">' +
-              '<span class="cb-tie-step-note">Joguem 1 partida rápida (ex: quem fechar a primeira velha vence).</span>' +
-              '<button id="cb-shuffle-triple" class="btn btn-sm btn-ghost" type="button">' + ic('shuffle', 13) + ' Sortear quem espera na Final</button>' +
-            '</div>' +
-            semiCard +
-            finalCard
-          );
         } else {
           var nextPos = tb.quickOrder.length + 1;
           var quickPrompt = tb.quickOrder.length >= 3
@@ -4216,6 +4234,10 @@
                   '</button>'
                 );
               }).join('') +
+            '</div>' +
+            '<div class="cb-stage-nav">' +
+              '<button class="btn btn-sm btn-ghost" type="button" data-cb-step="p-2">' + ic('arrow-left', 13) + ' Voltar à Partida 3</button>' +
+              '<button class="btn btn-sm btn-gold" type="button" data-cb-step="podium" ' + (tb.quickOrder.length < 3 ? 'disabled' : '') + '>' + ic('trophy', 13) + ' Ver Pódio Final</button>' +
             '</div>'
           );
         }
@@ -4235,6 +4257,10 @@
                 '<strong style="display:inline-flex;align-items:center;gap:6px;">' + coupleEmblem(cB, 'sm') + ' ' + escapeHtml(cB.name) + (tb.doubleWinner === cB.id ? ' ' + ic('trophy', 14) : '') + '</strong>' +
               '</button>' +
             '</div>' +
+          '</div>' +
+          '<div class="cb-stage-nav">' +
+            '<button class="btn btn-sm btn-ghost" type="button" data-cb-step="p-2">' + ic('arrow-left', 13) + ' Voltar à Partida 3</button>' +
+            '<button class="btn btn-sm btn-gold" type="button" data-cb-step="podium" ' + (!tb.doubleWinner ? 'disabled' : '') + '>' + ic('trophy', 13) + ' Ver Pódio Final</button>' +
           '</div>'
         );
       }
@@ -4247,61 +4273,66 @@
       );
     }
 
+    function getNextStepInfo(matches, calc) {
+      if (state.activeStep === 'p-0') return { step: 'p-1', label: 'Próximo: Partida 2 (' + matches[1].a.name + ' × ' + matches[1].b.name + ')' };
+      if (state.activeStep === 'p-1') return { step: 'p-2', label: 'Próximo: Partida 3 (' + matches[2].a.name + ' × ' + matches[2].b.name + ')' };
+      if (calc.tieInfo.type !== 'none' && calc.hasUnresolvedTie) return { step: 'tiebreak', label: 'Ir para Desempate!' };
+      return { step: 'podium', label: 'Ver Pódio Final!' };
+    }
+
     function render() {
       var matches = buildMatches();
       var doneCount = matches.filter(function (m) { return Boolean(state.results[m.id]); }).length;
-      var nextMatch = matches.find(function (m) { return !state.results[m.id]; });
-      var nextPendingId = nextMatch ? nextMatch.id : '';
       var calc = computeRanking(matches);
       var ranked = calc.ranked;
       var tieInfo = calc.tieInfo;
       var hasUnresolvedTie = calc.hasUnresolvedTie;
       var allDone = doneCount === matches.length;
 
-      var matchesHtml = matches.map(function (m) {
-        var res = state.results[m.id];
-        var isNext = !res && m.id === nextPendingId;
-        var bInfo = state.boards[m.id] || { a: 0, b: 0 };
-        return (
-          '<div class="bracket-match-card' + (isNext ? ' next-up' : '') + '">' +
-            '<div class="bracket-match-label">' +
-              escapeHtml(m.label) + ' • ' + escapeHtml(m.a.name) + ' × ' + escapeHtml(m.b.name) +
-              (res ? ' • ' + ic('check-circle', 12) + ' Definida' : (isNext ? ' • ' + ic('arrow-right', 12) + ' Próximo Confronto' : '')) +
-            '</div>' +
-            '<div class="bracket-vs-row">' +
-              '<button class="bracket-pick-btn ' + (res === m.a.id ? 'picked' : '') + '" type="button" data-cb-pick="' + m.id + '" data-cb-res="' + escapeHtml(m.a.id) + '">' +
-                '<strong style="display:inline-flex;align-items:center;gap:6px;">' + coupleEmblem(m.a, 'sm') + ' ' + escapeHtml(m.a.name) + (res === m.a.id ? ' ' + ic('trophy', 14) : '') + '</strong>' +
-              '</button>' +
-              '<button class="bracket-draw-btn ' + (res === 'draw' ? 'picked' : '') + '" type="button" data-cb-pick="' + m.id + '" data-cb-res="draw" title="Marcar empate (1 pt para cada)">Empate</button>' +
-              '<button class="bracket-pick-btn ' + (res === m.b.id ? 'picked' : '') + '" type="button" data-cb-pick="' + m.id + '" data-cb-res="' + escapeHtml(m.b.id) + '">' +
-                '<strong style="display:inline-flex;align-items:center;gap:6px;">' + coupleEmblem(m.b, 'sm') + ' ' + escapeHtml(m.b.name) + (res === m.b.id ? ' ' + ic('trophy', 14) : '') + '</strong>' +
-              '</button>' +
-            '</div>' +
-            '<div class="cb-boards-row">' +
-              '<span class="cb-boards-label">Velhas fechadas (opcional):</span>' +
-              '<div class="cb-mini-counter">' +
-                '<span>' + escapeHtml(m.a.name) + '</span>' +
-                '<button class="btn btn-sm btn-ghost" type="button" data-cb-board="' + m.id + '" data-cb-side="a" data-cb-delta="-1">−</button>' +
-                '<strong>' + (bInfo.a || 0) + '</strong>' +
-                '<button class="btn btn-sm btn-ghost" type="button" data-cb-board="' + m.id + '" data-cb-side="a" data-cb-delta="1">+</button>' +
-              '</div>' +
-              '<div class="cb-mini-counter">' +
-                '<span>' + escapeHtml(m.b.name) + '</span>' +
-                '<button class="btn btn-sm btn-ghost" type="button" data-cb-board="' + m.id + '" data-cb-side="b" data-cb-delta="-1">−</button>' +
-                '<strong>' + (bInfo.b || 0) + '</strong>' +
-                '<button class="btn btn-sm btn-ghost" type="button" data-cb-board="' + m.id + '" data-cb-side="b" data-cb-delta="1">+</button>' +
-              '</div>' +
-            '</div>' +
-          '</div>'
-        );
-      }).join('');
+      if (state.activeStep === 'tiebreak' && (!allDone || tieInfo.type === 'none')) {
+        state.activeStep = 'p-0';
+      }
 
-      var tieSectionHtml = allDone ? renderTieSection(tieInfo, hasUnresolvedTie) : '';
+      var hasTiePill = allDone && tieInfo.type !== 'none';
+      var stepperCols = hasTiePill ? 5 : 4;
+      var stepperHtml = '<div class="cm-stepper" style="grid-template-columns:repeat(' + stepperCols + ',minmax(0,1fr));margin-bottom:12px;">';
+      matches.forEach(function (m, idx) {
+        var res = state.results[m.id];
+        var bInfo = state.boards[m.id] || { a: 0, b: 0 };
+        var cls = '';
+        if (state.activeStep === m.id) cls = res ? 'cleared current' : 'current';
+        else if (res) cls = 'cleared';
+        var sub = res
+          ? ((bInfo.a || bInfo.b) ? (bInfo.a + '×' + bInfo.b + ' ✓') : 'Definida ✓')
+          : (m.a.name.split(' ')[0] + ' × ' + m.b.name.split(' ')[0]);
+        stepperHtml += (
+          '<button class="cm-step-pill ' + cls + '" type="button" data-cb-step="' + m.id + '" style="cursor:pointer;">' +
+            '<strong>Partida ' + (idx + 1) + '</strong>' +
+            escapeHtml(sub) +
+          '</button>'
+        );
+      });
+      if (hasTiePill) {
+        var tbCls = state.activeStep === 'tiebreak' ? 'current' : (!hasUnresolvedTie ? 'cleared' : '');
+        stepperHtml += (
+          '<button class="cm-step-pill ' + tbCls + '" type="button" data-cb-step="tiebreak" style="cursor:pointer;">' +
+            '<strong>Desempate</strong>' +
+            (hasUnresolvedTie ? 'Pendente' : 'Resolvido ✓') +
+          '</button>'
+        );
+      }
+      stepperHtml += (
+        '<button class="cm-step-pill ' + (state.activeStep === 'podium' ? 'current' : '') + '" type="button" data-cb-step="podium" style="cursor:pointer;">' +
+          '<strong>Pódio</strong>' +
+          (allDone && !hasUnresolvedTie ? 'Final ✓' : 'Ranking') +
+        '</button>'
+      );
+      stepperHtml += '</div>';
 
       var preset = [30, 20, 10];
       var podiumHtml = ranked.map(function (item, idx) {
         var pts = idx > 0 && item.tieKey === ranked[idx - 1].tieKey ? (preset[idx - 1] || 0) : (preset[idx] || 0);
-        var boardsNote = item.boardsWon > 0 ? ' • ' + item.boardsWon + ' velha(s)' : '';
+        var boardsNote = item.boardsWon > 0 ? ' • ' + item.boardsWon + ' jogos fechados' : '';
         var tbExtra = item.tbNote ? ' • ' + item.tbNote : '';
         return (
           '<div class="podium-col ' + (item.rank === 1 ? 'first' : '') + '">' +
@@ -4313,6 +4344,116 @@
         );
       }).join('');
 
+      var stageHtml = '';
+      var curMatchIdx = ['p-0', 'p-1', 'p-2'].indexOf(state.activeStep);
+      var syncStatus = '';
+
+      if (curMatchIdx !== -1) {
+        var curMatch = matches[curMatchIdx];
+        var res = state.results[curMatch.id];
+        var bInfo = state.boards[curMatch.id] || { a: 0, b: 0 };
+        var restingCouple = couples.find(function (c) { return c.id !== curMatch.a.id && c.id !== curMatch.b.id; });
+        var nextInfo = getNextStepInfo(matches, calc);
+        syncStatus = curMatch.label + ': ' + curMatch.a.name + ' × ' + curMatch.b.name;
+
+        stageHtml = (
+          '<div class="tv-stage-box">' +
+            '<div class="cb-match-spotlight">' +
+              '<div class="turn-spotlight-eyebrow">Confronto ' + (curMatchIdx + 1) + ' de 3 • Na Vez Agora</div>' +
+              '<div class="cb-match-vs">' +
+                '<div class="cb-match-team">' + coupleEmblem(curMatch.a, 'md') + ' <strong>' + escapeHtml(curMatch.a.name) + '</strong></div>' +
+                '<span class="bracket-vs-badge">VS</span>' +
+                '<div class="cb-match-team">' + coupleEmblem(curMatch.b, 'md') + ' <strong>' + escapeHtml(curMatch.b.name) + '</strong></div>' +
+              '</div>' +
+              (restingCouple ? '<div class="cb-resting-note">Descansa nesta partida: <strong>' + escapeHtml(restingCouple.name) + '</strong></div>' : '') +
+            '</div>' +
+            '<div class="cb-boards-row" style="justify-content:center;border-top:none;margin-top:4px;padding-top:0;">' +
+              '<span class="cb-boards-label">Jogos fechados (define vencedor e desempate):</span>' +
+              '<div class="cb-mini-counter">' +
+                '<span>' + escapeHtml(curMatch.a.name) + '</span>' +
+                '<button class="btn btn-sm btn-ghost" type="button" data-cb-board="' + curMatch.id + '" data-cb-side="a" data-cb-delta="-1">−</button>' +
+                '<strong>' + (bInfo.a || 0) + '</strong>' +
+                '<button class="btn btn-sm btn-ghost" type="button" data-cb-board="' + curMatch.id + '" data-cb-side="a" data-cb-delta="1">+</button>' +
+              '</div>' +
+              '<div class="cb-mini-counter">' +
+                '<span>' + escapeHtml(curMatch.b.name) + '</span>' +
+                '<button class="btn btn-sm btn-ghost" type="button" data-cb-board="' + curMatch.id + '" data-cb-side="b" data-cb-delta="-1">−</button>' +
+                '<strong>' + (bInfo.b || 0) + '</strong>' +
+                '<button class="btn btn-sm btn-ghost" type="button" data-cb-board="' + curMatch.id + '" data-cb-side="b" data-cb-delta="1">+</button>' +
+              '</div>' +
+            '</div>' +
+            '<div class="bracket-vs-row" style="max-width:560px;margin:12px auto 0;">' +
+              '<button class="bracket-pick-btn ' + (res === curMatch.a.id ? 'picked' : '') + '" type="button" data-cb-pick="' + curMatch.id + '" data-cb-res="' + escapeHtml(curMatch.a.id) + '">' +
+                '<strong style="display:inline-flex;align-items:center;gap:6px;">' + coupleEmblem(curMatch.a, 'sm') + ' ' + escapeHtml(curMatch.a.name) + (res === curMatch.a.id ? ' ' + ic('trophy', 14) : '') + '</strong>' +
+              '</button>' +
+              '<button class="bracket-draw-btn ' + (res === 'draw' ? 'picked' : '') + '" type="button" data-cb-pick="' + curMatch.id + '" data-cb-res="draw" title="Marcar empate (1 pt para cada)">Empate</button>' +
+              '<button class="bracket-pick-btn ' + (res === curMatch.b.id ? 'picked' : '') + '" type="button" data-cb-pick="' + curMatch.id + '" data-cb-res="' + escapeHtml(curMatch.b.id) + '">' +
+                '<strong style="display:inline-flex;align-items:center;gap:6px;">' + coupleEmblem(curMatch.b, 'sm') + ' ' + escapeHtml(curMatch.b.name) + (res === curMatch.b.id ? ' ' + ic('trophy', 14) : '') + '</strong>' +
+              '</button>' +
+            '</div>' +
+            '<div class="cb-stage-nav">' +
+              (curMatchIdx > 0
+                ? '<button class="btn btn-sm btn-ghost" type="button" data-cb-step="' + matches[curMatchIdx - 1].id + '">' + ic('arrow-left', 13) + ' Partida anterior</button>'
+                : '<span></span>') +
+              '<button id="cb-next-step" class="btn btn-sm btn-gold" type="button" data-next-step="' + nextInfo.step + '" ' + (!res ? 'disabled' : '') + '>' +
+                ic('arrow-right', 14) + ' ' + escapeHtml(nextInfo.label) +
+              '</button>' +
+            '</div>' +
+          '</div>'
+        );
+      } else if (state.activeStep === 'tiebreak') {
+        syncStatus = tieInfo.type === 'triple' ? 'Empate Triplo — Desempate na TV!' : 'Empate Duplo — Desempate na TV!';
+        stageHtml = '<div class="tv-stage-box">' + renderTieSection(tieInfo, hasUnresolvedTie) + '</div>';
+      } else {
+        syncStatus = hasUnresolvedTie ? 'Aguardando Desempate na TV!' : 'Pódio Final — Super Jogo da Velha UNO!';
+        stageHtml = (
+          '<div class="tv-stage-box">' +
+            '<div class="tv-round-bar-head" style="margin-bottom:10px;">' +
+              '<div><h4>Pódio Final (30 / 20 / 10)</h4>' +
+              (allDone && hasUnresolvedTie ? '<div class="milestone-note" style="color:var(--red);">Empate pendente! Resolva o desempate para definir 1º, 2º e 3º.</div>' : '') +
+              '</div>' +
+              '<div class="cm-round-btns">' +
+                (allDone && tieInfo.type !== 'none' ? '<button class="btn btn-sm btn-ghost" type="button" data-cb-step="tiebreak">' + ic('zap', 13) + ' Ir para Desempate</button>' : '') +
+                '<button id="cb-apply" class="btn btn-sm btn-gold" type="button">' + ic('trophy', 14) + ' Aplicar Pódio no Placar Geral</button>' +
+              '</div>' +
+            '</div>' +
+            '<div class="podium-grid">' + podiumHtml + '</div>' +
+            '<div id="cb-fb" class="tv-feedback hidden"></div>' +
+          '</div>'
+        );
+      }
+
+      var tableHtml = (
+        '<div class="cb-table-wrap">' +
+          '<table class="cb-standings-table">' +
+            '<thead><tr>' +
+              '<th>#</th>' +
+              '<th>Casal</th>' +
+              '<th>Pts</th>' +
+              '<th>V-E-D</th>' +
+              '<th>Jogos Fechados</th>' +
+              '<th>Saldo</th>' +
+            '</tr></thead>' +
+            '<tbody>' +
+              ranked.map(function (item) {
+                var saldoStr = (item.boardsDiff > 0 ? '+' : '') + item.boardsDiff;
+                return (
+                  '<tr>' +
+                    '<td><strong>' + item.rank + 'º</strong></td>' +
+                    '<td><span style="display:inline-flex;align-items:center;gap:6px;">' + coupleEmblem(item.couple, 'sm') + ' ' + escapeHtml(item.couple.name) + '</span></td>' +
+                    '<td><strong>' + item.pts + '</strong></td>' +
+                    '<td>' + item.wins + '-' + item.draws + '-' + item.losses + '</td>' +
+                    '<td><strong>' + item.boardsWon + '</strong></td>' +
+                    '<td>' + saldoStr + '</td>' +
+                  '</tr>'
+                );
+              }).join('') +
+            '</tbody>' +
+          '</table>' +
+          '<div class="cb-criteria-note">Critérios: 1º Pontos (V=3, E=1) → 2º Vitórias → 3º Jogos Fechados → 4º Saldo → 5º Desempate.</div>' +
+        '</div>'
+      );
+
       body.innerHTML = (
         '<div class="tv-toolbar">' +
           '<div class="milestone-note">Confrontos: <strong>' + doneCount + ' de 3</strong> (Vitória = 3 pts • Empate = 1 pt)</div>' +
@@ -4323,17 +4464,11 @@
             '<button id="cb-reset" class="btn btn-sm btn-ghost" type="button">' + ic('trash', 14) + ' Zerar Confrontos</button>' +
           '</div>' +
         '</div>' +
-        '<div class="cb-matches-stack">' + matchesHtml + '</div>' +
-        tieSectionHtml +
+        stepperHtml +
+        stageHtml +
         '<div class="tv-round-bar">' +
-          '<div class="tv-round-bar-head">' +
-            '<div><h4>Classificação &amp; Pódio (30 / 20 / 10)</h4>' +
-            (allDone && hasUnresolvedTie ? '<div class="milestone-note" style="color:var(--red);">Resolva o desempate acima para definir 1º, 2º e 3º!</div>' : '') +
-            '</div>' +
-            '<button id="cb-apply" class="btn btn-sm btn-gold" type="button">' + ic('trophy', 14) + ' Aplicar Pódio no Placar Geral</button>' +
-          '</div>' +
-          '<div class="podium-grid">' + podiumHtml + '</div>' +
-          '<div id="cb-fb" class="tv-feedback hidden"></div>' +
+          '<div class="tv-round-bar-head"><h4>Tabela ao Vivo</h4></div>' +
+          tableHtml +
         '</div>'
       );
 
@@ -4365,6 +4500,61 @@
         render();
       });
 
+      body.querySelectorAll('[data-cb-step]').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          var step = this.getAttribute('data-cb-step');
+          if (!step) return;
+          stopMatchTimer();
+          state.timerSec = 180;
+          state.activeStep = step;
+          saveBracketState();
+          if (step === 'podium') {
+            var cCalc = computeRanking(buildMatches());
+            if (!cCalc.hasUnresolvedTie) {
+              playFanfare();
+              if (api.launchConfetti) api.launchConfetti();
+            }
+          }
+          render();
+        });
+      });
+
+      var nextStepBtn = document.getElementById('cb-next-step');
+      if (nextStepBtn) {
+        nextStepBtn.addEventListener('click', function () {
+          var nextStep = this.getAttribute('data-next-step');
+          if (!nextStep) return;
+          stopMatchTimer();
+          state.timerSec = 180;
+          state.activeStep = nextStep;
+          saveBracketState();
+          if (nextStep === 'podium') {
+            playFanfare();
+            if (api.launchConfetti) api.launchConfetti();
+          } else {
+            playTick();
+          }
+          render();
+        });
+      }
+
+      var toFinalBtn = document.getElementById('cb-to-final');
+      if (toFinalBtn) {
+        toFinalBtn.addEventListener('click', function () {
+          state.tbStage = 'final';
+          playTick();
+          render();
+        });
+      }
+
+      var backSemiBtn = document.getElementById('cb-back-semi');
+      if (backSemiBtn) {
+        backSemiBtn.addEventListener('click', function () {
+          state.tbStage = 'semi';
+          render();
+        });
+      }
+
       body.querySelectorAll('[data-cb-pick]').forEach(function (btn) {
         btn.addEventListener('click', function () {
           var mid = this.getAttribute('data-cb-pick');
@@ -4393,8 +4583,27 @@
           if (!state.boards[mid]) state.boards[mid] = { a: 0, b: 0 };
           var nextVal = Math.max(0, Math.min(9, (Number(state.boards[mid][side]) || 0) + delta));
           state.boards[mid][side] = nextVal;
+
+          var curMatches = buildMatches();
+          var targetMatch = curMatches.find(function (m) { return m.id === mid; });
+          if (targetMatch) {
+            var ba = Number(state.boards[mid].a) || 0;
+            var bb = Number(state.boards[mid].b) || 0;
+            if (ba > bb) state.results[mid] = targetMatch.a.id;
+            else if (bb > ba) state.results[mid] = targetMatch.b.id;
+            else if (ba > 0) state.results[mid] = 'draw';
+            else delete state.results[mid];
+          }
+
           clearTiebreakResults();
           saveBracketState();
+          var curCalc = computeRanking(curMatches);
+          if (curMatches.every(function (m) { return Boolean(state.results[m.id]); }) && !curCalc.hasUnresolvedTie) {
+            playFanfare();
+            if (api.launchConfetti) api.launchConfetti();
+          } else {
+            playTick();
+          }
           render();
         });
       });
@@ -4491,26 +4700,25 @@
         state.results = {};
         state.boards = {};
         state.tiebreak = defaultTiebreak();
+        state.activeStep = 'p-0';
+        state.tbStage = 'semi';
         try { localStorage.removeItem(storageKey); } catch (e) {}
         render();
       });
 
-      document.getElementById('cb-apply').addEventListener('click', function () {
-        var curMatches = buildMatches();
-        var curDone = curMatches.some(function (m) { return Boolean(state.results[m.id]); });
-        if (!curDone) return alert('Marque o resultado de pelo menos 1 partida antes de aplicar.');
-        var curCalc = computeRanking(curMatches);
-        applyRankedPodium(gameId, curCalc.ranked);
-        var fb = document.getElementById('cb-fb');
-        fb.textContent = 'Pódio (30/20/10) aplicado no Placar Geral!';
-        fb.classList.remove('hidden');
-      });
-
-      var syncStatus = nextMatch
-        ? (nextMatch.label + ': ' + nextMatch.a.name + ' × ' + nextMatch.b.name)
-        : (hasUnresolvedTie
-            ? (tieInfo.type === 'triple' ? 'Empate Triplo — Desempate na TV!' : 'Empate Duplo — Desempate na TV!')
-            : 'Todos os confrontos finalizados!');
+      var applyBtn = document.getElementById('cb-apply');
+      if (applyBtn) {
+        applyBtn.addEventListener('click', function () {
+          var curMatches = buildMatches();
+          var curDone = curMatches.some(function (m) { return Boolean(state.results[m.id]); });
+          if (!curDone) return alert('Marque o resultado de pelo menos 1 partida antes de aplicar.');
+          var curCalc = computeRanking(curMatches);
+          applyRankedPodium(gameId, curCalc.ranked);
+          var fb = document.getElementById('cb-fb');
+          fb.textContent = 'Pódio (30/20/10) aplicado no Placar Geral!';
+          fb.classList.remove('hidden');
+        });
+      }
 
       syncGame({
         type: 'spectator',
