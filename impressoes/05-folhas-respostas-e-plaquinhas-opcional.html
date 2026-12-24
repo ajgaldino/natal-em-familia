@@ -82,8 +82,8 @@
     }
     .quiz-grid {
       display: grid;
-      grid-template-columns: repeat(2, 1fr);
-      gap: 6mm;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 5mm;
       flex: 1;
       align-content: center;
     }
@@ -305,7 +305,7 @@
     ];
     document.getElementById('quiz-sheets').innerHTML = COUPLES.map(function (c, idx) {
       var boxes = '';
-      for (var q = 1; q <= 10; q++) {
+      for (var q = 1; q <= 15; q++) {
         boxes += (
           '<div class="quiz-box">' +
             '<div class="quiz-box-top"><span>Pergunta ' + q + '</span><span>&#9744; +5 pts</span></div>' +
@@ -317,7 +317,7 @@
         '<section class="sheet" style="--accent:' + c.color + '">' +
           '<div class="sheet-header">' +
             '<div>' +
-              '<div class="eyebrow">Grande Final: Show do Natal • 10 Perguntas (+5 pts cada)</div>' +
+              '<div class="eyebrow">Grande Final: Show do Natal • 15 Perguntas (+5 pts cada)</div>' +
               '<h1>' + c.label + ': ___________________________</h1>' +
             '</div>' +
             '<span class="badge">Página ' + (idx + 1) + ' de 5</span>' +
@@ -325,7 +325,7 @@
           '<div class="quiz-grid">' + boxes + '</div>' +
           '<div class="sheet-footer">' +
             '<span>Escreva em 10 segundos e mostre junto com os outros casais ao final do tempo.</span>' +
-            '<span>Total na Final: _______ / 50 pts</span>' +
+            '<span>Total na Final: _______ / 75 pts</span>' +
           '</div>' +
         '</section>'
       );

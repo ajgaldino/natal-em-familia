@@ -579,13 +579,13 @@ window.NATAL_DEFAULTS = {
       title: 'Grande Final: Show do Natal (Jeopardy 2x)',
       category: 'Final 2x',
       pointsPreset: [60, 40, 20],
-      scoringNote: '10 perguntas progressivas sobre o Nascimento e a Vida de Jesus (+ 5 perguntas extras de desempate se empatar! 10s para responder, +5 pts por acerto).',
-      description: 'A prova decisiva da gincana! São 10 perguntas sobre o nascimento e a vida de Jesus em nível crescente (Fácil → Expert): todos os casais respondem em 10 segundos no papel ou celular e conferem juntos no final.',
+      scoringNote: '15 perguntas sobre o Nascimento e a Vida de Jesus (5 Fáceis, 5 Médias e 5 Difíceis) + 5 perguntas Muito Difíceis de desempate! 10s para responder, +5 pts por acerto.',
+      description: 'A prova decisiva da gincana! São 15 perguntas sobre o nascimento e a vida de Jesus (5 Fáceis, 5 Médias e 5 Difíceis) + 5 extras Muito Difíceis se houver empate: todos os casais respondem em 10 segundos no papel ou celular.',
       rules: [
-        'Cada casal recebe papel e caneta. Abra "Jogar na TV" e exiba uma pergunta por vez.',
-        'Após exibir a pergunta, inicie o cronômetro de 10 segundos para os casais escreverem a resposta no papel.',
-        'Quando o tempo acabar, todos mostram os papéis ao mesmo tempo e você marca os casais que acertaram (+5 pontos por pergunta).',
-        'Ao final das 10 perguntas, lance os pontos exatos no placar e revele o Casal Campeão do Natal!'
+        'Cada casal recebe papel e caneta (ou usa o celular). Abra "Jogar na TV" e exiba uma pergunta por vez.',
+        'Após exibir a pergunta, inicie o cronômetro de 10 segundos para os casais responderem.',
+        'Quando o tempo acabar, todos mostram as respostas ao mesmo tempo e você marca os casais que acertaram (+5 pontos por pergunta).',
+        'Ao final das 15 perguntas, se houver empate, libere as 5 perguntas extras Muito Difíceis (D1 a D5) e depois revele o Casal Campeão do Natal!'
       ],
       materials: [
         'Papel e caneta para cada casal (3 kits)',

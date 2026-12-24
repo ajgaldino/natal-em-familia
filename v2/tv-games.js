@@ -1798,27 +1798,35 @@
   }
 
   // =========================================================
-  // 5. GRANDE FINAL: SHOW DO NATAL (10 PERGUNTAS NO PAPEL — +5 PTS)
+  // 5. GRANDE FINAL: SHOW DO NATAL (15 PERGUNTAS + 5 DESEMPATES — +5 PTS)
   // =========================================================
   var FINAL_QUIZ_QUESTIONS = [
+    // 5 Fáceis
     { num: 1, level: 'Nível 1 • Fácil', pts: 5, q: 'Em que cidade Jesus nasceu e onde Ele foi deitado logo após nascer?', a: 'Em Belém, deitado em uma manjedoura (Lucas 2:4-7).' },
-    { num: 2, level: 'Nível 1 • Fácil', pts: 5, q: 'Quantos discípulos (apóstolos) Jesus escolheu para caminharem com Ele mais de perto?', a: '12 discípulos (Mateus 10:1-4).' },
-    { num: 3, level: 'Nível 2 • Médio', pts: 5, q: 'Quais foram os 3 presentes levados pelos magos do Oriente ao Menino Jesus?', a: 'Ouro, incenso e mirra (Mateus 2:11).' },
-    { num: 4, level: 'Nível 2 • Médio', pts: 5, q: 'Qual foi o primeiro milagre público de Jesus, realizado em uma festa de casamento?', a: 'Transformou água em vinho em Caná da Galileia (João 2:1-11).' },
-    { num: 5, level: 'Nível 2 • Médio', pts: 5, q: 'Quem batizou Jesus nas águas do rio Jordão?', a: 'João Batista (Mateus 3:13-17).' },
-    { num: 6, level: 'Nível 3 • Difícil', pts: 5, q: 'Para qual país José e Maria fugiram com o Menino Jesus para escapar do rei Herodes?', a: 'Para o Egito (Mateus 2:13-15).' },
-    { num: 7, level: 'Nível 3 • Difícil', pts: 5, q: 'Qual era o nome do amigo de Jesus, irmão de Marta e Maria, que Ele ressuscitou após 4 dias no túmulo?', a: 'Lázaro (João 11:1-44).' },
-    { num: 8, level: 'Nível 3 • Difícil', pts: 5, q: 'Na multiplicação dos pães para a multidão, quantos pães e quantos peixes o menino entregou?', a: '5 pães e 2 peixes (João 6:9).' },
-    { num: 9, level: 'Nível 4 • Expert', pts: 5, q: 'Qual profeta do Antigo Testamento anunciou séculos antes que o Messias nasceria em Belém?', a: 'Profeta Miqueias (Miqueias 5:2).' },
-    { num: 10, level: 'Nível 4 • Expert (Final)', pts: 5, q: 'Qual era o nome do jardim onde Jesus orou intensamente na noite em que foi preso?', a: 'Jardim do Getsêmani (Mateus 26:36).' }
+    { num: 2, level: 'Nível 1 • Fácil', pts: 5, q: 'Qual era o nome da mãe e do pai terreno de Jesus?', a: 'Maria e José (Mateus 1:18-25).' },
+    { num: 3, level: 'Nível 1 • Fácil', pts: 5, q: 'Quantos discípulos (apóstolos) Jesus escolheu para caminharem com Ele mais de perto?', a: '12 discípulos (Mateus 10:1-4).' },
+    { num: 4, level: 'Nível 1 • Fácil', pts: 5, q: 'Quem batizou Jesus nas águas do rio Jordão?', a: 'João Batista (Mateus 3:13-17).' },
+    { num: 5, level: 'Nível 1 • Fácil', pts: 5, q: 'Qual foi o primeiro milagre público de Jesus, realizado em uma festa de casamento?', a: 'Transformou água em vinho em Caná da Galileia (João 2:1-11).' },
+    // 5 Médias
+    { num: 6, level: 'Nível 2 • Médio', pts: 5, q: 'Qual era o nome do anjo enviado por Deus para anunciar a Maria que ela daria à luz a Jesus?', a: 'Anjo Gabriel (Lucas 1:26-31).' },
+    { num: 7, level: 'Nível 2 • Médio', pts: 5, q: 'Quais foram os 3 presentes levados pelos magos do Oriente ao Menino Jesus?', a: 'Ouro, incenso e mirra (Mateus 2:11).' },
+    { num: 8, level: 'Nível 2 • Médio', pts: 5, q: 'Qual era a profissão de Pedro, André, Tiago e João antes de Jesus os chamar para segui-Lo?', a: 'Pescadores (Mateus 4:18-22).' },
+    { num: 9, level: 'Nível 2 • Médio', pts: 5, q: 'Na multiplicação dos pães para a multidão, quantos pães e quantos peixes o menino entregou?', a: '5 pães e 2 peixes (João 6:9).' },
+    { num: 10, level: 'Nível 2 • Médio', pts: 5, q: 'Qual era o nome do amigo de Jesus, irmão de Marta e Maria, que Ele ressuscitou após 4 dias no túmulo?', a: 'Lázaro (João 11:1-44).' },
+    // 5 Difíceis
+    { num: 11, level: 'Nível 3 • Difícil', pts: 5, q: 'Para qual país José e Maria fugiram com o Menino Jesus para escapar do rei Herodes?', a: 'Para o Egito (Mateus 2:13-15).' },
+    { num: 12, level: 'Nível 3 • Difícil', pts: 5, q: 'Qual era o nome do cobrador de impostos de baixa estatura que subiu em uma árvore para ver Jesus passar?', a: 'Zaqueu (Lucas 19:1-6).' },
+    { num: 13, level: 'Nível 3 • Difícil', pts: 5, q: 'O que significa o nome "Emanuel", citado na profecia sobre o nascimento de Jesus?', a: '"Deus conosco" (Mateus 1:23 / Isaías 7:14).' },
+    { num: 14, level: 'Nível 3 • Difícil', pts: 5, q: 'Com quantos anos o menino Jesus ficou no Templo em Jerusalém conversando com os mestres da Lei?', a: '12 anos (Lucas 2:42-46).' },
+    { num: 15, level: 'Nível 3 • Difícil', pts: 5, q: 'Qual era o nome do jardim onde Jesus orou intensamente na noite em que foi preso?', a: 'Jardim do Getsêmani (Mateus 26:36).' }
   ];
 
   var FINAL_QUIZ_TIEBREAKERS = [
-    { num: 11, shortLabel: 'D1', isTiebreak: true, level: 'Desempate 1 • Morte Súbita', pts: 5, q: 'Qual era o nome do anjo enviado por Deus para anunciar a Maria que ela daria à luz a Jesus?', a: 'Anjo Gabriel (Lucas 1:26-31).' },
-    { num: 12, shortLabel: 'D2', isTiebreak: true, level: 'Desempate 2 • Morte Súbita', pts: 5, q: 'O que significa o nome "Emanuel", anunciado na profecia sobre Jesus?', a: '"Deus conosco" (Mateus 1:23 / Isaías 7:14).' },
-    { num: 13, shortLabel: 'D3', isTiebreak: true, level: 'Desempate 3 • Morte Súbita', pts: 5, q: 'Qual era a profissão de Pedro, André, Tiago e João antes de Jesus os chamar para segui-Lo?', a: 'Pescadores (Mateus 4:18-22).' },
-    { num: 14, shortLabel: 'D4', isTiebreak: true, level: 'Desempate 4 • Morte Súbita', pts: 5, q: 'Qual era o nome do cobrador de impostos de baixa estatura que subiu em uma árvore para ver Jesus passar?', a: 'Zaqueu (Lucas 19:1-6).' },
-    { num: 15, shortLabel: 'D5', isTiebreak: true, level: 'Desempate 5 • Morte Súbita', pts: 5, q: 'Quais foram os dois idosos cheios do Espírito Santo que reconheceram o Menino Jesus no Templo?', a: 'Simeão e a profetisa Ana (Lucas 2:25-38).' }
+    { num: 16, shortLabel: 'D1', isTiebreak: true, level: 'Desempate 1 • Muito Difícil', pts: 5, q: 'Qual profeta do Antigo Testamento anunciou séculos antes que o Messias nasceria em Belém?', a: 'Profeta Miqueias (Miqueias 5:2).' },
+    { num: 17, shortLabel: 'D2', isTiebreak: true, level: 'Desempate 2 • Muito Difícil', pts: 5, q: 'Quais foram os dois idosos cheios do Espírito Santo que reconheceram o Menino Jesus no Templo?', a: 'Simeão e a profetisa Ana (Lucas 2:25-38).' },
+    { num: 18, shortLabel: 'D3', isTiebreak: true, level: 'Desempate 3 • Muito Difícil', pts: 5, q: 'Apenas DOIS dos quatro Evangelhos narram a história do nascimento de Jesus. Quais são eles?', a: 'Mateus e Lucas.' },
+    { num: 19, shortLabel: 'D4', isTiebreak: true, level: 'Desempate 4 • Muito Difícil', pts: 5, q: 'Qual era o nome do governador da Síria citado por Lucas na época do recenseamento em que Jesus nasceu?', a: 'Quirino (Lucas 2:2).' },
+    { num: 20, shortLabel: 'D5', isTiebreak: true, level: 'Desempate 5 • Muito Difícil', pts: 5, q: 'Qual era o nome do servo do sumo sacerdote que teve a orelha cortada por Pedro e curada por Jesus no Getsêmani?', a: 'Malco (João 18:10 / Lucas 22:50-51).' }
   ];
 
   function mountJeopardy(body, gameId) {
