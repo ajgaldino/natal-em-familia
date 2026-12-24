@@ -2213,14 +2213,20 @@
       val: 30,
       desc: 'Cumpram o desafio relâmpago abaixo em até 30 segundos! Se a família aprovar, clique em "Aplicar no Placar Geral" para somar +30 pontos.',
       challenges: [
-        'Façam um abraço coletivo de 10 segundos com os outros casais dizendo por que são gratos por este Natal!',
-        'Equilibrem um copo descartável vazio na cabeça por 10 segundos sem usar as mãos (os dois ao mesmo tempo!).',
-        'Digam em dupla 5 motivos de gratidão deste ano em até 20 segundos, alternando 1 motivo cada!',
-        'Façam 10 polichinelos sincronizados em dupla contando em voz alta!',
-        'Contem uma lembrança engraçada de Natal em família em até 20 segundos!',
-        'Façam uma pose de foto natalina criativa e mantenham por 10 segundos para a família registrar!',
-        'Imitem um animal escolhido pela família por 10 segundos sem rir!',
-        'Façam um brinde criativo desejando uma bênção para cada casal presente!'
+        'Fiquem em um pé só de mãos dadas por 10 segundos sem encostar o outro pé no chão!',
+        'Façam 10 polichinelos juntos contando em voz alta no mesmo ritmo!',
+        'Olhem nos olhos um do outro por 10 segundos sem rir!',
+        'Façam 5 agachamentos sincronizados de mãos dadas!',
+        'Falem 5 palavras ligadas ao Natal em 10 segundos, alternando 1 de cada vez!',
+        'Deem 3 voltas no lugar e acertem um "toca aqui" (high-five) de primeira!',
+        'Façam uma careta juntos e segurem por 5 segundos sem dar risada!',
+        'Um faz uma pose de estátua e o outro precisa copiar igualzinho na hora!',
+        'Equilibrem-se na ponta dos pés de mãos dadas por 10 segundos sem cair!',
+        'Imitem juntos um animal escolhido pela família por 5 segundos!',
+        'Falem 5 frutas em 10 segundos, alternando 1 de cada vez!',
+        'Falem 5 cidades do Brasil em 15 segundos, alternando 1 de cada vez!',
+        'Façam uma dancinha sincronizada de 5 segundos juntos no meio da sala!',
+        'Façam uma pose de foto de casal bem engraçada e segurem por 5 segundos!'
       ]
     },
     {
