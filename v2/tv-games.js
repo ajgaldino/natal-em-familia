@@ -1801,25 +1801,33 @@
   // 5. GRANDE FINAL: SHOW DO NATAL (10 PERGUNTAS NO PAPEL — +5 PTS)
   // =========================================================
   var FINAL_QUIZ_QUESTIONS = [
-    { num: 1, level: 'Nível 1 • Fácil', pts: 5, q: 'Qual era o nome da mãe e do pai terreno de Jesus?', a: 'Maria e José.' },
-    { num: 2, level: 'Nível 1 • Fácil', pts: 5, q: 'Em que cidade Jesus nasceu e onde Ele foi deitado logo após nascer?', a: 'Em Belém, deitado em uma manjedoura (Lucas 2:4-7).' },
-    { num: 3, level: 'Nível 2 • Médio', pts: 5, q: 'Qual foi o nome do anjo enviado por Deus para anunciar a Maria que ela daria à luz a Jesus?', a: 'Anjo Gabriel (Lucas 1:26-31).' },
-    { num: 4, level: 'Nível 2 • Médio', pts: 5, q: 'Quais foram os 3 presentes levados pelos magos do Oriente ao Menino Jesus?', a: 'Ouro, incenso e mirra (Mateus 2:11).' },
-    { num: 5, level: 'Nível 2 • Médio', pts: 5, q: 'Quem foram os primeiros visitantes a receberem o anúncio dos anjos nos campos e irem ver o Menino Jesus?', a: 'Os pastores que vigiavam seus rebanhos (Lucas 2:8-16).' },
-    { num: 6, level: 'Nível 3 • Difícil', pts: 5, q: 'O que significa o nome "Emanuel", citado na profecia sobre o nascimento de Jesus?', a: '"Deus conosco" (Mateus 1:23 / Isaías 7:14).' },
-    { num: 7, level: 'Nível 3 • Difícil', pts: 5, q: 'Qual rei ficou furioso ao saber do nascimento do "Rei dos Judeus" e tentou enganar os magos?', a: 'Rei Herodes, o Grande (Mateus 2:3-8).' },
-    { num: 8, level: 'Nível 3 • Difícil', pts: 5, q: 'Apenas DOIS dos quatro Evangelhos narram a história do nascimento de Jesus. Quais são eles?', a: 'Mateus e Lucas.' },
+    { num: 1, level: 'Nível 1 • Fácil', pts: 5, q: 'Em que cidade Jesus nasceu e onde Ele foi deitado logo após nascer?', a: 'Em Belém, deitado em uma manjedoura (Lucas 2:4-7).' },
+    { num: 2, level: 'Nível 1 • Fácil', pts: 5, q: 'Quantos discípulos (apóstolos) Jesus escolheu para caminharem com Ele mais de perto?', a: '12 discípulos (Mateus 10:1-4).' },
+    { num: 3, level: 'Nível 2 • Médio', pts: 5, q: 'Quais foram os 3 presentes levados pelos magos do Oriente ao Menino Jesus?', a: 'Ouro, incenso e mirra (Mateus 2:11).' },
+    { num: 4, level: 'Nível 2 • Médio', pts: 5, q: 'Qual foi o primeiro milagre público de Jesus, realizado em uma festa de casamento?', a: 'Transformou água em vinho em Caná da Galileia (João 2:1-11).' },
+    { num: 5, level: 'Nível 2 • Médio', pts: 5, q: 'Quem batizou Jesus nas águas do rio Jordão?', a: 'João Batista (Mateus 3:13-17).' },
+    { num: 6, level: 'Nível 3 • Difícil', pts: 5, q: 'Para qual país José e Maria fugiram com o Menino Jesus para escapar do rei Herodes?', a: 'Para o Egito (Mateus 2:13-15).' },
+    { num: 7, level: 'Nível 3 • Difícil', pts: 5, q: 'Qual era o nome do amigo de Jesus, irmão de Marta e Maria, que Ele ressuscitou após 4 dias no túmulo?', a: 'Lázaro (João 11:1-44).' },
+    { num: 8, level: 'Nível 3 • Difícil', pts: 5, q: 'Na multiplicação dos pães para a multidão, quantos pães e quantos peixes o menino entregou?', a: '5 pães e 2 peixes (João 6:9).' },
     { num: 9, level: 'Nível 4 • Expert', pts: 5, q: 'Qual profeta do Antigo Testamento anunciou séculos antes que o Messias nasceria em Belém?', a: 'Profeta Miqueias (Miqueias 5:2).' },
-    { num: 10, level: 'Nível 4 • Expert (Final)', pts: 5, q: 'Quais foram os dois idosos cheios do Espírito Santo que reconheceram o Menino Jesus no Templo?', a: 'Simeão e a profetisa Ana (Lucas 2:25-38).' }
+    { num: 10, level: 'Nível 4 • Expert (Final)', pts: 5, q: 'Qual era o nome do jardim onde Jesus orou intensamente na noite em que foi preso?', a: 'Jardim do Getsêmani (Mateus 26:36).' }
+  ];
+
+  var FINAL_QUIZ_TIEBREAKERS = [
+    { num: 11, shortLabel: 'D1', isTiebreak: true, level: 'Desempate 1 • Morte Súbita', pts: 5, q: 'Qual era o nome do anjo enviado por Deus para anunciar a Maria que ela daria à luz a Jesus?', a: 'Anjo Gabriel (Lucas 1:26-31).' },
+    { num: 12, shortLabel: 'D2', isTiebreak: true, level: 'Desempate 2 • Morte Súbita', pts: 5, q: 'O que significa o nome "Emanuel", anunciado na profecia sobre Jesus?', a: '"Deus conosco" (Mateus 1:23 / Isaías 7:14).' },
+    { num: 13, shortLabel: 'D3', isTiebreak: true, level: 'Desempate 3 • Morte Súbita', pts: 5, q: 'Qual era a profissão de Pedro, André, Tiago e João antes de Jesus os chamar para segui-Lo?', a: 'Pescadores (Mateus 4:18-22).' },
+    { num: 14, shortLabel: 'D4', isTiebreak: true, level: 'Desempate 4 • Morte Súbita', pts: 5, q: 'Qual era o nome do cobrador de impostos de baixa estatura que subiu em uma árvore para ver Jesus passar?', a: 'Zaqueu (Lucas 19:1-6).' },
+    { num: 15, shortLabel: 'D5', isTiebreak: true, level: 'Desempate 5 • Morte Súbita', pts: 5, q: 'Quais foram os dois idosos cheios do Espírito Santo que reconheceram o Menino Jesus no Templo?', a: 'Simeão e a profetisa Ana (Lucas 2:25-38).' }
   ];
 
   function mountJeopardy(body, gameId) {
     var api = getAPI();
     var couples = api.getCouples();
-    var totalQ = FINAL_QUIZ_QUESTIONS.length;
 
     var state = {
       qIdx: 0,
+      extraUnlocked: 0,
       phase: 'ready', // 'ready' | 'reading' | 'writing' | 'scoring' | 'summary'
       writeDuration: 10,
       timerLeft: 10,
@@ -1829,6 +1837,10 @@
       phoneAnswers: {}, // { qIdx: { coupleId: { text, memberName } } }
       doneQ: {}
     };
+
+    function getActiveQuestions() {
+      return FINAL_QUIZ_QUESTIONS.concat(FINAL_QUIZ_TIEBREAKERS.slice(0, state.extraUnlocked));
+    }
 
     onPhoneAction(function (act) {
       if (act.actionType !== 'final_answer' || !act.payload) return;
@@ -1856,7 +1868,8 @@
 
     function getCoupleHits(coupleId) {
       var count = 0;
-      for (var i = 0; i < totalQ; i++) {
+      var total = getActiveQuestions().length;
+      for (var i = 0; i < total; i++) {
         if (state.hitsByQ[i] && state.hitsByQ[i][coupleId]) count += 1;
       }
       return count;
@@ -1916,16 +1929,19 @@
     }
 
     function render() {
-      var item = FINAL_QUIZ_QUESTIONS[state.qIdx] || FINAL_QUIZ_QUESTIONS[0];
+      var questions = getActiveQuestions();
+      var totalQ = questions.length;
+      var item = questions[state.qIdx] || questions[0];
       var qMap = ensureQMap(state.qIdx);
       var doneCount = Object.keys(state.doneQ).length;
 
       var stepperHtml = '<div class="cm-stepper" style="grid-template-columns:repeat(5,minmax(0,1fr));margin-bottom:12px;">' +
-        FINAL_QUIZ_QUESTIONS.map(function (q, idx) {
+        questions.map(function (q, idx) {
           var cls = 'cm-step-pill';
           if (state.phase !== 'summary' && idx === state.qIdx) cls += ' current';
           else if (state.doneQ[idx]) cls += ' cleared';
-          return '<button class="' + cls + '" type="button" data-jp-goto="' + idx + '">P' + q.num + (state.doneQ[idx] ? ' ✓' : '') + '</button>';
+          var lbl = q.shortLabel ? q.shortLabel : ('P' + q.num);
+          return '<button class="' + cls + '" type="button" data-jp-goto="' + idx + '">' + lbl + (state.doneQ[idx] ? ' ✓' : '') + '</button>';
         }).join('') +
       '</div>';
 
@@ -1952,10 +1968,20 @@
             '</div>'
           );
         }).join('');
+        var hasAnyTie = ranked.some(function (r, idx) { return idx > 0 && r.tieKey === ranked[idx - 1].tieKey; });
+        var hasMoreExtra = state.extraUnlocked < FINAL_QUIZ_TIEBREAKERS.length;
+        var nextExtraLabel = 'D' + (state.extraUnlocked + 1);
+        var tieActionHtml = hasMoreExtra
+          ? (hasAnyTie
+              ? '<div class="milestone-note" style="margin-top:12px;color:var(--red);"><strong>Empate detectado!</strong> Use uma pergunta extra de desempate:</div>' +
+                '<div style="margin-top:8px;"><button id="jp-unlock-tb" class="btn btn-gold" type="button">' + ic('zap', 15) + ' Pergunta de Desempate (' + nextExtraLabel + ')</button></div>'
+              : '<div style="margin-top:10px;"><button id="jp-unlock-tb" class="btn btn-sm btn-ghost" type="button">' + ic('plus', 14) + ' Pergunta Extra de Desempate (' + nextExtraLabel + ')</button></div>')
+          : '';
         stageHtml = (
           '<div class="tv-stage-box">' +
             '<div class="emoji-answer-box" style="margin-bottom:14px;">' + banner + '</div>' +
             '<div class="podium-grid">' + cardsHtml + '</div>' +
+            tieActionHtml +
             '<div class="taboo-controls" style="margin-top:14px;">' +
               '<button id="jp-apply-exact" class="btn btn-gold" type="button">' + ic('plus', 15) + ' Lançar Pontos Exatos (+5/acerto) no Placar Geral</button>' +
               '<button id="jp-apply-podium" class="btn btn-sm" type="button">' + ic('trophy', 14) + ' Aplicar Pódio Final (60/40/20)</button>' +
@@ -2151,13 +2177,30 @@
         render();
       });
 
+      var unlockTbBtn = document.getElementById('jp-unlock-tb');
+      if (unlockTbBtn) {
+        unlockTbBtn.addEventListener('click', function () {
+          if (state.extraUnlocked >= FINAL_QUIZ_TIEBREAKERS.length) return;
+          stopQTimer();
+          state.extraUnlocked += 1;
+          state.qIdx = FINAL_QUIZ_QUESTIONS.length + state.extraUnlocked - 1;
+          state.phase = 'ready';
+          state.answerShown = false;
+          state.timerLeft = state.writeDuration;
+          playTick();
+          render();
+        });
+      }
+
       function resetAllQuiz() {
         stopQTimer();
         state.qIdx = 0;
+        state.extraUnlocked = 0;
         state.phase = 'ready';
         state.timerLeft = state.writeDuration;
         state.answerShown = false;
         state.hitsByQ = {};
+        state.phoneAnswers = {};
         state.doneQ = {};
         render();
       }

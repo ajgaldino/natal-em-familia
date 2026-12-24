@@ -579,8 +579,8 @@ window.NATAL_DEFAULTS = {
       title: 'Grande Final: Show do Natal (Jeopardy 2x)',
       category: 'Final 2x',
       pointsPreset: [60, 40, 20],
-      scoringNote: '10 perguntas progressivas sobre o Nascimento de Jesus (10s para escrever no papel, +5 pts por acerto para cada casal)!',
-      description: 'A prova decisiva da gincana! São 10 perguntas sobre o nascimento de Jesus em nível crescente (Fácil → Expert): todos os casais escrevem no papel em 10 segundos e mostram juntos no final.',
+      scoringNote: '10 perguntas progressivas sobre o Nascimento e a Vida de Jesus (+ 5 perguntas extras de desempate se empatar! 10s para responder, +5 pts por acerto).',
+      description: 'A prova decisiva da gincana! São 10 perguntas sobre o nascimento e a vida de Jesus em nível crescente (Fácil → Expert): todos os casais respondem em 10 segundos no papel ou celular e conferem juntos no final.',
       rules: [
         'Cada casal recebe papel e caneta. Abra "Jogar na TV" e exiba uma pergunta por vez.',
         'Após exibir a pergunta, inicie o cronômetro de 10 segundos para os casais escreverem a resposta no papel.',
