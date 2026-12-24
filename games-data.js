@@ -1,0 +1,553 @@
+window.NATAL_DEFAULTS = {
+  couples: [
+    { id: 'casal-1', name: 'Casal 1', emoji: 'angel', color: '#f5c451' },
+    { id: 'casal-2', name: 'Casal 2', emoji: 'dove', color: '#38bdf8' },
+    { id: 'casal-3', name: 'Casal 3', emoji: 'star', color: '#fb7185' }
+  ],
+  milestones: [
+    {
+      id: 'ceia-natal',
+      day: '24',
+      time: '22:15',
+      title: 'Ceia de Natal',
+      icon: 'utensils',
+      note: 'Pausa para jantar, brindes e fotos em família.'
+    },
+    {
+      id: 'meia-noite',
+      day: '24',
+      time: '00:00',
+      title: 'Meia-Noite & Troca de Presentes',
+      icon: 'gift',
+      note: 'Feliz Natal! Abraços e entrega dos presentes.'
+    },
+    {
+      id: 'almoco-natal',
+      day: '25',
+      time: '12:30',
+      title: 'Almoço de Natal',
+      icon: 'wine',
+      note: 'Recarregar as energias antes das provas da tarde.'
+    }
+  ],
+  games: [
+    {
+      id: 'sintonia-casal',
+      day: '24',
+      time: '20:00',
+      duration: '20 min',
+      timerSeconds: 60,
+      interactiveGame: 'sintonia-tv',
+      title: 'Sintonia de Casal (Quem é Mais Provável?)',
+      category: 'Sintonia + TV',
+      pointsPreset: [30, 20, 10],
+      scoringNote: 'Clique em "Jogar na TV" para jogar 1 casal por vez com mais de 85 perguntas aleatórias! +5 pts por match (ou pódio 30 / 20 / 10).',
+      description: 'Um casal por vez vai para a frente da turma (de costas um para o outro) e responde perguntas sorteadas na TV — mais de 85 perguntas exclusivas sem repetir!',
+      rules: [
+        'Abra "Jogar na TV", escolha o casal da vez e quantas perguntas cada um vai responder (5, 7 ou 10).',
+        'Os dois do casal ficam de costas um para o outro com plaquinhas ou apontando para si/parceiro.',
+        'A cada pergunta na TV, aperta-se "3, 2, 1, JÁ!" e os dois respondem ao mesmo tempo.',
+        'Se combinarem, clique em "Deu Match!" (+5 pts). Ao final das perguntas do casal, chame o próximo casal para responder perguntas inéditas!'
+      ],
+      materials: [
+        '6 plaquinhas ou folhas de papel + canetas',
+        'Lista com 10 a 12 perguntas divertidas'
+      ],
+      referenceUrl: ''
+    },
+    {
+      id: 'desafio-copo-bexiga',
+      day: '24',
+      time: '20:25',
+      duration: '15 min',
+      timerSeconds: 60,
+      interactiveGame: 'race-timer-tv',
+      timerMode: 'individual',
+      title: 'Desafio do Copo com Bexiga (Sem as Mãos)',
+      category: 'Instagram',
+      pointsPreset: [30, 20, 10],
+      scoringNote: 'Revezamento entre o casal! Vence quem empilhar todos os 6 copos em uma única torre primeiro (30 / 20 / 10).',
+      description: 'Inspirado no Reels (@betoofernandino): com as mãos atrás das costas, os participantes precisam encher uma bexiga dentro de cada copo para erguê-lo e empilhar toda a fileira sem usar as mãos!',
+      rules: [
+        'Alinhe 6 copos descartáveis na mesa para cada casal (1 cor por casal, se tiver) e entregue 1 bexiga vazia por participante.',
+        'O jogador mantém as duas mãos atrás das costas o tempo todo e coloca o bico da bexiga na boca.',
+        'Para pegar um copo, enfia a bexiga dentro dele e assopra até ela inflar e prender nas paredes do copo (proibido morder o copo com a boca!).',
+        'Transporte o copo até a pilha final e murche a bexiga para soltá-lo encaixado.',
+        'Em revezamento de casal (3 copos cada um, ou alternando 1 por vez), ganha quem terminar de empilhar os 6 copos primeiro!'
+      ],
+      materials: [
+        '18 copos descartáveis (6 por casal)',
+        '6 bexigas de festa (1 por pessoa + extras reserva)',
+        '1 mesa livre'
+      ],
+      referenceUrl: ''
+    },
+    {
+      id: 'fechar-piloto-vendado',
+      day: '24',
+      time: '21:05',
+      duration: '15 min',
+      timerSeconds: 30,
+      interactiveGame: 'attempts-tv',
+      title: 'Fechar o Piloto Vendado (Acerte a Tampa)',
+      category: 'Instagram + TV',
+      pointsPreset: [30, 20, 10],
+      scoringNote: 'Clique em "Tentativas TV" para marcar Acertou/Errou de cada integrante (3 tentativas cada)! Maior soma de acertos vence (30 / 20 / 10).',
+      description: 'Inspirado no Reels (@celulainfluenciar): parece fácil olhando, mas vendado e com os braços abertos, acertar a tampa direto na ponta do piloto rende muitas risadas!',
+      rules: [
+        'O participante senta vendado segurando o piloto (canetão/caneta) em uma mão e a tampa na outra, com os braços bem abertos.',
+        'No sinal, tenta aproximar as mãos e encaixar a tampa direto na ponta do piloto — sem escorregar uma mão na outra para tatear!',
+        'Cada integrante tem 3 tentativas (ou 1 / 5, configurável na TV): a cada tentativa, marca-se "ACERTOU!" ou "ERROU".',
+        'Os dois integrantes do casal participam e o painel soma os acertos do casal para o pódio final!'
+      ],
+      materials: [
+        '1 venda para os olhos',
+        '1 a 3 pilotos/canetões com tampa',
+        '1 cadeira'
+      ],
+      referenceUrl: ''
+    },
+    {
+      id: 'desenho-nas-costas',
+      day: '24',
+      time: '21:30',
+      duration: '20 min',
+      timerSeconds: 60,
+      interactiveGame: 'back-draw-tv',
+      title: 'Desenho nas Costas (Telefone sem Fio)',
+      category: 'Criatividade + TV',
+      pointsPreset: [30, 20, 10],
+      scoringNote: '3 fases progressivas (Fácil → Médio → Difícil) com sorteio aleatório! Soma total de acertos define o pódio (30 / 20 / 10).',
+      description: 'Um integrante desenha nas costas do par e o outro tenta reproduzir no papel e adivinhar — são 36 desenhos aleatórios divididos em 3 fases de dificuldade crescente!',
+      rules: [
+        'Abra "Jogar na TV": escolha 3 fases progressivas (Fácil, Médio e Difícil) — todos os 6 integrantes jogam em cada fase com desenhos sorteados.',
+        'Quem vai desenhar no papel fica de costas para a TV; só então clique em "Revelar Desenho".',
+        'Sem falar nada, o parceiro desenha com o dedo nas costas do par.',
+        'Quem está na frente passa para o papel e tem até 60 segundos para dizer o que é!'
+      ],
+      materials: [
+        'Folhas de papel A4 ou bloco',
+        'Canetas ou marcadores'
+      ],
+      referenceUrl: ''
+    },
+    {
+      id: 'memoria-copos-digital',
+      day: '24',
+      time: '21:50',
+      duration: '20 min',
+      timerSeconds: 5,
+      interactiveGame: 'cup-memory',
+      title: 'Memória dos Copos de Natal (Digital)',
+      category: 'Digital + Instagram',
+      pointsPreset: [30, 20, 10],
+      scoringNote: 'Todos os 3 casais passam pelas 3 fases (com ordem de copos diferente para cada casal)! Soma total de acertos define o pódio (30 / 20 / 10).',
+      description: 'Inspirado no Reels (@tanya.yoganathan): todos os 3 casais jogam as 3 fases progressivas (6 copos, 6 copos com 4 cores e 10 copos com 4 cores), cada um recebendo uma sequência exclusiva sem repetir!',
+      rules: [
+        'Clique em "Jogar Digital" — o painel conduz automaticamente os 9 turnos (Fase 1, Fase 2 e Fase 3 para cada casal).',
+        'Cada casal recebe uma ordem de copos diferente em cada fase (ninguém decora a pilha do outro!).',
+        'Mesmo se errar algum copo, o casal soma seus acertos daquela fase e segue para a próxima.',
+        'Ao final das 3 fases de todos os casais, o painel soma o total de copos certos (desempate pelo menor tempo) e monta o Pódio Final (30 / 20 / 10)!'
+      ],
+      materials: [
+        'Apenas este painel digital (TV, notebook ou celular)',
+        '(Opcional) Copos vermelhos, verdes e brancos caso queiram usar o site só como telão'
+      ],
+      referenceUrl: ''
+    },
+    {
+      id: 'crave-10-segundos',
+      day: '24',
+      time: '22:55',
+      duration: '15 min',
+      timerSeconds: 10,
+      interactiveGame: 'ten-seconds',
+      title: 'Crave os 10 Segundos (Cronômetro Invisível)',
+      category: 'Jogo na TV',
+      pointsPreset: [30, 20, 10],
+      scoringNote: 'Após 3s o visor da TV desaparece! Quem parar mais perto de 10,00s leva 30 / 20 / 10.',
+      description: 'Um integrante do casal aperta Espaço ou clica para iniciar e depois precisa parar o relógio exatamente nos 10,00 segundos sem conseguir ver o tempo passando!',
+      rules: [
+        'Clique em "Jogar na TV" e selecione o casal da vez.',
+        'Aperte Iniciar (ou tecla Espaço) — nos primeiros 3 segundos o cronômetro aparece na TV, depois fica invisível!',
+        'Contem mentalmente até 10 segundos e apertem Parar.',
+        'A TV revela o tempo exato e a diferença em centésimos. Menor erro entre os 3 casais vence!'
+      ],
+      materials: [
+        'Apenas este painel na TV ou notebook'
+      ],
+      referenceUrl: ''
+    },
+    {
+      id: 'bola-neve-copo',
+      day: '24',
+      time: '23:15',
+      duration: '20 min',
+      timerSeconds: 60,
+      interactiveGame: 'race-timer-tv',
+      timerMode: 'couple',
+      title: 'Bola de Neve no Copo',
+      category: 'Precisão + TV',
+      pointsPreset: [30, 20, 10],
+      scoringNote: 'Clique em "Jogar na TV" para cronometrar cada casal por vez e comparar quem completou os copos em menos tempo (30 / 20 / 10)!',
+      description: 'Disputa de pontaria contra o relógio: cada casal joga por vez quicando bolinhas de pingue-pongue até acertar todos os copos — depois a TV compara os tempos e mostra o vencedor!',
+      rules: [
+        'Monte 6 copos em formato de triângulo na ponta da mesa.',
+        'Abra "Jogar na TV" para usar o Cronômetro Comparador na tela.',
+        'Cada casal joga por vez: na largada, aperta Espaço/Iniciar e arremessa até acertar todos os 6 copos (a bolinha precisa quicar 1 vez na mesa antes de entrar).',
+        'Ao acertar o último copo, pare o cronômetro! Quando os 3 casais terminarem, a TV compara os tempos e aplica o pódio 30 / 20 / 10.'
+      ],
+      materials: [
+        '6 a 10 copos descartáveis (vermelhos/brancos)',
+        '6 bolinhas de pingue-pongue (ou algodão para arremesso direto)',
+        '1 fita ou marcador para o copo bônus'
+      ],
+      referenceUrl: ''
+    },
+    {
+      id: 'torre-equilibrista-bola',
+      day: '24',
+      time: '23:25',
+      duration: '15 min',
+      timerSeconds: 60,
+      interactiveGame: 'race-timer-tv',
+      timerMode: 'individual',
+      title: 'Torre Equilibrista com Bola de Natal',
+      category: 'Instagram + TV',
+      pointsPreset: [30, 20, 10],
+      scoringNote: 'Clique em "Cronômetro TV" para marcar o tempo de cada integrante do casal por vez! Soma dos tempos define o pódio (30 / 20 / 10).',
+      description: 'Inspirado no Reels: empilhe todos os copos da fileira em uma única torre mantendo uma bola de Natal equilibrada no topo do primeiro copo — sem tocar na bola!',
+      rules: [
+        'Disponha 6 a 8 copos descartáveis virados de boca para baixo em fileira ou zigue-zague sobre a mesa para cada casal.',
+        'Coloque 1 bola de árvore de Natal (ou bolinha de pingue-pongue) equilibrada no fundo do primeiro copo.',
+        'Usando apenas uma mão no copo (proibido encostar na bola!), levante o copo e encaixe-o por cima do próximo copo da fileira, levantando a pilha cada vez maior até recolher todos os copos.',
+        'Se a bola cair, o jogador precisa parar, recolocar a bola no topo da pilha e continuar de onde parou (perdendo segundos preciosos!).',
+        'Em revezamento de casal (metade dos copos cada um, passando a torre equilibrada pro parceiro!), vence quem terminar toda a fileira primeiro (ou em menor tempo no cronômetro)!'
+      ],
+      materials: [
+        '18 a 24 copos descartáveis (6 a 8 por pista)',
+        '3 bolas de árvore de Natal (ou bolinhas de pingue-pongue)',
+        '1 mesa livre'
+      ],
+      referenceUrl: ''
+    },
+    {
+      id: 'corrida-tracos-uno',
+      day: '24',
+      time: '23:40',
+      duration: '15 min',
+      timerSeconds: 120,
+      interactiveGame: 'uno-race-tv',
+      title: 'Corrida dos Traços com UNO',
+      category: 'Instagram + TV',
+      pointsPreset: [30, 20, 10],
+      scoringNote: 'Clique em "Jogar na TV" para usar o tabuleiro digital dos 3 casais! Basta escolher a carta sorteada que ele risca automático (30 / 20 / 10).',
+      description: 'Inspirado no Reels (@nateandcaseyb): cada casal tem uma folha com 48 traços (|) e vai virando cartas de UNO para riscar (+) exatamente o número sorteado — mas só fecha a corrida com o número exato!',
+      rules: [
+        'Prepare 1 folha branca por casal com 48 tracinhos verticais (6 linhas × 8 colunas) e 1 canetão da cor do casal.',
+        'Embaralhe as cartas numéricas de um baralho de UNO no centro da mesa (a cor da carta não importa).',
+        'Em sentido horário, os 3 casais se revezam virando a carta do topo e riscando exatamente aquela quantidade de traços (transformando | em +).',
+        'Regra da Chegada Exata: para encerrar, é preciso tirar um número menor ou igual aos traços que faltam. Se faltam 2 e tirar 7, não risca nada e passa a vez!',
+        'Dica opcional (Modo Caos): incluam cartas de ação do UNO — +2/+4 desenha novos traços na folha de um casal rival, Bloqueio pula o líder e Inverter muda a ordem!'
+      ],
+      materials: [
+        '1 baralho de UNO',
+        '3 folhas brancas com 48 traços (6×8) pré-desenhados',
+        '3 canetões coloridos (1 por casal)'
+      ],
+      referenceUrl: 'https://www.instagram.com/p/DdxrjC5MfNd/'
+    },
+    {
+      id: 'corrida-copos-bexiga',
+      day: '25',
+      time: '11:00',
+      duration: '15 min',
+      timerSeconds: 60,
+      interactiveGame: 'bracket-tv',
+      title: 'Corrida dos Copos a Jato (Sopro de Bexiga)',
+      category: 'Instagram + TV',
+      pointsPreset: [30, 20, 10],
+      scoringNote: 'Torneio em Chaves na TV! 3 duelos Homens × Homens + 3 duelos Mulheres × Mulheres. Soma das vitórias define o Top 1, 2 e 3 (30 / 20 / 10)!',
+      description: 'Encha a bexiga e use só o jato de ar para derrubar os copos da mesa! Disputado em chaves todos contra todos (Homens × Homens e Mulheres × Mulheres) para rankear o Top 1, 2 e 3.',
+      rules: [
+        'Monte 2 pistas paralelas na mesa com 5 ou 6 copos descartáveis virados de boca para baixo.',
+        'Abra "Chaves na TV": os 3 casais se enfrentam em 3 duelos Homens × Homens e 3 duelos Mulheres × Mulheres.',
+        'Proibido encostar as mãos ou a bexiga no copo — só vale empurrar com o vento da bexiga!',
+        'Cada vitória em duelo soma 1 ponto para o casal. Ao final dos 6 jogos, a TV ranqueia automaticamente o Top 1, 2 e 3 (com desempate relâmpago se precisar!).'
+      ],
+      materials: [
+        '5 a 6 copos descartáveis por pista (mesmos da outra prova)',
+        '6 bexigas de festa (1 por pessoa + reserva)',
+        '1 mesa lisa'
+      ],
+      referenceUrl: ''
+    },
+    {
+      id: 'objeto-na-garrafa-dupla',
+      day: '25',
+      time: '11:15',
+      duration: '15 min',
+      timerSeconds: 60,
+      interactiveGame: 'race-timer-tv',
+      timerMode: 'couple',
+      title: 'Objeto na Garrafa em Dupla (Barbante na Cabeça)',
+      category: 'Instagram',
+      pointsPreset: [30, 20, 10],
+      scoringNote: 'Sintonia pura de casal! Vence o casal que encaixar a caneta/objeto dentro da garrafa em menos tempo (30 / 20 / 10).',
+      description: 'Inspirado no Reels: os dois integrantes do casal ficam ligados por um barbante amarrado na testa/cabeça, com uma caneta pendurada no meio — juntos e sem usar as mãos, precisam agachar e coordenar os movimentos até encaixar a caneta dentro da garrafa no chão!',
+      rules: [
+        'Amarre um barbante ou fita comprida (cerca de 2 a 2,5 m) conectando a cabeça/testa dos dois integrantes do casal, como uma faixa.',
+        'Amarre uma caneta, lápis ou objeto fino pendurado bem no centro desse barbante.',
+        'Coloque uma garrafa aberta (PET ou de água) no chão, exatamente entre os dois.',
+        'Valendo no cronômetro e SEM tocar no barbante ou na garrafa com as mãos, o casal precisa agachar, inclinar e esticar/afrouxar o fio em sintonia até colocar o objeto inteiro dentro da boca da garrafa!',
+        'Se derrubar a garrafa, alguém levanta e o tempo continua correndo. Menor tempo entre os 3 casais vence!'
+      ],
+      materials: [
+        '1 a 3 garrafas abertas (PET ou vidro)',
+        'Barbante ou fitilho (cerca de 2,5 m por casal)',
+        '1 a 3 canetas/lápis para pendurar no centro'
+      ],
+      referenceUrl: ''
+    },
+    {
+      id: 'genius-natalino',
+      day: '25',
+      time: '12:00',
+      duration: '15 min',
+      timerSeconds: 60,
+      interactiveGame: 'genius-tv',
+      title: 'Sequência Genius Natalina (Memória Musical)',
+      category: 'Jogo na TV',
+      pointsPreset: [30, 20, 10],
+      scoringNote: '1 integrante por vez na TV! A soma dos níveis dos dois integrantes de cada casal define o pódio (30 / 20 / 10).',
+      description: 'Os 4 símbolos cristãos (Anjo, Estrela de Belém, Pomba da Paz e Coroa do Rei) acendem e tocam notas musicais na TV. Cada integrante joga sua vez e os pontos se somam no placar do casal!',
+      rules: [
+        'Clique em "Jogar na TV" — o painel conduz automaticamente cada integrante por vez (alternando entre os casais).',
+        'A TV mostra uma sequência luminosa e sonora que aumenta 1 passo a cada acerto.',
+        'Quando o participante errar, o nível alcançado fica registrado para ele e já chama o próximo jogador.',
+        'Ao final, o painel soma os níveis dos dois integrantes de cada casal e exibe o Pódio Final!'
+      ],
+      materials: [
+        'Apenas este painel na TV com som ligado'
+      ],
+      referenceUrl: ''
+    },
+    {
+      id: 'senha-tabu-natal',
+      day: '25',
+      time: '13:15',
+      duration: '20 min',
+      timerSeconds: 60,
+      interactiveGame: 'taboo-tv',
+      title: 'Senha / Tabu de Natal (De Costas pra TV)',
+      category: 'Jogo na TV',
+      pointsPreset: [30, 20, 10],
+      scoringNote: 'Mais de 80 cartas aleatórias em 60s na TV! +1 por acerto e -1 se falar palavra proibida. Maior placar leva 30 / 20 / 10.',
+      description: 'Um integrante fica de costas para a TV e o par dá dicas para adivinhar a palavra gigante na tela — sem poder falar nenhuma das 3 palavras proibidas!',
+      rules: [
+        'Um parceiro senta de costas para a televisão; o outro olha para a TV.',
+        'Em 60 segundos, quem vê a TV dá dicas rápidas para o par adivinhar a palavra principal.',
+        'Proibido falar a palavra ou qualquer uma das 3 palavras proibidas em vermelho (-1 ponto se escapar!).',
+        'Acertou? Clique em "Acertou" (ou Seta Direita). Travou? Clique em "Passar".'
+      ],
+      materials: [
+        'Apenas este painel na TV (1 cadeira de costas para a tela)'
+      ],
+      referenceUrl: ''
+    },
+    {
+      id: 'desafio-quiques-1-a-10',
+      day: '25',
+      time: '13:45',
+      duration: '20 min',
+      timerSeconds: 60,
+      title: 'Desafio dos Quiques (1 a 10)',
+      category: 'Instagram',
+      pointsPreset: [30, 20, 10],
+      scoringNote: 'Cada papel conquistado (1 a 10) soma o valor dele na rodada; ao final, aplique 30 / 20 / 10 pelo pódio ou lance a pontuação exata conquistada.',
+      description: 'Inspirado no Reels (@moja_fam): os 3 casais se revezam arremessando a bolinha de pingue-pongue pela mesa tentando acertar o número exato de quiques dos papéis de 1 a 10 ainda disponíveis.',
+      rules: [
+        'Cole 10 post-its numerados de 1 a 10 lado a lado na borda da mesa.',
+        'Os 3 casais jogam em rodízio (alternando quem do casal arremessa a cada turno), lançando a bolinha do outro lado da mesa.',
+        'Conte exatamente quantas vezes a bolinha quica na mesa antes de cair da borda.',
+        'Se quicar N vezes (de 1 a 10) e o papel #N ainda estiver na mesa, o casal recolhe o papel e soma N pontos.',
+        'Se o número já tiver sido pego ou passar de 10 quiques (ex: 11), não pontua e passa a vez. O jogo termina quando todos os 10 números forem pegos.'
+      ],
+      materials: [
+        'Mesa retangular livre',
+        '10 post-its numerados de 1 a 10 + fita adesiva',
+        '3 bolinhas de pingue-pongue'
+      ],
+      referenceUrl: 'https://www.instagram.com/p/DgF1MStPyGq/'
+    },
+    {
+      id: 'adivinhe-pelo-emoji',
+      day: '25',
+      time: '14:05',
+      duration: '20 min',
+      timerSeconds: 30,
+      interactiveGame: 'emoji-quiz',
+      title: 'Adivinhe pelo Emoji (Filmes & Séries)',
+      category: 'Jogo na TV',
+      pointsPreset: [30, 20, 10],
+      scoringNote: '1 casal por vez com 36 filmes e séries! +10 pts por acerto direto (+5 se usar dica). Aplica pódio ou pontos exatos.',
+      description: 'Enigmas gigantes de emojis aparecem na TV representando filmes e séries famosos. Cada casal joga sua própria sequência exclusiva sem repetir!',
+      rules: [
+        'Abra "Jogar na TV" e escolha o casal da vez (3, 5 ou 7 enigmas por casal).',
+        'Mostre o enigma de emojis na tela para o casal tentar adivinhar o filme ou série.',
+        'Se precisarem de ajuda, clique em "Mostrar Dica" (o enigma passa a valer 5 pontos).',
+        'Marque se acertou ou errou e chame o próximo casal ao final do turno!'
+      ],
+      materials: [
+        'Apenas este painel na TV'
+      ],
+      referenceUrl: ''
+    },
+    {
+      id: 'mimica-natalina',
+      day: '25',
+      time: '14:30',
+      duration: '25 min',
+      timerSeconds: 60,
+      interactiveGame: 'mimica-tv',
+      title: 'Mímica Natalina Contra o Relógio',
+      category: 'Diversão + TV',
+      pointsPreset: [30, 20, 10],
+      scoringNote: 'Clique em "Jogar na TV" para exibir as palavras na telona! 2 turnos de 60s por casal (cada um faz a mímica 1x) — 30 / 20 / 10.',
+      description: 'Animais, objetos e ações simples aparecem gigantes na TV! Quem faz a mímica olha pra tela enquanto o parceiro (de costas pra TV) tenta adivinhar antes do tempo acabar.',
+      rules: [
+        'Abra "Jogar na TV": o painel conduz os 6 turnos (2 por casal, alternando quem faz a mímica e quem adivinha).',
+        'Quem vai adivinhar fica de costas para a televisão; o parceiro olha a cena/palavra na TV e faz a mímica.',
+        'Proibido falar, fazer sons ou apontar para objetos da sala.',
+        'Acertou? Aperte "Acertou (+1)" (ou Seta Direita →). Travou? Aperte "Passar" (ou Seta Baixo ↓).'
+      ],
+      materials: [
+        'Apenas este painel na TV (sem precisar recortar papéis!)'
+      ],
+      referenceUrl: ''
+    },
+    {
+      id: 'gorro-no-papai-noel',
+      day: '25',
+      time: '15:00',
+      duration: '15 min',
+      timerSeconds: 30,
+      title: 'Coloque o Gorro no Papai Noel (Vendado)',
+      category: 'Instagram',
+      pointsPreset: [30, 20, 10],
+      scoringNote: 'Os 2 do casal jogam (2 gorros por casal). Vale o gorro mais próximo da cabeça do Papai Noel (ou menor soma de distâncias): 30 / 20 / 10!',
+      description: 'Inspirado no Reels (@gabidrumondgd): estilo "rabo no burro" natalino! O participante é vendado, gira algumas vezes e precisa caminhar até a parede para colar o gorro bem na cabeça do Papai Noel.',
+      rules: [
+        'Cole uma imagem impressa do Papai Noel (sem gorro) em uma parede livre, na altura dos olhos.',
+        'Entregue 1 gorro de papel com fita dupla-face (ou fita crepe) identificado com o nome/cor do casal para cada jogador.',
+        'Coloque a venda no participante, dê de 3 a 5 voltas devagar no lugar e aponte na direção geral da parede.',
+        'Sem poder tatear a imagem antes de colar, a pessoa caminha até a parede e gruda o gorro onde achar que está a cabeça do Papai Noel.',
+        'Os 6 participantes colam seus gorros (sem tirar os anteriores para render boas risadas!). Ao final, mede-se qual casal chegou mais perto do alvo (dica: se quiserem variar, o parceiro pode dar até 2 dicas rápidas de "mais para cima / esquerda").'
+      ],
+      materials: [
+        '1 imagem impressa do Papai Noel (A4 ou cartolina) na parede',
+        '6 gorros de papel recortados com o nome/cor de cada casal',
+        'Fita adesiva dupla-face ou fita crepe',
+        '1 venda para os olhos'
+      ],
+      referenceUrl: ''
+    },
+    {
+      id: 'desafio-bengala-copos',
+      day: '25',
+      time: '15:30',
+      duration: '20 min',
+      timerSeconds: 90,
+      interactiveGame: 'race-timer-tv',
+      timerMode: 'couple',
+      title: 'Desafio da Bengala & Torre de Copos',
+      category: 'Habilidade',
+      pointsPreset: [30, 20, 10],
+      scoringNote: 'Ganha quem montar e estabilizar a torre mais rápido (30 / 20 / 10).',
+      description: 'Usando um gancho de bengala doce (ou canudo), o casal precisa transportar e empilhar copos em pirâmide sem usar as mãos nos copos.',
+      rules: [
+        'Os dois integrantes seguram apenas a ponta de uma bengala doce (ou palito/canudo).',
+        'É proibido encostar as mãos diretamente nos copos.',
+        'O objetivo é montar uma pirâmide de 6 copos (3 na base, 2 no meio, 1 no topo).',
+        'Se a torre cair, o casal remonta até completar ou acabar os 90 segundos.'
+      ],
+      materials: [
+        '18 copos plásticos leves (6 por casal)',
+        '3 a 6 bengalas doces ou canudos/colheres de pau'
+      ],
+      referenceUrl: ''
+    },
+    {
+      id: 'jogo-da-velha-uno',
+      day: '25',
+      time: '16:05',
+      duration: '20 min',
+      timerSeconds: 180,
+      title: 'Super Jogo da Velha com UNO (9 Tabuleiros)',
+      category: 'Instagram',
+      pointsPreset: [30, 20, 10],
+      scoringNote: 'Mini-torneio todos contra todos (Casal 1×2, 2×3 e 1×3). Cada vitória soma pontos para definir o pódio 30 / 20 / 10!',
+      description: 'Inspirado no Reels (@davidshowshorts): 9 jogos da velha numerados de 1 a 9 na mesma folha — a carta de UNO sorteada decide em qual tabuleiro você é obrigado a jogar!',
+      rules: [
+        'Desenhe 9 jogos da velha (#) numerados de 1 a 9 (3×3) em uma folha branca.',
+        'Separe as cartas de 1 a 9 do baralho de UNO (e, se quiserem apimentar, incluam Bloqueio para pular a vez do rival e Coringa para escolher qualquer tabuleiro!).',
+        'Na vez do casal, vire a carta do topo: o número indica em qual dos 9 tabuleiros vocês devem marcar X ou O.',
+        'Se sair o número de um tabuleiro já fechado/empatado, passa a vez (ou compra outra carta, conforme combinarem antes).',
+        'Joguem 3 partidas rápidas (Casal 1×2, Casal 2×3 e Casal 1×3): vence cada partida quem fechar a primeira velha (modo rápido) ou mais tabuleiros em 3 minutos!'
+      ],
+      materials: [
+        '1 baralho de UNO',
+        '3 folhas brancas com 9 jogos da velha numerados (1 a 9)',
+        'Canetas/canetinhas em 2 cores'
+      ],
+      referenceUrl: ''
+    },
+    {
+      id: 'roleta-da-virada',
+      day: '25',
+      time: '16:30',
+      duration: '15 min',
+      timerSeconds: 30,
+      interactiveGame: 'wheel-tv',
+      title: 'Roleta Surpresa da Virada (Rodada Bônus)',
+      category: 'Jogo na TV',
+      pointsPreset: [30, 20, 10],
+      scoringNote: 'Cada casal gira 1 vez na TV! Pode ganhar pontos bônus, cumprir desafio ou até roubar 10 pts do líder!',
+      description: 'Uma roleta colorida e sonora gira na televisão antes da Grande Final, sorteando bônus inesperados que podem mudar a liderança do placar!',
+      rules: [
+        'Escolha o casal da vez (sugestão: do 3º lugar para o 1º para aumentar o suspense!) e clique em "Girar Roleta".',
+        'Se cair em pontuação direta (+15, +20, +30) ou "Todos +10", já clique em aplicar direto no placar!',
+        'Se cair em "Desafio Relâmpago" ou "Cante um Refrão", o casal cumpre na hora para receber os pontos.',
+        'Se cair em "Roube 10 pts do Líder!", o painel transfere automaticamente 10 pontos do líder atual para o casal!'
+      ],
+      materials: [
+        'Apenas este painel na TV'
+      ],
+      referenceUrl: ''
+    },
+    {
+      id: 'grande-final-quiz',
+      day: '25',
+      time: '16:45',
+      duration: '25 min',
+      timerSeconds: 10,
+      interactiveGame: 'jeopardy-natal',
+      title: 'Grande Final: Show do Natal (Jeopardy 2x)',
+      category: 'Final 2x',
+      pointsPreset: [60, 40, 20],
+      scoringNote: '10 perguntas progressivas sobre o Nascimento de Jesus (10s para escrever no papel, +5 pts por acerto para cada casal)!',
+      description: 'A prova decisiva da gincana! São 10 perguntas sobre o nascimento de Jesus em nível crescente (Fácil → Expert): todos os casais escrevem no papel em 10 segundos e mostram juntos no final.',
+      rules: [
+        'Cada casal recebe papel e caneta. Abra "Jogar na TV" e exiba uma pergunta por vez.',
+        'Após exibir a pergunta, inicie o cronômetro de 10 segundos para os casais escreverem a resposta no papel.',
+        'Quando o tempo acabar, todos mostram os papéis ao mesmo tempo e você marca os casais que acertaram (+5 pontos por pergunta).',
+        'Ao final das 10 perguntas, lance os pontos exatos no placar e revele o Casal Campeão do Natal!'
+      ],
+      materials: [
+        'Papel e caneta para cada casal (3 kits)',
+        'Este painel na TV'
+      ],
+      referenceUrl: ''
+    }
+  ]
+};
