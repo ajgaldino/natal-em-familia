@@ -108,6 +108,28 @@ window.NATAL_DEFAULTS = {
       referenceUrl: ''
     },
     {
+      id: 'roleta-da-virada-1',
+      day: '24',
+      time: '21:20',
+      duration: '10 min',
+      timerSeconds: 30,
+      interactiveGame: 'wheel-tv',
+      title: 'Roleta da Sorte #1 (Rodada Bônus)',
+      category: 'Jogo na TV',
+      pointsPreset: [30, 20, 10],
+      scoringNote: 'Cada casal gira 1 vez na TV! A tela mostra exatamente o que fazer ao cair em cada fatia (bônus, desafio, refrão ou roubar pontos).',
+      description: 'Primeira parada da Roleta da Sorte no meio da noite de 24/12! Cada casal gira 1 vez para ganhar pontos extras ou cumprir um mini-desafio rápido.',
+      rules: [
+        'Escolha o casal da vez (sugestão: do 3º lugar para o 1º) e clique em "Girar Roleta!".',
+        'Leia na tela a instrução exata da fatia sorteada (algumas dão pontos diretos e outras sorteiam um desafio ou refrão).',
+        'Cumprido o que a tela pediu, clique em "Aplicar no Placar Geral" e passe para o próximo casal!'
+      ],
+      materials: [
+        'Apenas este painel na TV'
+      ],
+      referenceUrl: ''
+    },
+    {
       id: 'desenho-nas-costas',
       day: '24',
       time: '21:30',
@@ -306,6 +328,28 @@ window.NATAL_DEFAULTS = {
         '1 a 3 garrafas abertas (PET ou vidro)',
         'Barbante ou fitilho (cerca de 2,5 m por casal)',
         '1 a 3 canetas/lápis para pendurar no centro'
+      ],
+      referenceUrl: ''
+    },
+    {
+      id: 'roleta-da-virada-2',
+      day: '25',
+      time: '11:40',
+      duration: '10 min',
+      timerSeconds: 30,
+      interactiveGame: 'wheel-tv',
+      title: 'Roleta da Sorte #2 (Rodada Bônus)',
+      category: 'Jogo na TV',
+      pointsPreset: [30, 20, 10],
+      scoringNote: 'Segunda parada da Roleta da Sorte! Cada casal gira 1 vez na TV com instruções na tela.',
+      description: 'Segunda rodada da Roleta da Sorte no meio da manhã de Natal (25/12) para movimentar o placar antes do almoço!',
+      rules: [
+        'Escolha o casal da vez (sugestão: do 3º lugar para o 1º) e clique em "Girar Roleta!".',
+        'Siga a descrição exibida na TV para a fatia sorteada (desafio relâmpago, refrão, bônus ou roubar 10 pts do líder).',
+        'Clique em "Aplicar no Placar Geral" após cada giro.'
+      ],
+      materials: [
+        'Apenas este painel na TV'
       ],
       referenceUrl: ''
     },
@@ -510,16 +554,15 @@ window.NATAL_DEFAULTS = {
       duration: '15 min',
       timerSeconds: 30,
       interactiveGame: 'wheel-tv',
-      title: 'Roleta Surpresa da Virada (Rodada Bônus)',
+      title: 'Roleta da Sorte #3 — Grande Virada (Rodada Bônus)',
       category: 'Jogo na TV',
       pointsPreset: [30, 20, 10],
-      scoringNote: 'Cada casal gira 1 vez na TV! Pode ganhar pontos bônus, cumprir desafio ou até roubar 10 pts do líder!',
-      description: 'Uma roleta colorida e sonora gira na televisão antes da Grande Final, sorteando bônus inesperados que podem mudar a liderança do placar!',
+      scoringNote: 'Última rodada da Roleta antes da Grande Final! A TV mostra exatamente o que fazer em cada fatia.',
+      description: 'Terceira e decisiva parada da Roleta da Sorte antes da Grande Final, sorteando bônus e desafios que podem virar o jogo!',
       rules: [
-        'Escolha o casal da vez (sugestão: do 3º lugar para o 1º para aumentar o suspense!) e clique em "Girar Roleta".',
-        'Se cair em pontuação direta (+15, +20, +30) ou "Todos +10", já clique em aplicar direto no placar!',
-        'Se cair em "Desafio Relâmpago" ou "Cante um Refrão", o casal cumpre na hora para receber os pontos.',
-        'Se cair em "Roube 10 pts do Líder!", o painel transfere automaticamente 10 pontos do líder atual para o casal!'
+        'Escolha o casal da vez (sugestão: do 3º lugar para o 1º para aumentar o suspense!) e clique em "Girar Roleta!".',
+        'A tela exibe a instrução completa do que fazer ao cair na fatia (incluindo desafios e refrões sorteados na hora).',
+        'Após cumprir, clique em "Aplicar no Placar Geral" para atualizar a pontuação.'
       ],
       materials: [
         'Apenas este painel na TV'

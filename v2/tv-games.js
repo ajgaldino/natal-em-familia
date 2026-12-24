@@ -1348,352 +1348,7 @@
     render();
   }
 
-  // =========================================================
-  // 10B. CHAVEAMENTO ENTRE CASAIS (SUPER JOGO DA VELHA COM UNO)
-  // =========================================================
-  function mountCoupleBracket(body, gameId) {
-    var api = getAPI();
-    var couples = api.getCouples();
-    var game = api.getGameById(gameId);
-    var storageKey = 'natal_v2_couple_bracket_' + gameId;
 
-    function loadBracketState() {
-      try {
-        var raw = localStorage.getItem(storageKey);
-        if (raw) {
-          var parsed = JSON.parse(raw);
-          if (parsed && typeof parsed === 'object') {
-            return {
-              results: parsed.results || {},
-              boards: parsed.boards || {},
-              tieBonus: parsed.tieBonus || {}
-            };
-          }
-        }
-      } catch (e) {}
-      return { results: {}, boards: {}, tieBonus: {} };
-    }
-
-    var persisted = loadBracketState();
-    var state = {
-      results: persisted.results, // { 'p-0': coupleId | 'draw' }
-      boards: persisted.boards, // { 'p-0': { a: number, b: number } }
-      tieBonus: persisted.tieBonus, // { coupleId: number }
-      timerSec: 180,
-      timerRunning: false,
-      timerInterval: null
-    };
-
-    function saveBracketState() {
-      try {
-        localStorage.setItem(storageKey, JSON.stringify({
-          results: state.results,
-          boards: state.boards,
-          tieBonus: state.tieBonus
-        }));
-      } catch (e) {}
-    }
-
-    function stopMatchTimer() {
-      state.timerRunning = false;
-      if (state.timerInterval) {
-        clearInterval(state.timerInterval);
-        state.timerInterval = null;
-      }
-    }
-
-    function formatMinSec(sec) {
-      var s = Math.max(0, Math.floor(sec));
-      var mm = Math.floor(s / 60);
-      var ss = s % 60;
-      return String(mm).padStart(2, '0') + ':' + String(ss).padStart(2, '0');
-    }
-
-    var pairs = [
-      [0, 1],
-      [1, 2],
-      [0, 2]
-    ];
-
-    function buildMatches() {
-      return pairs.map(function (p, i) {
-        return {
-          id: 'p-' + i,
-          label: 'Partida ' + (i + 1),
-          a: couples[p[0]],
-          b: couples[p[1]]
-        };
-      });
-    }
-
-    function computeRanking(matches) {
-      var map = {};
-      couples.forEach(function (c) {
-        map[c.id] = {
-          couple: c,
-          wins: 0,
-          draws: 0,
-          losses: 0,
-          pts: 0,
-          boardsWon: 0,
-          boardsLost: 0,
-          boardsDiff: 0,
-          bonus: state.tieBonus[c.id] || 0
-        };
-      });
-
-      matches.forEach(function (m) {
-        var res = state.results[m.id];
-        if (res === 'draw') {
-          map[m.a.id].draws += 1;
-          map[m.b.id].draws += 1;
-          map[m.a.id].pts += 1;
-          map[m.b.id].pts += 1;
-        } else if (res === m.a.id) {
-          map[m.a.id].wins += 1;
-          map[m.b.id].losses += 1;
-          map[m.a.id].pts += 3;
-        } else if (res === m.b.id) {
-          map[m.b.id].wins += 1;
-          map[m.a.id].losses += 1;
-          map[m.b.id].pts += 3;
-        }
-
-        var bInfo = state.boards[m.id];
-        if (bInfo) {
-          var ba = Number(bInfo.a) || 0;
-          var bb = Number(bInfo.b) || 0;
-          map[m.a.id].boardsWon += ba;
-          map[m.a.id].boardsLost += bb;
-          map[m.b.id].boardsWon += bb;
-          map[m.b.id].boardsLost += ba;
-        }
-      });
-
-      var list = couples.map(function (c) {
-        var item = map[c.id];
-        item.boardsDiff = item.boardsWon - item.boardsLost;
-        item.tieKey = [item.pts, item.wins, item.boardsWon, item.boardsDiff, item.bonus].join(':');
-        return item;
-      });
-
-      list.sort(function (a, b) {
-        if (b.pts !== a.pts) return b.pts - a.pts;
-        if (b.wins !== a.wins) return b.wins - a.wins;
-        if (b.boardsWon !== a.boardsWon) return b.boardsWon - a.boardsWon;
-        if (b.boardsDiff !== a.boardsDiff) return b.boardsDiff - a.boardsDiff;
-        return b.bonus - a.bonus;
-      });
-
-      for (var i = 0; i < list.length; i++) {
-        if (i > 0 && list[i].tieKey === list[i - 1].tieKey) {
-          list[i].rank = list[i - 1].rank;
-        } else {
-          list[i].rank = i + 1;
-        }
-      }
-      return list;
-    }
-
-    function render() {
-      var matches = buildMatches();
-      var doneCount = matches.filter(function (m) { return Boolean(state.results[m.id]); }).length;
-      var nextMatch = matches.find(function (m) { return !state.results[m.id]; });
-      var nextPendingId = nextMatch ? nextMatch.id : '';
-      var ranked = computeRanking(matches);
-      var allDone = doneCount === matches.length;
-
-      var hasTie = false;
-      for (var i = 1; i < ranked.length; i++) {
-        if (ranked[i].tieKey === ranked[i - 1].tieKey) hasTie = true;
-      }
-
-      var matchesHtml = matches.map(function (m) {
-        var res = state.results[m.id];
-        var isNext = !res && m.id === nextPendingId;
-        var bInfo = state.boards[m.id] || { a: 0, b: 0 };
-        return (
-          '<div class="bracket-match-card' + (isNext ? ' next-up' : '') + '">' +
-            '<div class="bracket-match-label">' +
-              escapeHtml(m.label) + ' • ' + escapeHtml(m.a.name) + ' × ' + escapeHtml(m.b.name) +
-              (res ? ' • ' + ic('check-circle', 12) + ' Definida' : (isNext ? ' • ' + ic('arrow-right', 12) + ' Próximo Confronto' : '')) +
-            '</div>' +
-            '<div class="bracket-vs-row">' +
-              '<button class="bracket-pick-btn ' + (res === m.a.id ? 'picked' : '') + '" type="button" data-cb-pick="' + m.id + '" data-cb-res="' + escapeHtml(m.a.id) + '">' +
-                '<strong style="display:inline-flex;align-items:center;gap:6px;">' + coupleEmblem(m.a, 'sm') + ' ' + escapeHtml(m.a.name) + (res === m.a.id ? ' ' + ic('trophy', 14) : '') + '</strong>' +
-              '</button>' +
-              '<button class="bracket-draw-btn ' + (res === 'draw' ? 'picked' : '') + '" type="button" data-cb-pick="' + m.id + '" data-cb-res="draw" title="Marcar empate (1 pt para cada)">Empate</button>' +
-              '<button class="bracket-pick-btn ' + (res === m.b.id ? 'picked' : '') + '" type="button" data-cb-pick="' + m.id + '" data-cb-res="' + escapeHtml(m.b.id) + '">' +
-                '<strong style="display:inline-flex;align-items:center;gap:6px;">' + coupleEmblem(m.b, 'sm') + ' ' + escapeHtml(m.b.name) + (res === m.b.id ? ' ' + ic('trophy', 14) : '') + '</strong>' +
-              '</button>' +
-            '</div>' +
-            '<div class="cb-boards-row">' +
-              '<span class="cb-boards-label">Velhas fechadas (opcional):</span>' +
-              '<div class="cb-mini-counter">' +
-                '<span>' + escapeHtml(m.a.name) + '</span>' +
-                '<button class="btn btn-sm btn-ghost" type="button" data-cb-board="' + m.id + '" data-cb-side="a" data-cb-delta="-1">−</button>' +
-                '<strong>' + (bInfo.a || 0) + '</strong>' +
-                '<button class="btn btn-sm btn-ghost" type="button" data-cb-board="' + m.id + '" data-cb-side="a" data-cb-delta="1">+</button>' +
-              '</div>' +
-              '<div class="cb-mini-counter">' +
-                '<span>' + escapeHtml(m.b.name) + '</span>' +
-                '<button class="btn btn-sm btn-ghost" type="button" data-cb-board="' + m.id + '" data-cb-side="b" data-cb-delta="-1">−</button>' +
-                '<strong>' + (bInfo.b || 0) + '</strong>' +
-                '<button class="btn btn-sm btn-ghost" type="button" data-cb-board="' + m.id + '" data-cb-side="b" data-cb-delta="1">+</button>' +
-              '</div>' +
-            '</div>' +
-          '</div>'
-        );
-      }).join('');
-
-      var tieBox = '';
-      if (allDone && hasTie) {
-        tieBox = (
-          '<div class="bracket-tie-box">' +
-            '<div>' + ic('zap', 15) + ' <strong>Empate detectado na tabela!</strong> Façam um desempate relâmpago e cliquem no casal vencedor:</div>' +
-            '<div class="taboo-controls" style="margin-top:8px;">' +
-              couples.map(function (c) {
-                return '<button class="btn btn-sm btn-gold" type="button" data-cb-tie="' + escapeHtml(c.id) + '">+1 Desempate: ' + escapeHtml(c.name) + '</button>';
-              }).join('') +
-            '</div>' +
-          '</div>'
-        );
-      }
-
-      var preset = [30, 20, 10];
-      var podiumHtml = ranked.map(function (item, idx) {
-        var pts = idx > 0 && item.tieKey === ranked[idx - 1].tieKey ? (preset[idx - 1] || 0) : (preset[idx] || 0);
-        var boardsNote = item.boardsWon > 0 ? ' • ' + item.boardsWon + ' velha(s)' : '';
-        return (
-          '<div class="podium-col ' + (item.rank === 1 ? 'first' : '') + '">' +
-            '<div class="podium-medal">' + medalBadge(item.rank) + '</div>' +
-            '<div class="podium-name" style="display:flex;align-items:center;justify-content:center;gap:6px;">' + coupleEmblem(item.couple, 'sm') + ' <span>' + escapeHtml(item.couple.name) + '</span></div>' +
-            '<div class="podium-pts">' + item.pts + (item.pts === 1 ? ' pt' : ' pts') + '</div>' +
-            '<div class="couple-wins">' + item.wins + 'V ' + item.draws + 'E ' + item.losses + 'D' + boardsNote + (item.bonus ? ' (+' + item.bonus + ' desemp.)' : '') + '<br /><strong>+' + pts + ' pts no Geral</strong></div>' +
-          '</div>'
-        );
-      }).join('');
-
-      body.innerHTML = (
-        '<div class="tv-toolbar">' +
-          '<div class="milestone-note">Confrontos: <strong>' + doneCount + ' de 3</strong> (Vitória = 3 pts • Empate = 1 pt)</div>' +
-          '<div class="tv-toolbar-left cb-timer-group">' +
-            '<span id="cb-clock" class="cb-clock">' + formatMinSec(state.timerSec) + '</span>' +
-            '<button id="cb-timer-toggle" class="btn btn-sm" type="button">' + (state.timerRunning ? ic('pause', 14) + ' Pausar' : ic('play', 14) + ' 3:00') + '</button>' +
-            '<button id="cb-timer-reset" class="btn btn-sm btn-ghost" type="button" title="Reiniciar cronômetro de 3 min">' + ic('rotate-ccw', 14) + '</button>' +
-            '<button id="cb-reset" class="btn btn-sm btn-ghost" type="button">' + ic('trash', 14) + ' Zerar Confrontos</button>' +
-          '</div>' +
-        '</div>' +
-        '<div class="cb-matches-stack">' + matchesHtml + '</div>' +
-        tieBox +
-        '<div class="tv-round-bar">' +
-          '<div class="tv-round-bar-head"><h4>Classificação &amp; Pódio (30 / 20 / 10)</h4><button id="cb-apply" class="btn btn-sm btn-gold" type="button">' + ic('trophy', 14) + ' Aplicar Pódio no Placar Geral</button></div>' +
-          '<div class="podium-grid">' + podiumHtml + '</div>' +
-          '<div id="cb-fb" class="tv-feedback hidden"></div>' +
-        '</div>'
-      );
-
-      document.getElementById('cb-timer-toggle').addEventListener('click', function () {
-        if (state.timerRunning) {
-          stopMatchTimer();
-          render();
-          return;
-        }
-        if (state.timerSec <= 0) state.timerSec = 180;
-        state.timerRunning = true;
-        playTone(660, 0.12, 'sine');
-        state.timerInterval = setInterval(function () {
-          state.timerSec -= 1;
-          var el = document.getElementById('cb-clock');
-          if (el) el.textContent = formatMinSec(state.timerSec);
-          if (state.timerSec <= 0) {
-            stopMatchTimer();
-            playError();
-            render();
-          }
-        }, 1000);
-        render();
-      });
-
-      document.getElementById('cb-timer-reset').addEventListener('click', function () {
-        stopMatchTimer();
-        state.timerSec = 180;
-        render();
-      });
-
-      body.querySelectorAll('[data-cb-pick]').forEach(function (btn) {
-        btn.addEventListener('click', function () {
-          var mid = this.getAttribute('data-cb-pick');
-          var res = this.getAttribute('data-cb-res');
-          if (state.results[mid] === res) delete state.results[mid];
-          else state.results[mid] = res;
-          saveBracketState();
-          var nowDone = buildMatches().every(function (m) { return Boolean(state.results[m.id]); });
-          if (nowDone) {
-            playFanfare();
-            if (api.launchConfetti) api.launchConfetti();
-          } else {
-            playSuccess();
-          }
-          render();
-        });
-      });
-
-      body.querySelectorAll('[data-cb-board]').forEach(function (btn) {
-        btn.addEventListener('click', function () {
-          var mid = this.getAttribute('data-cb-board');
-          var side = this.getAttribute('data-cb-side');
-          var delta = Number(this.getAttribute('data-cb-delta')) || 0;
-          if (!state.boards[mid]) state.boards[mid] = { a: 0, b: 0 };
-          var nextVal = Math.max(0, Math.min(9, (Number(state.boards[mid][side]) || 0) + delta));
-          state.boards[mid][side] = nextVal;
-          saveBracketState();
-          render();
-        });
-      });
-
-      body.querySelectorAll('[data-cb-tie]').forEach(function (btn) {
-        btn.addEventListener('click', function () {
-          var cid = this.getAttribute('data-cb-tie');
-          state.tieBonus[cid] = (state.tieBonus[cid] || 0) + 1;
-          saveBracketState();
-          playSuccess();
-          render();
-        });
-      });
-
-      document.getElementById('cb-reset').addEventListener('click', function () {
-        stopMatchTimer();
-        state.timerSec = 180;
-        state.results = {};
-        state.boards = {};
-        state.tieBonus = {};
-        try { localStorage.removeItem(storageKey); } catch (e) {}
-        render();
-      });
-
-      document.getElementById('cb-apply').addEventListener('click', function () {
-        var curMatches = buildMatches();
-        var curDone = curMatches.some(function (m) { return Boolean(state.results[m.id]); });
-        if (!curDone) return alert('Marque o resultado de pelo menos 1 partida antes de aplicar.');
-        var curRanked = computeRanking(curMatches);
-        applyRankedPodium(gameId, curRanked);
-        var fb = document.getElementById('cb-fb');
-        fb.textContent = 'Pódio (30/20/10) aplicado no Placar Geral!';
-        fb.classList.remove('hidden');
-      });
-
-      syncGame({
-        type: 'spectator',
-        gameId: gameId,
-        title: game ? game.title : 'Super Jogo da Velha com UNO',
-        activePersonName: nextMatch ? (nextMatch.label + ': ' + nextMatch.a.name + ' × ' + nextMatch.b.name) : 'Todos os confrontos finalizados!'
-      });
-    }
-
-    activeCleanup = stopMatchTimer;
-    render();
-  }
 
   // =========================================================
   // 4. SEQUÊNCIA GENIUS NATALINA (1 INTEGRANTE POR VEZ + SOMA DO CASAL)
@@ -2544,27 +2199,107 @@
   // 6. ROLETA SURPRESA DA VIRADA
   // =========================================================
   var WHEEL_SLICES = [
-    { label: '+20 pts Grátis', color: '#16a34a', kind: 'points', val: 20 },
-    { label: 'Desafio +30', color: '#dc2626', kind: 'points', val: 30 },
-    { label: 'Roube 10 do Líder!', color: '#f59e0b', kind: 'steal', val: 10 },
-    { label: 'Todos +10 pts', color: '#2563eb', kind: 'all', val: 10 },
-    { label: '+15 pts Bônus', color: '#059669', kind: 'points', val: 15 },
-    { label: 'Azar! 0 pts', color: '#475569', kind: 'points', val: 0 },
-    { label: 'Cante Refrão +25', color: '#9333ea', kind: 'points', val: 25 },
-    { label: 'Sorte Grande +30', color: '#e11d48', kind: 'points', val: 30 }
+    {
+      label: '+20 pts Grátis',
+      color: '#16a34a',
+      kind: 'points',
+      val: 20,
+      desc: 'Presente direto no placar! O casal ganha +20 pontos na hora, sem precisar cumprir nenhum desafio. Clique em "Aplicar no Placar Geral".'
+    },
+    {
+      label: 'Desafio +30',
+      color: '#dc2626',
+      kind: 'points',
+      val: 30,
+      desc: 'Cumpram o desafio relâmpago abaixo em até 30 segundos! Se a família aprovar, clique em "Aplicar no Placar Geral" para somar +30 pontos.',
+      challenges: [
+        'Façam um abraço coletivo de 10 segundos com os outros casais dizendo por que são gratos por este Natal!',
+        'Equilibrem um copo descartável vazio na cabeça por 10 segundos sem usar as mãos (os dois ao mesmo tempo!).',
+        'Digam em dupla 5 motivos de gratidão deste ano em até 20 segundos, alternando 1 motivo cada!',
+        'Façam 10 polichinelos sincronizados em dupla contando em voz alta!',
+        'Contem uma lembrança engraçada de Natal em família em até 20 segundos!',
+        'Façam uma pose de foto natalina criativa e mantenham por 10 segundos para a família registrar!',
+        'Imitem um animal escolhido pela família por 10 segundos sem rir!',
+        'Façam um brinde criativo desejando uma bênção para cada casal presente!'
+      ]
+    },
+    {
+      label: 'Roube 10 do Líder!',
+      color: '#f59e0b',
+      kind: 'steal',
+      val: 10,
+      desc: 'Virada no placar! Ao aplicar, o sistema transfere automaticamente 10 pontos do casal em 1º lugar para este casal (se já for o líder, ganha +10 pts bônus).'
+    },
+    {
+      label: 'Todos +10 pts',
+      color: '#2563eb',
+      kind: 'all',
+      val: 10,
+      desc: 'Espírito de Natal! Todos os 3 casais celebram juntos e ganham +10 pontos no placar geral. Clique em "Aplicar no Placar Geral".'
+    },
+    {
+      label: '+15 pts Bônus',
+      color: '#059669',
+      kind: 'points',
+      val: 15,
+      desc: 'Bônus garantido! O casal soma +15 pontos extras no placar geral. Clique em "Aplicar no Placar Geral" para registrar.'
+    },
+    {
+      label: 'Azar! 0 pts',
+      color: '#475569',
+      kind: 'points',
+      val: 0,
+      desc: 'Não foi dessa vez! O casal não ganha nem perde pontos nesta rodada — escolha o próximo casal para girar a roleta.'
+    },
+    {
+      label: 'Cante Refrão +25',
+      color: '#9333ea',
+      kind: 'points',
+      val: 25,
+      desc: 'Show musical em dupla! O casal precisa cantar juntos o refrão sorteado abaixo (ou outro louvor/canção natalina aprovada pela família) para ganhar +25 pontos!',
+      challenges: [
+        'Noite Feliz ("Noite feliz, noite feliz! Ó Senhor, Deus de amor...")',
+        'Bate o Sino ("Bate o sino pequenino, sino de Belém...")',
+        'Então é Natal ("Então é Natal, e o que você fez?...")',
+        'Porque Ele Vive ("Porque Ele vive, posso crer no amanhã...")',
+        'Grandioso És Tu ("Então minh\'alma canta a Ti, Senhor...")',
+        'Um hino ou louvor natalino escolhido pela família!'
+      ]
+    },
+    {
+      label: 'Sorte Grande +30',
+      color: '#e11d48',
+      kind: 'points',
+      val: 30,
+      desc: 'Prêmio máximo da roleta! Sem desafio e sem pegadinha: o casal fatura +30 pontos diretos no placar geral. Clique em "Aplicar no Placar Geral".'
+    }
   ];
 
   function mountWheel(body, gameId) {
     var api = getAPI();
     var couples = api.getCouples();
+    var game = api.getGameById(gameId);
     var state = {
       coupleId: couples[0].id,
       angle: 0,
       spinning: false,
       rafId: null,
       lastSlice: null,
+      drawnChallenge: '',
+      appliedForSpin: false,
+      spunCouples: {},
       appliedMsg: ''
     };
+
+    function pickChallenge(slice) {
+      if (!slice || !slice.challenges || !slice.challenges.length) return '';
+      var pool = slice.challenges;
+      if (pool.length > 1 && state.drawnChallenge) {
+        var filtered = pool.filter(function (c) { return c !== state.drawnChallenge; });
+        if (filtered.length) pool = filtered;
+      }
+      return pool[Math.floor(Math.random() * pool.length)];
+    }
 
     function drawWheel() {
       var canvas = document.getElementById('wheel-canvas');
@@ -2620,6 +2355,8 @@
       if (state.spinning) return;
       state.spinning = true;
       state.lastSlice = null;
+      state.drawnChallenge = '';
+      state.appliedForSpin = false;
       state.appliedMsg = '';
       render();
 
@@ -2646,6 +2383,9 @@
         } else {
           state.spinning = false;
           state.lastSlice = WHEEL_SLICES[curSlice];
+          state.drawnChallenge = pickChallenge(state.lastSlice);
+          state.appliedForSpin = false;
+          state.spunCouples[state.coupleId] = state.lastSlice.label;
           if (state.lastSlice.val > 0) playFanfare(); else playError();
           render();
         }
@@ -2654,7 +2394,7 @@
     }
 
     function applySlice() {
-      if (!state.lastSlice) return;
+      if (!state.lastSlice || state.appliedForSpin) return;
       var sl = state.lastSlice;
       var targetCouple = couples.find(function (c) { return c.id === state.coupleId; });
       if (sl.kind === 'points') {
@@ -2675,14 +2415,50 @@
           state.appliedMsg = targetCouple.name + ' roubou ' + sl.val + ' pts de ' + leader.name + '!';
         }
       }
+      state.appliedForSpin = true;
       playSuccess();
       render();
     }
 
     function render() {
       var activeCouple = couples.find(function (c) { return c.id === state.coupleId; }) || couples[0];
+      var nextCouple = couples.find(function (c) { return c.id !== state.coupleId && !state.spunCouples[c.id]; });
       var coupleOpts = couples.map(function (c) {
         return '<option value="' + escapeHtml(c.id) + '" ' + (c.id === state.coupleId ? 'selected' : '') + '>' + escapeHtml(c.name) + '</option>';
+      }).join('');
+
+      var resultHtml = '';
+      if (state.lastSlice) {
+        resultHtml = (
+          '<div class="wheel-result-box">' +
+            '<div class="wheel-result-title">' + ic('sparkles', 16) + ' Resultado: ' + escapeHtml(state.lastSlice.label) + '</div>' +
+            '<p class="wheel-result-desc">' + escapeHtml(state.lastSlice.desc || '') + '</p>' +
+            (state.drawnChallenge
+              ? '<div class="wheel-challenge-card">' +
+                  '<div><strong>O que fazer:</strong> ' + escapeHtml(state.drawnChallenge) + '</div>' +
+                  '<button id="wh-reroll" class="btn btn-sm btn-ghost" type="button" style="margin-top:8px;">' + ic('shuffle', 13) + ' Trocar desafio</button>' +
+                '</div>'
+              : '') +
+          '</div>' +
+          '<div class="taboo-controls" style="margin-top:12px;">' +
+            (state.lastSlice.val > 0
+              ? '<button id="wh-apply" class="btn btn-gold" type="button" ' + (state.appliedForSpin ? 'disabled' : '') + '>' + ic('check', 15) + ' ' + (state.appliedForSpin ? 'Aplicado no Placar!' : 'Aplicar no Placar Geral') + '</button>'
+              : '') +
+            (nextCouple
+              ? '<button id="wh-next-couple" class="btn" type="button" data-next-couple="' + escapeHtml(nextCouple.id) + '">' + ic('arrow-right', 14) + ' Próximo Casal (' + escapeHtml(nextCouple.name) + ')</button>'
+              : '') +
+          '</div>'
+        );
+      }
+
+      var pillsHtml = couples.map(function (c) {
+        var spunLabel = state.spunCouples[c.id];
+        return (
+          '<div class="tv-couple-pill ' + (spunLabel ? 'has-val' : '') + '">' +
+            '<div style="display:inline-flex;align-items:center;gap:6px;">' + coupleEmblem(c, 'sm') + ' <strong>' + escapeHtml(c.name) + '</strong></div><br />' +
+            (spunLabel ? 'Girou: <strong>' + escapeHtml(spunLabel) + '</strong>' : 'Aguardando') +
+          '</div>'
+        );
       }).join('');
 
       body.innerHTML = (
@@ -2697,19 +2473,52 @@
             compact: true
           }) +
           '<div class="wheel-wrap"><div class="wheel-pointer">▼</div><canvas id="wheel-canvas" width="340" height="340"></canvas></div>' +
-          (state.lastSlice
-            ? '<div class="wheel-result-box">' + ic('sparkles', 16) + ' Resultado: ' + escapeHtml(state.lastSlice.label) + '</div>' +
-              '<div style="margin-top:12px;"><button id="wh-apply" class="btn btn-gold" type="button">' + ic('check', 15) + ' Aplicar no Placar Geral</button></div>'
-            : '') +
+          resultHtml +
           (state.appliedMsg ? '<div class="tv-feedback" style="margin-top:12px;">' + escapeHtml(state.appliedMsg) + '</div>' : '') +
+        '</div>' +
+        '<div class="tv-round-bar">' +
+          '<div class="tv-round-bar-head"><h4>Giros desta Rodada</h4></div>' +
+          '<div class="tv-couple-pills">' + pillsHtml + '</div>' +
         '</div>'
       );
 
       drawWheel();
-      document.getElementById('wh-couple').addEventListener('change', function () { state.coupleId = this.value; render(); });
+      document.getElementById('wh-couple').addEventListener('change', function () {
+        state.coupleId = this.value;
+        state.lastSlice = null;
+        state.drawnChallenge = '';
+        state.appliedForSpin = false;
+        state.appliedMsg = '';
+        render();
+      });
       document.getElementById('wh-spin').addEventListener('click', spin);
       var applyBtn = document.getElementById('wh-apply');
       if (applyBtn) applyBtn.addEventListener('click', applySlice);
+      var rerollBtn = document.getElementById('wh-reroll');
+      if (rerollBtn) {
+        rerollBtn.addEventListener('click', function () {
+          state.drawnChallenge = pickChallenge(state.lastSlice);
+          render();
+        });
+      }
+      var nextBtn = document.getElementById('wh-next-couple');
+      if (nextBtn) {
+        nextBtn.addEventListener('click', function () {
+          state.coupleId = this.getAttribute('data-next-couple');
+          state.lastSlice = null;
+          state.drawnChallenge = '';
+          state.appliedForSpin = false;
+          state.appliedMsg = '';
+          render();
+        });
+      }
+
+      syncGame({
+        type: 'spectator',
+        gameId: gameId,
+        title: game ? game.title : 'Roleta da Sorte',
+        activePersonName: activeCouple.name + (state.lastSlice ? ' — ' + state.lastSlice.label : ' vai girar a roleta!')
+      });
     }
 
     activeCleanup = function () {
@@ -3820,352 +3629,7 @@
     render();
   }
 
-  // =========================================================
-  // 10B. CHAVEAMENTO ENTRE CASAIS (SUPER JOGO DA VELHA COM UNO)
-  // =========================================================
-  function mountCoupleBracket(body, gameId) {
-    var api = getAPI();
-    var couples = api.getCouples();
-    var game = api.getGameById(gameId);
-    var storageKey = 'natal_v2_couple_bracket_' + gameId;
 
-    function loadBracketState() {
-      try {
-        var raw = localStorage.getItem(storageKey);
-        if (raw) {
-          var parsed = JSON.parse(raw);
-          if (parsed && typeof parsed === 'object') {
-            return {
-              results: parsed.results || {},
-              boards: parsed.boards || {},
-              tieBonus: parsed.tieBonus || {}
-            };
-          }
-        }
-      } catch (e) {}
-      return { results: {}, boards: {}, tieBonus: {} };
-    }
-
-    var persisted = loadBracketState();
-    var state = {
-      results: persisted.results, // { 'p-0': coupleId | 'draw' }
-      boards: persisted.boards, // { 'p-0': { a: number, b: number } }
-      tieBonus: persisted.tieBonus, // { coupleId: number }
-      timerSec: 180,
-      timerRunning: false,
-      timerInterval: null
-    };
-
-    function saveBracketState() {
-      try {
-        localStorage.setItem(storageKey, JSON.stringify({
-          results: state.results,
-          boards: state.boards,
-          tieBonus: state.tieBonus
-        }));
-      } catch (e) {}
-    }
-
-    function stopMatchTimer() {
-      state.timerRunning = false;
-      if (state.timerInterval) {
-        clearInterval(state.timerInterval);
-        state.timerInterval = null;
-      }
-    }
-
-    function formatMinSec(sec) {
-      var s = Math.max(0, Math.floor(sec));
-      var mm = Math.floor(s / 60);
-      var ss = s % 60;
-      return String(mm).padStart(2, '0') + ':' + String(ss).padStart(2, '0');
-    }
-
-    var pairs = [
-      [0, 1],
-      [1, 2],
-      [0, 2]
-    ];
-
-    function buildMatches() {
-      return pairs.map(function (p, i) {
-        return {
-          id: 'p-' + i,
-          label: 'Partida ' + (i + 1),
-          a: couples[p[0]],
-          b: couples[p[1]]
-        };
-      });
-    }
-
-    function computeRanking(matches) {
-      var map = {};
-      couples.forEach(function (c) {
-        map[c.id] = {
-          couple: c,
-          wins: 0,
-          draws: 0,
-          losses: 0,
-          pts: 0,
-          boardsWon: 0,
-          boardsLost: 0,
-          boardsDiff: 0,
-          bonus: state.tieBonus[c.id] || 0
-        };
-      });
-
-      matches.forEach(function (m) {
-        var res = state.results[m.id];
-        if (res === 'draw') {
-          map[m.a.id].draws += 1;
-          map[m.b.id].draws += 1;
-          map[m.a.id].pts += 1;
-          map[m.b.id].pts += 1;
-        } else if (res === m.a.id) {
-          map[m.a.id].wins += 1;
-          map[m.b.id].losses += 1;
-          map[m.a.id].pts += 3;
-        } else if (res === m.b.id) {
-          map[m.b.id].wins += 1;
-          map[m.a.id].losses += 1;
-          map[m.b.id].pts += 3;
-        }
-
-        var bInfo = state.boards[m.id];
-        if (bInfo) {
-          var ba = Number(bInfo.a) || 0;
-          var bb = Number(bInfo.b) || 0;
-          map[m.a.id].boardsWon += ba;
-          map[m.a.id].boardsLost += bb;
-          map[m.b.id].boardsWon += bb;
-          map[m.b.id].boardsLost += ba;
-        }
-      });
-
-      var list = couples.map(function (c) {
-        var item = map[c.id];
-        item.boardsDiff = item.boardsWon - item.boardsLost;
-        item.tieKey = [item.pts, item.wins, item.boardsWon, item.boardsDiff, item.bonus].join(':');
-        return item;
-      });
-
-      list.sort(function (a, b) {
-        if (b.pts !== a.pts) return b.pts - a.pts;
-        if (b.wins !== a.wins) return b.wins - a.wins;
-        if (b.boardsWon !== a.boardsWon) return b.boardsWon - a.boardsWon;
-        if (b.boardsDiff !== a.boardsDiff) return b.boardsDiff - a.boardsDiff;
-        return b.bonus - a.bonus;
-      });
-
-      for (var i = 0; i < list.length; i++) {
-        if (i > 0 && list[i].tieKey === list[i - 1].tieKey) {
-          list[i].rank = list[i - 1].rank;
-        } else {
-          list[i].rank = i + 1;
-        }
-      }
-      return list;
-    }
-
-    function render() {
-      var matches = buildMatches();
-      var doneCount = matches.filter(function (m) { return Boolean(state.results[m.id]); }).length;
-      var nextMatch = matches.find(function (m) { return !state.results[m.id]; });
-      var nextPendingId = nextMatch ? nextMatch.id : '';
-      var ranked = computeRanking(matches);
-      var allDone = doneCount === matches.length;
-
-      var hasTie = false;
-      for (var i = 1; i < ranked.length; i++) {
-        if (ranked[i].tieKey === ranked[i - 1].tieKey) hasTie = true;
-      }
-
-      var matchesHtml = matches.map(function (m) {
-        var res = state.results[m.id];
-        var isNext = !res && m.id === nextPendingId;
-        var bInfo = state.boards[m.id] || { a: 0, b: 0 };
-        return (
-          '<div class="bracket-match-card' + (isNext ? ' next-up' : '') + '">' +
-            '<div class="bracket-match-label">' +
-              escapeHtml(m.label) + ' • ' + escapeHtml(m.a.name) + ' × ' + escapeHtml(m.b.name) +
-              (res ? ' • ' + ic('check-circle', 12) + ' Definida' : (isNext ? ' • ' + ic('arrow-right', 12) + ' Próximo Confronto' : '')) +
-            '</div>' +
-            '<div class="bracket-vs-row">' +
-              '<button class="bracket-pick-btn ' + (res === m.a.id ? 'picked' : '') + '" type="button" data-cb-pick="' + m.id + '" data-cb-res="' + escapeHtml(m.a.id) + '">' +
-                '<strong style="display:inline-flex;align-items:center;gap:6px;">' + coupleEmblem(m.a, 'sm') + ' ' + escapeHtml(m.a.name) + (res === m.a.id ? ' ' + ic('trophy', 14) : '') + '</strong>' +
-              '</button>' +
-              '<button class="bracket-draw-btn ' + (res === 'draw' ? 'picked' : '') + '" type="button" data-cb-pick="' + m.id + '" data-cb-res="draw" title="Marcar empate (1 pt para cada)">Empate</button>' +
-              '<button class="bracket-pick-btn ' + (res === m.b.id ? 'picked' : '') + '" type="button" data-cb-pick="' + m.id + '" data-cb-res="' + escapeHtml(m.b.id) + '">' +
-                '<strong style="display:inline-flex;align-items:center;gap:6px;">' + coupleEmblem(m.b, 'sm') + ' ' + escapeHtml(m.b.name) + (res === m.b.id ? ' ' + ic('trophy', 14) : '') + '</strong>' +
-              '</button>' +
-            '</div>' +
-            '<div class="cb-boards-row">' +
-              '<span class="cb-boards-label">Velhas fechadas (opcional):</span>' +
-              '<div class="cb-mini-counter">' +
-                '<span>' + escapeHtml(m.a.name) + '</span>' +
-                '<button class="btn btn-sm btn-ghost" type="button" data-cb-board="' + m.id + '" data-cb-side="a" data-cb-delta="-1">−</button>' +
-                '<strong>' + (bInfo.a || 0) + '</strong>' +
-                '<button class="btn btn-sm btn-ghost" type="button" data-cb-board="' + m.id + '" data-cb-side="a" data-cb-delta="1">+</button>' +
-              '</div>' +
-              '<div class="cb-mini-counter">' +
-                '<span>' + escapeHtml(m.b.name) + '</span>' +
-                '<button class="btn btn-sm btn-ghost" type="button" data-cb-board="' + m.id + '" data-cb-side="b" data-cb-delta="-1">−</button>' +
-                '<strong>' + (bInfo.b || 0) + '</strong>' +
-                '<button class="btn btn-sm btn-ghost" type="button" data-cb-board="' + m.id + '" data-cb-side="b" data-cb-delta="1">+</button>' +
-              '</div>' +
-            '</div>' +
-          '</div>'
-        );
-      }).join('');
-
-      var tieBox = '';
-      if (allDone && hasTie) {
-        tieBox = (
-          '<div class="bracket-tie-box">' +
-            '<div>' + ic('zap', 15) + ' <strong>Empate detectado na tabela!</strong> Façam um desempate relâmpago e cliquem no casal vencedor:</div>' +
-            '<div class="taboo-controls" style="margin-top:8px;">' +
-              couples.map(function (c) {
-                return '<button class="btn btn-sm btn-gold" type="button" data-cb-tie="' + escapeHtml(c.id) + '">+1 Desempate: ' + escapeHtml(c.name) + '</button>';
-              }).join('') +
-            '</div>' +
-          '</div>'
-        );
-      }
-
-      var preset = [30, 20, 10];
-      var podiumHtml = ranked.map(function (item, idx) {
-        var pts = idx > 0 && item.tieKey === ranked[idx - 1].tieKey ? (preset[idx - 1] || 0) : (preset[idx] || 0);
-        var boardsNote = item.boardsWon > 0 ? ' • ' + item.boardsWon + ' velha(s)' : '';
-        return (
-          '<div class="podium-col ' + (item.rank === 1 ? 'first' : '') + '">' +
-            '<div class="podium-medal">' + medalBadge(item.rank) + '</div>' +
-            '<div class="podium-name" style="display:flex;align-items:center;justify-content:center;gap:6px;">' + coupleEmblem(item.couple, 'sm') + ' <span>' + escapeHtml(item.couple.name) + '</span></div>' +
-            '<div class="podium-pts">' + item.pts + (item.pts === 1 ? ' pt' : ' pts') + '</div>' +
-            '<div class="couple-wins">' + item.wins + 'V ' + item.draws + 'E ' + item.losses + 'D' + boardsNote + (item.bonus ? ' (+' + item.bonus + ' desemp.)' : '') + '<br /><strong>+' + pts + ' pts no Geral</strong></div>' +
-          '</div>'
-        );
-      }).join('');
-
-      body.innerHTML = (
-        '<div class="tv-toolbar">' +
-          '<div class="milestone-note">Confrontos: <strong>' + doneCount + ' de 3</strong> (Vitória = 3 pts • Empate = 1 pt)</div>' +
-          '<div class="tv-toolbar-left cb-timer-group">' +
-            '<span id="cb-clock" class="cb-clock">' + formatMinSec(state.timerSec) + '</span>' +
-            '<button id="cb-timer-toggle" class="btn btn-sm" type="button">' + (state.timerRunning ? ic('pause', 14) + ' Pausar' : ic('play', 14) + ' 3:00') + '</button>' +
-            '<button id="cb-timer-reset" class="btn btn-sm btn-ghost" type="button" title="Reiniciar cronômetro de 3 min">' + ic('rotate-ccw', 14) + '</button>' +
-            '<button id="cb-reset" class="btn btn-sm btn-ghost" type="button">' + ic('trash', 14) + ' Zerar Confrontos</button>' +
-          '</div>' +
-        '</div>' +
-        '<div class="cb-matches-stack">' + matchesHtml + '</div>' +
-        tieBox +
-        '<div class="tv-round-bar">' +
-          '<div class="tv-round-bar-head"><h4>Classificação &amp; Pódio (30 / 20 / 10)</h4><button id="cb-apply" class="btn btn-sm btn-gold" type="button">' + ic('trophy', 14) + ' Aplicar Pódio no Placar Geral</button></div>' +
-          '<div class="podium-grid">' + podiumHtml + '</div>' +
-          '<div id="cb-fb" class="tv-feedback hidden"></div>' +
-        '</div>'
-      );
-
-      document.getElementById('cb-timer-toggle').addEventListener('click', function () {
-        if (state.timerRunning) {
-          stopMatchTimer();
-          render();
-          return;
-        }
-        if (state.timerSec <= 0) state.timerSec = 180;
-        state.timerRunning = true;
-        playTone(660, 0.12, 'sine');
-        state.timerInterval = setInterval(function () {
-          state.timerSec -= 1;
-          var el = document.getElementById('cb-clock');
-          if (el) el.textContent = formatMinSec(state.timerSec);
-          if (state.timerSec <= 0) {
-            stopMatchTimer();
-            playError();
-            render();
-          }
-        }, 1000);
-        render();
-      });
-
-      document.getElementById('cb-timer-reset').addEventListener('click', function () {
-        stopMatchTimer();
-        state.timerSec = 180;
-        render();
-      });
-
-      body.querySelectorAll('[data-cb-pick]').forEach(function (btn) {
-        btn.addEventListener('click', function () {
-          var mid = this.getAttribute('data-cb-pick');
-          var res = this.getAttribute('data-cb-res');
-          if (state.results[mid] === res) delete state.results[mid];
-          else state.results[mid] = res;
-          saveBracketState();
-          var nowDone = buildMatches().every(function (m) { return Boolean(state.results[m.id]); });
-          if (nowDone) {
-            playFanfare();
-            if (api.launchConfetti) api.launchConfetti();
-          } else {
-            playSuccess();
-          }
-          render();
-        });
-      });
-
-      body.querySelectorAll('[data-cb-board]').forEach(function (btn) {
-        btn.addEventListener('click', function () {
-          var mid = this.getAttribute('data-cb-board');
-          var side = this.getAttribute('data-cb-side');
-          var delta = Number(this.getAttribute('data-cb-delta')) || 0;
-          if (!state.boards[mid]) state.boards[mid] = { a: 0, b: 0 };
-          var nextVal = Math.max(0, Math.min(9, (Number(state.boards[mid][side]) || 0) + delta));
-          state.boards[mid][side] = nextVal;
-          saveBracketState();
-          render();
-        });
-      });
-
-      body.querySelectorAll('[data-cb-tie]').forEach(function (btn) {
-        btn.addEventListener('click', function () {
-          var cid = this.getAttribute('data-cb-tie');
-          state.tieBonus[cid] = (state.tieBonus[cid] || 0) + 1;
-          saveBracketState();
-          playSuccess();
-          render();
-        });
-      });
-
-      document.getElementById('cb-reset').addEventListener('click', function () {
-        stopMatchTimer();
-        state.timerSec = 180;
-        state.results = {};
-        state.boards = {};
-        state.tieBonus = {};
-        try { localStorage.removeItem(storageKey); } catch (e) {}
-        render();
-      });
-
-      document.getElementById('cb-apply').addEventListener('click', function () {
-        var curMatches = buildMatches();
-        var curDone = curMatches.some(function (m) { return Boolean(state.results[m.id]); });
-        if (!curDone) return alert('Marque o resultado de pelo menos 1 partida antes de aplicar.');
-        var curRanked = computeRanking(curMatches);
-        applyRankedPodium(gameId, curRanked);
-        var fb = document.getElementById('cb-fb');
-        fb.textContent = 'Pódio (30/20/10) aplicado no Placar Geral!';
-        fb.classList.remove('hidden');
-      });
-
-      syncGame({
-        type: 'spectator',
-        gameId: gameId,
-        title: game ? game.title : 'Super Jogo da Velha com UNO',
-        activePersonName: nextMatch ? (nextMatch.label + ': ' + nextMatch.a.name + ' × ' + nextMatch.b.name) : 'Todos os confrontos finalizados!'
-      });
-    }
-
-    activeCleanup = stopMatchTimer;
-    render();
-  }
 
   // =========================================================
   // 10. TORNEIO EM CHAVES (HOMENS x HOMENS & MULHERES x MULHERES)
@@ -5569,352 +5033,7 @@
     render();
   }
 
-  // =========================================================
-  // 10B. CHAVEAMENTO ENTRE CASAIS (SUPER JOGO DA VELHA COM UNO)
-  // =========================================================
-  function mountCoupleBracket(body, gameId) {
-    var api = getAPI();
-    var couples = api.getCouples();
-    var game = api.getGameById(gameId);
-    var storageKey = 'natal_v2_couple_bracket_' + gameId;
 
-    function loadBracketState() {
-      try {
-        var raw = localStorage.getItem(storageKey);
-        if (raw) {
-          var parsed = JSON.parse(raw);
-          if (parsed && typeof parsed === 'object') {
-            return {
-              results: parsed.results || {},
-              boards: parsed.boards || {},
-              tieBonus: parsed.tieBonus || {}
-            };
-          }
-        }
-      } catch (e) {}
-      return { results: {}, boards: {}, tieBonus: {} };
-    }
-
-    var persisted = loadBracketState();
-    var state = {
-      results: persisted.results, // { 'p-0': coupleId | 'draw' }
-      boards: persisted.boards, // { 'p-0': { a: number, b: number } }
-      tieBonus: persisted.tieBonus, // { coupleId: number }
-      timerSec: 180,
-      timerRunning: false,
-      timerInterval: null
-    };
-
-    function saveBracketState() {
-      try {
-        localStorage.setItem(storageKey, JSON.stringify({
-          results: state.results,
-          boards: state.boards,
-          tieBonus: state.tieBonus
-        }));
-      } catch (e) {}
-    }
-
-    function stopMatchTimer() {
-      state.timerRunning = false;
-      if (state.timerInterval) {
-        clearInterval(state.timerInterval);
-        state.timerInterval = null;
-      }
-    }
-
-    function formatMinSec(sec) {
-      var s = Math.max(0, Math.floor(sec));
-      var mm = Math.floor(s / 60);
-      var ss = s % 60;
-      return String(mm).padStart(2, '0') + ':' + String(ss).padStart(2, '0');
-    }
-
-    var pairs = [
-      [0, 1],
-      [1, 2],
-      [0, 2]
-    ];
-
-    function buildMatches() {
-      return pairs.map(function (p, i) {
-        return {
-          id: 'p-' + i,
-          label: 'Partida ' + (i + 1),
-          a: couples[p[0]],
-          b: couples[p[1]]
-        };
-      });
-    }
-
-    function computeRanking(matches) {
-      var map = {};
-      couples.forEach(function (c) {
-        map[c.id] = {
-          couple: c,
-          wins: 0,
-          draws: 0,
-          losses: 0,
-          pts: 0,
-          boardsWon: 0,
-          boardsLost: 0,
-          boardsDiff: 0,
-          bonus: state.tieBonus[c.id] || 0
-        };
-      });
-
-      matches.forEach(function (m) {
-        var res = state.results[m.id];
-        if (res === 'draw') {
-          map[m.a.id].draws += 1;
-          map[m.b.id].draws += 1;
-          map[m.a.id].pts += 1;
-          map[m.b.id].pts += 1;
-        } else if (res === m.a.id) {
-          map[m.a.id].wins += 1;
-          map[m.b.id].losses += 1;
-          map[m.a.id].pts += 3;
-        } else if (res === m.b.id) {
-          map[m.b.id].wins += 1;
-          map[m.a.id].losses += 1;
-          map[m.b.id].pts += 3;
-        }
-
-        var bInfo = state.boards[m.id];
-        if (bInfo) {
-          var ba = Number(bInfo.a) || 0;
-          var bb = Number(bInfo.b) || 0;
-          map[m.a.id].boardsWon += ba;
-          map[m.a.id].boardsLost += bb;
-          map[m.b.id].boardsWon += bb;
-          map[m.b.id].boardsLost += ba;
-        }
-      });
-
-      var list = couples.map(function (c) {
-        var item = map[c.id];
-        item.boardsDiff = item.boardsWon - item.boardsLost;
-        item.tieKey = [item.pts, item.wins, item.boardsWon, item.boardsDiff, item.bonus].join(':');
-        return item;
-      });
-
-      list.sort(function (a, b) {
-        if (b.pts !== a.pts) return b.pts - a.pts;
-        if (b.wins !== a.wins) return b.wins - a.wins;
-        if (b.boardsWon !== a.boardsWon) return b.boardsWon - a.boardsWon;
-        if (b.boardsDiff !== a.boardsDiff) return b.boardsDiff - a.boardsDiff;
-        return b.bonus - a.bonus;
-      });
-
-      for (var i = 0; i < list.length; i++) {
-        if (i > 0 && list[i].tieKey === list[i - 1].tieKey) {
-          list[i].rank = list[i - 1].rank;
-        } else {
-          list[i].rank = i + 1;
-        }
-      }
-      return list;
-    }
-
-    function render() {
-      var matches = buildMatches();
-      var doneCount = matches.filter(function (m) { return Boolean(state.results[m.id]); }).length;
-      var nextMatch = matches.find(function (m) { return !state.results[m.id]; });
-      var nextPendingId = nextMatch ? nextMatch.id : '';
-      var ranked = computeRanking(matches);
-      var allDone = doneCount === matches.length;
-
-      var hasTie = false;
-      for (var i = 1; i < ranked.length; i++) {
-        if (ranked[i].tieKey === ranked[i - 1].tieKey) hasTie = true;
-      }
-
-      var matchesHtml = matches.map(function (m) {
-        var res = state.results[m.id];
-        var isNext = !res && m.id === nextPendingId;
-        var bInfo = state.boards[m.id] || { a: 0, b: 0 };
-        return (
-          '<div class="bracket-match-card' + (isNext ? ' next-up' : '') + '">' +
-            '<div class="bracket-match-label">' +
-              escapeHtml(m.label) + ' • ' + escapeHtml(m.a.name) + ' × ' + escapeHtml(m.b.name) +
-              (res ? ' • ' + ic('check-circle', 12) + ' Definida' : (isNext ? ' • ' + ic('arrow-right', 12) + ' Próximo Confronto' : '')) +
-            '</div>' +
-            '<div class="bracket-vs-row">' +
-              '<button class="bracket-pick-btn ' + (res === m.a.id ? 'picked' : '') + '" type="button" data-cb-pick="' + m.id + '" data-cb-res="' + escapeHtml(m.a.id) + '">' +
-                '<strong style="display:inline-flex;align-items:center;gap:6px;">' + coupleEmblem(m.a, 'sm') + ' ' + escapeHtml(m.a.name) + (res === m.a.id ? ' ' + ic('trophy', 14) : '') + '</strong>' +
-              '</button>' +
-              '<button class="bracket-draw-btn ' + (res === 'draw' ? 'picked' : '') + '" type="button" data-cb-pick="' + m.id + '" data-cb-res="draw" title="Marcar empate (1 pt para cada)">Empate</button>' +
-              '<button class="bracket-pick-btn ' + (res === m.b.id ? 'picked' : '') + '" type="button" data-cb-pick="' + m.id + '" data-cb-res="' + escapeHtml(m.b.id) + '">' +
-                '<strong style="display:inline-flex;align-items:center;gap:6px;">' + coupleEmblem(m.b, 'sm') + ' ' + escapeHtml(m.b.name) + (res === m.b.id ? ' ' + ic('trophy', 14) : '') + '</strong>' +
-              '</button>' +
-            '</div>' +
-            '<div class="cb-boards-row">' +
-              '<span class="cb-boards-label">Velhas fechadas (opcional):</span>' +
-              '<div class="cb-mini-counter">' +
-                '<span>' + escapeHtml(m.a.name) + '</span>' +
-                '<button class="btn btn-sm btn-ghost" type="button" data-cb-board="' + m.id + '" data-cb-side="a" data-cb-delta="-1">−</button>' +
-                '<strong>' + (bInfo.a || 0) + '</strong>' +
-                '<button class="btn btn-sm btn-ghost" type="button" data-cb-board="' + m.id + '" data-cb-side="a" data-cb-delta="1">+</button>' +
-              '</div>' +
-              '<div class="cb-mini-counter">' +
-                '<span>' + escapeHtml(m.b.name) + '</span>' +
-                '<button class="btn btn-sm btn-ghost" type="button" data-cb-board="' + m.id + '" data-cb-side="b" data-cb-delta="-1">−</button>' +
-                '<strong>' + (bInfo.b || 0) + '</strong>' +
-                '<button class="btn btn-sm btn-ghost" type="button" data-cb-board="' + m.id + '" data-cb-side="b" data-cb-delta="1">+</button>' +
-              '</div>' +
-            '</div>' +
-          '</div>'
-        );
-      }).join('');
-
-      var tieBox = '';
-      if (allDone && hasTie) {
-        tieBox = (
-          '<div class="bracket-tie-box">' +
-            '<div>' + ic('zap', 15) + ' <strong>Empate detectado na tabela!</strong> Façam um desempate relâmpago e cliquem no casal vencedor:</div>' +
-            '<div class="taboo-controls" style="margin-top:8px;">' +
-              couples.map(function (c) {
-                return '<button class="btn btn-sm btn-gold" type="button" data-cb-tie="' + escapeHtml(c.id) + '">+1 Desempate: ' + escapeHtml(c.name) + '</button>';
-              }).join('') +
-            '</div>' +
-          '</div>'
-        );
-      }
-
-      var preset = [30, 20, 10];
-      var podiumHtml = ranked.map(function (item, idx) {
-        var pts = idx > 0 && item.tieKey === ranked[idx - 1].tieKey ? (preset[idx - 1] || 0) : (preset[idx] || 0);
-        var boardsNote = item.boardsWon > 0 ? ' • ' + item.boardsWon + ' velha(s)' : '';
-        return (
-          '<div class="podium-col ' + (item.rank === 1 ? 'first' : '') + '">' +
-            '<div class="podium-medal">' + medalBadge(item.rank) + '</div>' +
-            '<div class="podium-name" style="display:flex;align-items:center;justify-content:center;gap:6px;">' + coupleEmblem(item.couple, 'sm') + ' <span>' + escapeHtml(item.couple.name) + '</span></div>' +
-            '<div class="podium-pts">' + item.pts + (item.pts === 1 ? ' pt' : ' pts') + '</div>' +
-            '<div class="couple-wins">' + item.wins + 'V ' + item.draws + 'E ' + item.losses + 'D' + boardsNote + (item.bonus ? ' (+' + item.bonus + ' desemp.)' : '') + '<br /><strong>+' + pts + ' pts no Geral</strong></div>' +
-          '</div>'
-        );
-      }).join('');
-
-      body.innerHTML = (
-        '<div class="tv-toolbar">' +
-          '<div class="milestone-note">Confrontos: <strong>' + doneCount + ' de 3</strong> (Vitória = 3 pts • Empate = 1 pt)</div>' +
-          '<div class="tv-toolbar-left cb-timer-group">' +
-            '<span id="cb-clock" class="cb-clock">' + formatMinSec(state.timerSec) + '</span>' +
-            '<button id="cb-timer-toggle" class="btn btn-sm" type="button">' + (state.timerRunning ? ic('pause', 14) + ' Pausar' : ic('play', 14) + ' 3:00') + '</button>' +
-            '<button id="cb-timer-reset" class="btn btn-sm btn-ghost" type="button" title="Reiniciar cronômetro de 3 min">' + ic('rotate-ccw', 14) + '</button>' +
-            '<button id="cb-reset" class="btn btn-sm btn-ghost" type="button">' + ic('trash', 14) + ' Zerar Confrontos</button>' +
-          '</div>' +
-        '</div>' +
-        '<div class="cb-matches-stack">' + matchesHtml + '</div>' +
-        tieBox +
-        '<div class="tv-round-bar">' +
-          '<div class="tv-round-bar-head"><h4>Classificação &amp; Pódio (30 / 20 / 10)</h4><button id="cb-apply" class="btn btn-sm btn-gold" type="button">' + ic('trophy', 14) + ' Aplicar Pódio no Placar Geral</button></div>' +
-          '<div class="podium-grid">' + podiumHtml + '</div>' +
-          '<div id="cb-fb" class="tv-feedback hidden"></div>' +
-        '</div>'
-      );
-
-      document.getElementById('cb-timer-toggle').addEventListener('click', function () {
-        if (state.timerRunning) {
-          stopMatchTimer();
-          render();
-          return;
-        }
-        if (state.timerSec <= 0) state.timerSec = 180;
-        state.timerRunning = true;
-        playTone(660, 0.12, 'sine');
-        state.timerInterval = setInterval(function () {
-          state.timerSec -= 1;
-          var el = document.getElementById('cb-clock');
-          if (el) el.textContent = formatMinSec(state.timerSec);
-          if (state.timerSec <= 0) {
-            stopMatchTimer();
-            playError();
-            render();
-          }
-        }, 1000);
-        render();
-      });
-
-      document.getElementById('cb-timer-reset').addEventListener('click', function () {
-        stopMatchTimer();
-        state.timerSec = 180;
-        render();
-      });
-
-      body.querySelectorAll('[data-cb-pick]').forEach(function (btn) {
-        btn.addEventListener('click', function () {
-          var mid = this.getAttribute('data-cb-pick');
-          var res = this.getAttribute('data-cb-res');
-          if (state.results[mid] === res) delete state.results[mid];
-          else state.results[mid] = res;
-          saveBracketState();
-          var nowDone = buildMatches().every(function (m) { return Boolean(state.results[m.id]); });
-          if (nowDone) {
-            playFanfare();
-            if (api.launchConfetti) api.launchConfetti();
-          } else {
-            playSuccess();
-          }
-          render();
-        });
-      });
-
-      body.querySelectorAll('[data-cb-board]').forEach(function (btn) {
-        btn.addEventListener('click', function () {
-          var mid = this.getAttribute('data-cb-board');
-          var side = this.getAttribute('data-cb-side');
-          var delta = Number(this.getAttribute('data-cb-delta')) || 0;
-          if (!state.boards[mid]) state.boards[mid] = { a: 0, b: 0 };
-          var nextVal = Math.max(0, Math.min(9, (Number(state.boards[mid][side]) || 0) + delta));
-          state.boards[mid][side] = nextVal;
-          saveBracketState();
-          render();
-        });
-      });
-
-      body.querySelectorAll('[data-cb-tie]').forEach(function (btn) {
-        btn.addEventListener('click', function () {
-          var cid = this.getAttribute('data-cb-tie');
-          state.tieBonus[cid] = (state.tieBonus[cid] || 0) + 1;
-          saveBracketState();
-          playSuccess();
-          render();
-        });
-      });
-
-      document.getElementById('cb-reset').addEventListener('click', function () {
-        stopMatchTimer();
-        state.timerSec = 180;
-        state.results = {};
-        state.boards = {};
-        state.tieBonus = {};
-        try { localStorage.removeItem(storageKey); } catch (e) {}
-        render();
-      });
-
-      document.getElementById('cb-apply').addEventListener('click', function () {
-        var curMatches = buildMatches();
-        var curDone = curMatches.some(function (m) { return Boolean(state.results[m.id]); });
-        if (!curDone) return alert('Marque o resultado de pelo menos 1 partida antes de aplicar.');
-        var curRanked = computeRanking(curMatches);
-        applyRankedPodium(gameId, curRanked);
-        var fb = document.getElementById('cb-fb');
-        fb.textContent = 'Pódio (30/20/10) aplicado no Placar Geral!';
-        fb.classList.remove('hidden');
-      });
-
-      syncGame({
-        type: 'spectator',
-        gameId: gameId,
-        title: game ? game.title : 'Super Jogo da Velha com UNO',
-        activePersonName: nextMatch ? (nextMatch.label + ': ' + nextMatch.a.name + ' × ' + nextMatch.b.name) : 'Todos os confrontos finalizados!'
-      });
-    }
-
-    activeCleanup = stopMatchTimer;
-    render();
-  }
 
   // =========================================================
   // 13. DESENHO NAS COSTAS (FASES PROGRESSIVAS + RANDOM)
