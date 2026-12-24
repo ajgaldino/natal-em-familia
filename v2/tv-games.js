@@ -1,0 +1,5155 @@
+(function () {
+  'use strict';
+
+  var activeCleanup = null;
+  var audioCtx = null;
+
+  function getAPI() {
+    return window.NatalPanelAPI;
+  }
+
+  function syncGame(payload) {
+    if (window.NatalSyncHost) {
+      window.NatalSyncHost.setActiveGame(payload);
+    }
+  }
+
+  function onPhoneAction(fn) {
+    if (window.NatalSyncHost) {
+      window.NatalSyncHost.onPlayerAction(fn);
+    }
+  }
+
+  function escapeHtml(str) {
+    return String(str == null ? '' : str)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
+  }
+
+  function shuffle(arr) {
+    var copy = arr.slice();
+    for (var i = copy.length - 1; i > 0; i--) {
+      var j = Math.floor(Math.random() * (i + 1));
+      var tmp = copy[i];
+      copy[i] = copy[j];
+      copy[j] = tmp;
+    }
+    return copy;
+  }
+
+  function getCoupleMembers(couple) {
+    var name = String((couple && couple.name) || '').trim();
+    var parts = name.split(/\s*(?:&|\/|\be\b|\+)\s*/i).map(function (s) { return s.trim(); }).filter(Boolean);
+    if (parts.length >= 2) {
+      return [parts[0], parts[1]];
+    }
+    return [name + ' (Pessoa 1)', name + ' (Pessoa 2)'];
+  }
+
+  function buildTurnSlots(couples, mode) {
+    var slots = [];
+    couples.forEach(function (c) {
+      if (mode === 'individual') {
+        var members = getCoupleMembers(c);
+        slots.push({ key: c.id + ':0', couple: c, memberName: members[0] });
+        slots.push({ key: c.id + ':1', couple: c, memberName: members[1] });
+      } else {
+        slots.push({ key: c.id, couple: c, memberName: c.name });
+      }
+    });
+    return slots;
+  }
+
+  function ic(name, size) {
+    return window.NatalIcons ? window.NatalIcons.svg(name, size || 16) : '';
+  }
+
+  function coupleEmblem(c, size) {
+    var val = c && c.emoji ? c.emoji : 'star';
+    return window.NatalIcons ? window.NatalIcons.couple(val, size || 'md') : escapeHtml(val);
+  }
+
+  function medalBadge(rank) {
+    return window.NatalIcons ? window.NatalIcons.medal(rank, true) : String(rank) + 'º';
+  }
+
+  function renderTurnBanner(opts) {
+    var couple = opts.couple || { emoji: 'star', name: 'Casal' };
+    var personName = opts.personName && opts.personName !== couple.name ? opts.personName : '';
+    var headline = personName || couple.name;
+    var eyebrowHtml = opts.eyebrow
+      ? '<div class="turn-spotlight-eyebrow">' + escapeHtml(opts.eyebrow) + '</div>'
+      : '';
+    var coupleHtml = personName
+      ? '<div class="turn-spotlight-couple"><span class="turn-spotlight-couple-label">Casal:</span> ' + coupleEmblem(couple, 'sm') + ' <span>' + escapeHtml(couple.name) + '</span></div>'
+      : '<div class="turn-spotlight-couple">' + (opts.coupleBadgeHtml || (ic('users', 14) + ' ' + escapeHtml(opts.coupleBadge || 'Turno do Casal'))) + '</div>';
+    var rolesHtml = '';
+    if (opts.roles && opts.roles.length) {
+      rolesHtml = '<div class="turn-spotlight-roles">' + opts.roles.map(function (r) {
+        return '<span class="turn-role-chip ' + (r.primary ? 'primary' : '') + '">' + (r.icon ? ic(r.icon, 14) + ' ' : '') + escapeHtml(r.text) + '</span>';
+      }).join('') + '</div>';
+    }
+    return (
+      '<div class="turn-spotlight' + (opts.compact ? ' compact' : '') + '">' +
+        eyebrowHtml +
+        '<div class="turn-spotlight-main">' +
+          coupleEmblem(couple, 'lg') +
+          '<span class="turn-spotlight-person">' + escapeHtml(headline) + '</span>' +
+        '</div>' +
+        coupleHtml +
+        rolesHtml +
+      '</div>'
+    );
+  }
+
+  // ---------- Som Web Audio ----------
+  function ensureAudio() {
+    try {
+      var Ctx = window.AudioContext || window.webkitAudioContext;
+      if (!Ctx) return null;
+      if (!audioCtx) audioCtx = new Ctx();
+      if (audioCtx.state === 'suspended') audioCtx.resume();
+      return audioCtx;
+    } catch (e) {
+      return null;
+    }
+  }
+
+  function playTone(freq, duration, type) {
+    var ctx = ensureAudio();
+    if (!ctx) return;
+    try {
+      var osc = ctx.createOscillator();
+      var gain = ctx.createGain();
+      osc.type = type || 'sine';
+      osc.frequency.value = freq;
+      gain.gain.setValueAtTime(0.2, ctx.currentTime);
+      gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + duration);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start();
+      osc.stop(ctx.currentTime + duration + 0.02);
+    } catch (e) {}
+  }
+
+  function playSuccess() {
+    playTone(523.25, 0.12, 'triangle');
+    setTimeout(function () { playTone(659.25, 0.16, 'triangle'); }, 90);
+  }
+
+  function playError() {
+    playTone(190, 0.25, 'sawtooth');
+  }
+
+  function playTick() {
+    playTone(950, 0.03, 'square');
+  }
+
+  function playFanfare() {
+    [523.25, 659.25, 783.99, 1046.5].forEach(function (f, idx) {
+      setTimeout(function () { playTone(f, 0.22, 'triangle'); }, idx * 110);
+    });
+  }
+
+  function cleanup() {
+    if (typeof activeCleanup === 'function') {
+      activeCleanup();
+      activeCleanup = null;
+    }
+  }
+
+  function applyRankedPodium(gameId, rankedList, defaultPreset) {
+    var api = getAPI();
+    if (!api || !rankedList.length) return;
+    var game = api.getGameById(gameId);
+    var preset = (game && Array.isArray(game.pointsPreset) && game.pointsPreset.length === 3)
+      ? game.pointsPreset
+      : (defaultPreset || [30, 20, 10]);
+
+    var couples = api.getCouples();
+    var scoreMap = {};
+    couples.forEach(function (c) { scoreMap[c.id] = 0; });
+
+    for (var i = 0; i < rankedList.length; i++) {
+      if (i > 0 && rankedList[i].tieKey === rankedList[i - 1].tieKey) {
+        scoreMap[rankedList[i].couple.id] = scoreMap[rankedList[i - 1].couple.id];
+      } else {
+        scoreMap[rankedList[i].couple.id] = preset[i] || 0;
+      }
+    }
+    api.applyGameScores(gameId, scoreMap, true);
+  }
+
+  // =========================================================
+  // 1. CRAVE OS 10 SEGUNDOS (CRONÔMETRO INVISÍVEL — CASAL OU INTEGRANTE)
+  // =========================================================
+  function mountTenSeconds(body, gameId) {
+    var api = getAPI();
+    var couples = api.getCouples();
+    var game = api.getGameById(gameId);
+    var state = {
+      phase: 'turn', // 'turn' | 'compare'
+      mode: (game && game.timerMode === 'individual') ? 'individual' : 'couple',
+      slotIdx: 0,
+      targetSec: 10,
+      running: false,
+      startedAt: 0,
+      rafId: null,
+      results: {} // { slotKey: { time, diff, signedDiff } }
+    };
+
+    function getSlots() {
+      return buildTurnSlots(couples, state.mode);
+    }
+
+    function getNextPendingIdx(slots) {
+      for (var i = 1; i <= slots.length; i++) {
+        var idx = (state.slotIdx + i) % slots.length;
+        if (!state.results[slots[idx].key]) return idx;
+      }
+      return -1;
+    }
+
+    function allPlayed(slots) {
+      return slots.every(function (s) { return Boolean(state.results[s.key]); });
+    }
+
+    function getRankedResults(slots) {
+      var list = [];
+      couples.forEach(function (c) {
+        var cSlots = slots.filter(function (s) { return s.couple.id === c.id; });
+        var recorded = cSlots.filter(function (s) { return Boolean(state.results[s.key]); });
+        if (!recorded.length) return;
+        var totalDiff = 0;
+        var details = [];
+        recorded.forEach(function (s) {
+          var r = state.results[s.key];
+          totalDiff += r.diff;
+          var sign = r.signedDiff >= 0 ? '+' : '-';
+          details.push(s.memberName + ': ' + r.time.toFixed(2) + 's (' + sign + r.diff.toFixed(2) + 's)');
+        });
+        list.push({
+          couple: c,
+          totalDiff: totalDiff,
+          mainDisplay: recorded.length === 1 ? state.results[recorded[0].key].time.toFixed(2) + 's' : 'Erro total: ' + totalDiff.toFixed(2) + 's',
+          details: details,
+          tieKey: totalDiff.toFixed(2)
+        });
+      });
+      list.sort(function (a, b) { return a.totalDiff - b.totalDiff; });
+      for (var i = 0; i < list.length; i++) {
+        if (i > 0 && list[i].tieKey === list[i - 1].tieKey) {
+          list[i].rank = list[i - 1].rank;
+        } else {
+          list[i].rank = i + 1;
+        }
+      }
+      return list;
+    }
+
+    function render() {
+      var slots = getSlots();
+      if (state.slotIdx >= slots.length) state.slotIdx = 0;
+      var currentSlot = slots[state.slotIdx];
+      var currentRes = state.results[currentSlot.key];
+      var nextIdx = getNextPendingIdx(slots);
+      var doneAll = allPlayed(slots);
+
+      var colsCount = slots.length + 1;
+      var stepperHtml = '<div class="cm-stepper" style="grid-template-columns:repeat(' + Math.min(colsCount, 4) + ',minmax(0,1fr));">';
+      slots.forEach(function (s, idx) {
+        var r = state.results[s.key];
+        var cls = '';
+        if (state.phase === 'turn' && idx === state.slotIdx) cls = r ? 'cleared' : 'current';
+        else if (r) cls = 'cleared';
+        stepperHtml += (
+          '<button class="cm-step-pill ' + cls + '" type="button" data-ts-goto="' + idx + '" style="cursor:pointer;">' +
+            '<strong>' + escapeHtml(s.memberName) + '</strong>' +
+            (r ? r.time.toFixed(2) + 's ✓' : 'Aguardando') +
+          '</button>'
+        );
+      });
+      stepperHtml += (
+        '<button class="cm-step-pill ' + (state.phase === 'compare' ? 'current' : '') + '" type="button" data-ts-compare="1" style="cursor:pointer;">' +
+          '<strong>' + ic('trophy', 14) + ' Comparar</strong>' +
+          (doneAll ? 'Pronto!' : 'Placar') +
+        '</button>'
+      );
+      stepperHtml += '</div>';
+
+      var stageHtml = '';
+      if (state.phase === 'compare') {
+        var ranked = getRankedResults(slots);
+        if (!ranked.length) {
+          stageHtml = (
+            '<div class="tv-stage-box">' +
+              '<p class="game-desc">Nenhum participante cravou o tempo ainda!</p>' +
+              '<button id="ts-back-turn" class="btn btn-gold" type="button">' + ic('arrow-left', 14) + ' Voltar aos Turnos</button>' +
+            '</div>'
+          );
+        } else {
+          var winner = ranked[0];
+          var tied = ranked.filter(function (x) { return x.rank === 1; });
+          var bannerTitle = tied.length > 1
+            ? ic('scale', 16) + ' Empate no Topo: ' + tied.map(function (t) { return escapeHtml(t.couple.name); }).join(' &amp; ')
+            : ic('trophy', 16) + ' Melhor Pontaria: ' + escapeHtml(winner.couple.name) + '!';
+          var preset = [30, 20, 10];
+          var cardsHtml = ranked.map(function (item, idx) {
+            var pts = idx > 0 && item.tieKey === ranked[idx - 1].tieKey ? (preset[idx - 1] || 0) : (preset[idx] || 0);
+            return (
+              '<div class="podium-col ' + (item.rank === 1 ? 'first' : '') + '">' +
+                '<div class="podium-medal">' + medalBadge(item.rank) + '</div>' +
+                '<div class="podium-name" style="display:flex;align-items:center;justify-content:center;gap:6px;">' + coupleEmblem(item.couple, 'sm') + ' <span>' + escapeHtml(item.couple.name) + '</span></div>' +
+                '<div class="podium-pts">' + escapeHtml(item.mainDisplay) + '</div>' +
+                '<div class="couple-wins">' + item.details.map(escapeHtml).join('<br />') + '<br /><strong>+' + pts + ' pts</strong></div>' +
+              '</div>'
+            );
+          }).join('');
+
+          stageHtml = (
+            '<div class="tv-stage-box">' +
+              '<div class="emoji-answer-box" style="margin-bottom:14px;">' + bannerTitle + '</div>' +
+              '<div class="podium-grid">' + cardsHtml + '</div>' +
+              '<div class="taboo-controls" style="margin-top:14px;">' +
+                '<button id="ts-apply" class="btn btn-gold" type="button">' + ic('trophy', 15) + ' Aplicar Pódio (30/20/10) no Placar Geral</button>' +
+                '<button id="ts-reset-round" class="btn btn-ghost" type="button">' + ic('rotate-ccw', 14) + ' Nova Rodada</button>' +
+              '</div>' +
+              '<div id="ts-fb" class="tv-feedback hidden"></div>' +
+            '</div>'
+          );
+        }
+      } else {
+        var clockText = '0.00s';
+        var clockClass = 'ts-clock';
+        if (state.running) {
+          clockText = '??.?? s';
+          clockClass += ' is-hidden-mode';
+        } else if (currentRes) {
+          clockText = currentRes.time.toFixed(2) + 's';
+        }
+
+        var actionBtns = '';
+        if (state.running) {
+          actionBtns = '<button id="ts-btn-toggle" class="btn btn-red" type="button">' + ic('stop', 15) + ' PARAR AGORA (Espaço)</button>';
+        } else if (currentRes) {
+          actionBtns = (
+            (nextIdx !== -1
+              ? '<button id="ts-next-couple" class="btn btn-gold" type="button" data-next="' + nextIdx + '">' + ic('arrow-right', 15) + ' Próximo Turno (' + escapeHtml(slots[nextIdx].memberName) + ')</button>'
+              : '<button id="ts-go-compare" class="btn btn-gold" type="button">' + ic('trophy', 15) + ' Comparar Resultados &amp; Ver Vencedor!</button>') +
+            ' <button id="ts-retry" class="btn btn-ghost" type="button">' + ic('rotate-ccw', 14) + ' Refazer tentativa</button>'
+          );
+        } else {
+          actionBtns = '<button id="ts-btn-toggle" class="btn btn-gold" type="button">' + ic('play', 15) + ' INICIAR (Espaço)</button>';
+        }
+
+        var diffText = '';
+        if (!state.running && currentRes) {
+          var sign = currentRes.signedDiff >= 0 ? '+' : '-';
+          diffText = '<div class="milestone-note">Meta: ' + state.targetSec + '.00s • Diferença: <strong>' + sign + currentRes.diff.toFixed(2) + 's</strong> ' + (currentRes.diff <= 0.25 ? '• Precisão incrível!' : '') + '</div>';
+        }
+
+        stageHtml = (
+          '<div class="tv-stage-box">' +
+            renderTurnBanner({
+              eyebrow: 'Vez de agora • Turno ' + (state.slotIdx + 1) + ' de ' + slots.length,
+              personName: state.mode === 'individual' ? currentSlot.memberName : '',
+              couple: currentSlot.couple
+            }) +
+            '<div class="milestone-note">' + (state.running ? ic('eye-off', 14) + ' Visor oculto! Conte na cabeça e pare perto de ' + state.targetSec + ',00s!' : (currentRes ? 'Tempo registrado!' : 'Aperte Iniciar — o visor some após 3 segundos!')) + '</div>' +
+            '<div id="ts-clock-el" class="' + clockClass + '">' + clockText + '</div>' +
+            diffText +
+            '<div class="taboo-controls" style="margin-top:14px;">' + actionBtns + '</div>' +
+          '</div>'
+        );
+      }
+
+      body.innerHTML = (
+        '<div class="tv-toolbar">' +
+          '<div class="tv-toolbar-left">' +
+            '<div class="form-group"><label>Modo da disputa</label><select id="ts-mode" class="form-control">' +
+              '<option value="couple" ' + (state.mode === 'couple' ? 'selected' : '') + '>Casal junto (1 turno/casal)</option>' +
+              '<option value="individual" ' + (state.mode === 'individual' ? 'selected' : '') + '>Cada integrante (2 turnos/casal)</option>' +
+            '</select></div>' +
+            '<div class="form-group"><label>Meta do desafio</label><select id="ts-target" class="form-control">' +
+              '<option value="5" ' + (state.targetSec === 5 ? 'selected' : '') + '>5 segundos</option>' +
+              '<option value="10" ' + (state.targetSec === 10 ? 'selected' : '') + '>10 segundos</option>' +
+              '<option value="15" ' + (state.targetSec === 15 ? 'selected' : '') + '>15 segundos</option>' +
+            '</select></div>' +
+          '</div>' +
+          '<div class="milestone-note">Atalho no turno: tecla <strong>Espaço</strong> inicia e para!</div>' +
+        '</div>' +
+        stepperHtml +
+        stageHtml
+      );
+
+      document.getElementById('ts-mode').addEventListener('change', function () {
+        if (state.running) return;
+        state.mode = this.value;
+        state.results = {};
+        state.slotIdx = 0;
+        state.phase = 'turn';
+        render();
+      });
+
+      document.getElementById('ts-target').addEventListener('change', function () {
+        if (state.running) return;
+        state.targetSec = Number(this.value) || 10;
+        state.results = {};
+        state.slotIdx = 0;
+        state.phase = 'turn';
+        render();
+      });
+
+      body.querySelectorAll('[data-ts-goto]').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          if (state.running) return;
+          state.slotIdx = Number(this.getAttribute('data-ts-goto')) || 0;
+          state.phase = 'turn';
+          render();
+        });
+      });
+
+      var cmpBtn = body.querySelector('[data-ts-compare]');
+      if (cmpBtn) {
+        cmpBtn.addEventListener('click', function () {
+          if (state.running) return;
+          state.phase = 'compare';
+          render();
+          if (allPlayed(slots) && api.launchConfetti) api.launchConfetti();
+        });
+      }
+
+      var toggleBtn = document.getElementById('ts-btn-toggle');
+      if (toggleBtn) toggleBtn.addEventListener('click', toggle);
+
+      syncGame({
+        type: 'ten-seconds',
+        gameId: gameId,
+        phase: state.phase,
+        running: state.running,
+        mode: state.mode,
+        targetSec: state.targetSec,
+        coupleId: currentSlot.couple.id,
+        memberIdx: currentSlot.key.slice(-2) === ':1' ? 1 : 0,
+        memberName: currentSlot.memberName,
+        hasResult: Boolean(currentRes),
+        resultTime: currentRes ? currentRes.time : null,
+        roundKey: 'ts-' + state.mode + '-' + currentSlot.key
+      });
+
+      var nextBtn = document.getElementById('ts-next-couple');
+      if (nextBtn) {
+        nextBtn.addEventListener('click', function () {
+          state.slotIdx = Number(this.getAttribute('data-next')) || 0;
+          state.phase = 'turn';
+          render();
+        });
+      }
+
+      var goCmpBtn = document.getElementById('ts-go-compare');
+      if (goCmpBtn) {
+        goCmpBtn.addEventListener('click', function () {
+          state.phase = 'compare';
+          playFanfare();
+          render();
+          if (api.launchConfetti) api.launchConfetti();
+        });
+      }
+
+      var retryBtn = document.getElementById('ts-retry');
+      if (retryBtn) {
+        retryBtn.addEventListener('click', function () {
+          delete state.results[currentSlot.key];
+          render();
+        });
+      }
+
+      var backTurnBtn = document.getElementById('ts-back-turn');
+      if (backTurnBtn) {
+        backTurnBtn.addEventListener('click', function () {
+          state.phase = 'turn';
+          render();
+        });
+      }
+
+      var resetRoundBtn = document.getElementById('ts-reset-round');
+      if (resetRoundBtn) {
+        resetRoundBtn.addEventListener('click', function () {
+          state.results = {};
+          state.slotIdx = 0;
+          state.phase = 'turn';
+          render();
+        });
+      }
+
+      var applyBtn = document.getElementById('ts-apply');
+      if (applyBtn) {
+        applyBtn.addEventListener('click', function () {
+          var ranked = getRankedResults(slots);
+          if (!ranked.length) return;
+          applyRankedPodium(gameId, ranked);
+          var fb = document.getElementById('ts-fb');
+          fb.textContent = 'Pódio (30/20/10) aplicado no Placar Geral!';
+          fb.classList.remove('hidden');
+        });
+      }
+    }
+
+    function loop() {
+      if (!state.running) return;
+      var elapsed = (performance.now() - state.startedAt) / 1000;
+      var el = document.getElementById('ts-clock-el');
+      if (el) {
+        if (elapsed < 3) {
+          el.textContent = elapsed.toFixed(2) + 's';
+          el.classList.remove('is-hidden-mode');
+        } else {
+          el.textContent = '??.?? s';
+          el.classList.add('is-hidden-mode');
+        }
+      }
+      state.rafId = requestAnimationFrame(loop);
+    }
+
+    function toggle() {
+      if (state.phase !== 'turn') return;
+      var slots = getSlots();
+      var currentSlot = slots[state.slotIdx];
+      if (!state.running) {
+        if (state.results[currentSlot.key]) return;
+        state.running = true;
+        state.startedAt = performance.now();
+        playTone(660, 0.1, 'sine');
+        render();
+        state.rafId = requestAnimationFrame(loop);
+      } else {
+        state.running = false;
+        if (state.rafId) cancelAnimationFrame(state.rafId);
+        var elapsed = (performance.now() - state.startedAt) / 1000;
+        var signedDiff = elapsed - state.targetSec;
+        var diff = Math.abs(signedDiff);
+        state.results[currentSlot.key] = { time: elapsed, diff: diff, signedDiff: signedDiff };
+        if (diff <= 0.25) {
+          playFanfare();
+          if (api.launchConfetti) api.launchConfetti();
+        } else {
+          playSuccess();
+        }
+        render();
+      }
+    }
+
+    function onKey(e) {
+      if (e.code === 'Space' && !/INPUT|SELECT|TEXTAREA/.test(document.activeElement.tagName)) {
+        e.preventDefault();
+        toggle();
+      }
+    }
+    onPhoneAction(function (act) {
+      if (act.actionType !== 'ten_seconds_toggle') return;
+      var slots = getSlots();
+      var cur = slots[state.slotIdx];
+      if (!cur) return;
+      var mIdx = cur.key.slice(-2) === ':1' ? 1 : 0;
+      if (act.coupleId === cur.couple.id && (state.mode === 'couple' || act.memberIdx === mIdx)) {
+        toggle();
+      }
+    });
+    document.addEventListener('keydown', onKey);
+    activeCleanup = function () {
+      state.running = false;
+      if (state.rafId) cancelAnimationFrame(state.rafId);
+      document.removeEventListener('keydown', onKey);
+    };
+    render();
+  }
+
+  // =========================================================
+  // 2. SENHA / TABU DE NATAL
+  // =========================================================
+  var TABOO_DECK = [
+    { word: 'PANETONE', forbid: ['Natal', 'Fruta', 'Chocotone'] },
+    { word: 'PAPAI NOEL', forbid: ['Barba', 'Vermelho', 'Presente'] },
+    { word: 'ÁRVORE DE NATAL', forbid: ['Pinheiro', 'Bola', 'Pisca-pisca'] },
+    { word: 'CHAMINÉ', forbid: ['Casa', 'Fumaça', 'Telhado'] },
+    { word: 'RENA', forbid: ['Trenó', 'Nariz', 'Papai Noel'] },
+    { word: 'RABANADA', forbid: ['Pão', 'Canela', 'Doce'] },
+    { word: 'AMIGO OCULTO', forbid: ['Presente', 'Sorteio', 'Secreto'] },
+    { word: 'CEIA DE NATAL', forbid: ['Jantar', 'Comida', 'Meia-noite'] },
+    { word: 'PERU DE NATAL', forbid: ['Ave', 'Assado', 'Chester'] },
+    { word: 'BONECO DE NEVE', forbid: ['Gelo', 'Cenoura', 'Frio'] },
+    { word: 'MEIA-NOITE', forbid: ['Relógio', 'Doze', 'Abraço'] },
+    { word: 'PISCA-PISCA', forbid: ['Luz', 'Brilho', 'Árvore'] },
+    { word: 'UVA-PASSA', forbid: ['Arroz', 'Seca', 'Fruta'] },
+    { word: 'PRESÉPIO', forbid: ['Jesus', 'Manjedoura', 'Maria'] },
+    { word: 'GUIRLANDA', forbid: ['Porta', 'Redonda', 'Enfeite'] },
+    { word: 'TRENÓ', forbid: ['Rena', 'Voar', 'Papai Noel'] },
+    { word: 'ESTRELINHA', forbid: ['Céu', 'Ponta', 'Brilhar'] },
+    { word: 'SINO DE NATAL', forbid: ['Barulho', 'Tocar', 'Bater'] },
+    { word: 'BENGALA DOCE', forbid: ['Listrada', 'Açúcar', 'Vermelha'] },
+    { word: 'DUENDE', forbid: ['Ajudante', 'Fábrica', 'Brinquedo'] },
+    { word: 'FOGOS DE ARTIFÍCIO', forbid: ['Céu', 'Barulho', 'Brilho'] },
+    { word: 'ROBERTO CARLOS', forbid: ['Especial', 'Rei', 'Cantar'] },
+    { word: 'NOITE FELIZ', forbid: ['Música', 'Cantar', 'Canção'] },
+    { word: 'EMBRULHO', forbid: ['Papel', 'Laço', 'Presente'] },
+    { word: 'BRINDE', forbid: ['Taça', 'Champanhe', 'Saúde'] },
+    { word: 'CARTÃO DE NATAL', forbid: ['Escrever', 'Mensagem', 'Papel'] },
+    { word: 'SOFÁ', forbid: ['Sala', 'Sentar', 'TV'] },
+    { word: 'CHURRASCO', forbid: ['Carne', 'Grelha', 'Domingo'] },
+    { word: 'MEIA NA LAREIRA', forbid: ['Pendurar', 'Pé', 'Presente'] },
+    { word: 'FAROFINHA', forbid: ['Farinha', 'Bacon', 'Ceia'] },
+    { word: 'SALPICÃO', forbid: ['Frango', 'Maionese', 'Batata palha'] },
+    { word: 'CHESTER', forbid: ['Ave', 'Peru', 'Natal'] },
+    { word: 'CHOCOTONE', forbid: ['Chocolate', 'Panetone', 'Gotas'] },
+    { word: 'POLO NORTE', forbid: ['Frio', 'Gelo', 'Papai Noel'] },
+    { word: 'GORRO VERMELHO', forbid: ['Cabeça', 'Chapéu', 'Noel'] },
+    { word: 'FELIZ NATAL', forbid: ['Desejar', 'Festa', 'Dezembro'] },
+    { word: 'FOTO EM FAMÍLIA', forbid: ['Celular', 'Sorrir', 'Câmera'] },
+    { word: 'MÚSICA DA SIMONE', forbid: ['Então é Natal', 'Cantora', 'O que você fez'] },
+    { word: 'BRIGADEIRO', forbid: ['Chocolate', 'Leite condensado', 'Festa'] },
+    { word: 'PRAIA', forbid: ['Mar', 'Areia', 'Sol'] },
+    { word: 'CAFÉ', forbid: ['Xícara', 'Quente', 'Acordar'] },
+    { word: 'PIZZA', forbid: ['Queijo', 'Fatia', 'Forno'] },
+    { word: 'FUTEBOL', forbid: ['Bola', 'Gol', 'Campo'] },
+    { word: 'ELEVADOR', forbid: ['Prédio', 'Subir', 'Botão'] },
+    { word: 'DENTISTA', forbid: ['Dente', 'Boca', 'Consultório'] },
+    { word: 'CARNAVAL', forbid: ['Folia', 'Samba', 'Feriado'] },
+    { word: 'GUARDA-CHUVA', forbid: ['Chuva', 'Molhar', 'Abrir'] },
+    { word: 'BICICLETA', forbid: ['Pedal', 'Duas rodas', 'Guidão'] },
+    { word: 'TELEVISÃO', forbid: ['Tela', 'Canal', 'Controle'] },
+    { word: 'GELADEIRA', forbid: ['Frio', 'Cozinha', 'Comida'] },
+    { word: 'CELULAR', forbid: ['Telefone', 'WhatsApp', 'Tela'] },
+    { word: 'AVIÃO', forbid: ['Voar', 'Aeroporto', 'Asas'] },
+    { word: 'HOSPITAL', forbid: ['Médico', 'Doente', 'Remédio'] },
+    { word: 'ESCOLA', forbid: ['Professor', 'Aluno', 'Aula'] },
+    { word: 'SORVETE', forbid: ['Gelado', 'Casquinha', 'Calor'] },
+    { word: 'PIPOCA', forbid: ['Cinema', 'Milho', 'Manteiga'] },
+    { word: 'VIOLÃO', forbid: ['Corda', 'Música', 'Tocar'] },
+    { word: 'CACHORRO', forbid: ['Latir', 'Amigo', 'Osso'] },
+    { word: 'GATO', forbid: ['Miar', 'Bigode', 'Felino'] },
+    { word: 'DINHEIRO', forbid: ['Carteira', 'Pagar', 'Banco'] },
+    { word: 'CASAMENTO', forbid: ['Noiva', 'Aliança', 'Igreja'] },
+    { word: 'FÉRIAS', forbid: ['Viajar', 'Descansar', 'Trabalho'] },
+    { word: 'CAMISETA', forbid: ['Roupa', 'Vestir', 'Manga'] },
+    { word: 'ÓCULOS', forbid: ['Olhos', 'Enxergar', 'Lente'] },
+    { word: 'RELÓGIO', forbid: ['Hora', 'Pulso', 'Tempo'] },
+    { word: 'ESPELHO', forbid: ['Reflexo', 'Vidro', 'Olhar'] },
+    { word: 'CHAVE', forbid: ['Porta', 'Abrir', 'Fechadura'] },
+    { word: 'TRAVESSEIRO', forbid: ['Cama', 'Dormir', 'Cabeça'] },
+    { word: 'ESCOVA DE DENTES', forbid: ['Pasta', 'Boca', 'Banheiro'] },
+    { word: 'SUPERMERCADO', forbid: ['Carrinho', 'Compras', 'Caixa'] },
+    { word: 'RESTAURANTE', forbid: ['Garçom', 'Cardápio', 'Comer'] },
+    { word: 'CINEMA', forbid: ['Filme', 'Pipoca', 'Tela'] },
+    { word: 'ACADEMIA', forbid: ['Treinar', 'Peso', 'Músculo'] },
+    { word: 'PISCINA', forbid: ['Nadar', 'Água', 'Verão'] },
+    { word: 'BIBLIOTECA', forbid: ['Livro', 'Silêncio', 'Ler'] },
+    { word: 'CHOCOLATE', forbid: ['Doce', 'Cacau', 'Barra'] },
+    { word: 'HAMBÚRGUER', forbid: ['Pão', 'Carne', 'Lanche'] },
+    { word: 'ESTRELA DE BELÉM', forbid: ['Céu', 'Magos', 'Brilhar'] },
+    { word: 'MANJEDOURA', forbid: ['Jesus', 'Palha', 'Berço'] },
+    { word: 'ANJO', forbid: ['Asas', 'Céu', 'Gabriel'] },
+    { word: 'PASTORES', forbid: ['Ovelhas', 'Campo', 'Rebanho'] },
+    { word: 'REIS MAGOS', forbid: ['Ouro', 'Oriente', 'Presentes'] }
+  ];
+
+  function mountTaboo(body, gameId) {
+    var api = getAPI();
+    var couples = api.getCouples();
+    var state = {
+      roundsPerCouple: 2,
+      turnIdx: 0,
+      duration: 60,
+      remaining: 60,
+      phase: 'idle', // idle | running | turn-done | podium
+      privateTv: false,
+      timerId: null,
+      deck: shuffle(TABOO_DECK),
+      cardIdx: 0,
+      turnScore: 0,
+      results: {} // { 'coupleId:roundIdx': score }
+    };
+
+    function getTurns() {
+      var list = [];
+      for (var r = 0; r < state.roundsPerCouple; r++) {
+        for (var c = 0; c < couples.length; c++) {
+          var cp = couples[c];
+          var members = getCoupleMembers(cp);
+          list.push({
+            key: cp.id + ':' + r,
+            roundIdx: r,
+            couple: cp,
+            guesserName: members[r % 2],
+            giverName: members[(r + 1) % 2]
+          });
+        }
+      }
+      return list;
+    }
+
+    function nextCard() {
+      state.cardIdx = (state.cardIdx + 1) % state.deck.length;
+      if (state.cardIdx === 0) state.deck = shuffle(TABOO_DECK);
+    }
+
+    function stopTimer() {
+      if (state.timerId) clearInterval(state.timerId);
+      state.timerId = null;
+    }
+
+    function finishCurrentTurn() {
+      stopTimer();
+      var turns = getTurns();
+      var cur = turns[state.turnIdx];
+      if (cur) state.results[cur.key] = state.turnScore;
+      state.phase = 'turn-done';
+    }
+
+    function getNextPendingTurnIdx(turns) {
+      for (var i = 1; i <= turns.length; i++) {
+        var idx = (state.turnIdx + i) % turns.length;
+        if (state.results[turns[idx].key] === undefined) return idx;
+      }
+      return -1;
+    }
+
+    function getCoupleBreakdown(cp) {
+      var scores = [];
+      var sum = 0;
+      var playedAny = false;
+      for (var r = 0; r < state.roundsPerCouple; r++) {
+        var val = state.results[cp.id + ':' + r];
+        if (val !== undefined) {
+          playedAny = true;
+          sum += val;
+        }
+        scores.push(val);
+      }
+      return { scores: scores, sum: sum, playedAny: playedAny };
+    }
+
+    function getRankedResults() {
+      var list = couples.map(function (cp) {
+        var bd = getCoupleBreakdown(cp);
+        return { couple: cp, sum: bd.sum, scores: bd.scores, playedAny: bd.playedAny, tieKey: String(bd.sum) };
+      }).filter(function (x) { return x.playedAny; });
+
+      list.sort(function (a, b) { return b.sum - a.sum; });
+      for (var i = 0; i < list.length; i++) {
+        if (i > 0 && list[i].tieKey === list[i - 1].tieKey) {
+          list[i].rank = list[i - 1].rank;
+        } else {
+          list[i].rank = i + 1;
+        }
+      }
+      return list;
+    }
+
+    function render() {
+      var turns = getTurns();
+      if (state.turnIdx >= turns.length) state.turnIdx = 0;
+      var cur = turns[state.turnIdx];
+      var card = state.deck[state.cardIdx];
+      var doneCount = turns.filter(function (t) { return state.results[t.key] !== undefined; }).length;
+      var nextIdx = getNextPendingTurnIdx(turns);
+      var allDone = doneCount === turns.length;
+
+      var pills = couples.map(function (c) {
+        var bd = getCoupleBreakdown(c);
+        var parts = bd.scores.map(function (v, idx) {
+          return 'R' + (idx + 1) + ': ' + (v === undefined ? '—' : v);
+        }).join(' • ');
+        var isCurrent = state.phase !== 'podium' && cur.couple.id === c.id;
+        return (
+          '<div class="tv-couple-pill ' + (isCurrent ? 'has-val' : '') + '">' +
+            '<strong>' + escapeHtml(c.emoji + ' ' + c.name) + '</strong> (' + bd.sum + ' acertos)<br />' +
+            '<span style="font-size:0.78rem;color:var(--text-muted);">' + parts + '</span>' +
+          '</div>'
+        );
+      }).join('');
+
+      var stageHtml = '';
+      if (state.phase === 'podium') {
+        var ranked = getRankedResults();
+        if (!ranked.length) {
+          stageHtml = (
+            '<div class="tv-stage-box">' +
+              '<p class="game-desc">Nenhum turno jogado ainda!</p>' +
+              '<button id="tb-back" class="btn btn-gold" type="button">◀ Voltar aos Turnos</button>' +
+            '</div>'
+          );
+        } else {
+          var winner = ranked[0];
+          var tied = ranked.filter(function (x) { return x.rank === 1; });
+          var banner = tied.length > 1
+            ? '🤝 Empate no Topo: ' + tied.map(function (t) { return t.couple.emoji + ' ' + t.couple.name; }).join(' & ')
+            : '🏆 Campeão do Tabu: ' + winner.couple.emoji + ' ' + winner.couple.name + '!';
+          var preset = [30, 20, 10];
+          var cardsHtml = ranked.map(function (item, idx) {
+            var medal = item.rank === 1 ? '🥇' : item.rank === 2 ? '🥈' : '🥉';
+            var pts = idx > 0 && item.tieKey === ranked[idx - 1].tieKey ? (preset[idx - 1] || 0) : (preset[idx] || 0);
+            var breakdown = item.scores.map(function (v, i) { return 'R' + (i + 1) + ': ' + (v === undefined ? '—' : v); }).join(' • ');
+            return (
+              '<div class="podium-col ' + (item.rank === 1 ? 'first' : '') + '">' +
+                '<div class="podium-medal">' + medal + '</div>' +
+                '<div class="podium-name">' + escapeHtml(item.couple.emoji + ' ' + item.couple.name) + '</div>' +
+                '<div class="podium-pts">' + item.sum + ' acertos</div>' +
+                '<div class="couple-wins">' + breakdown + '<br /><strong>+' + pts + ' pts</strong></div>' +
+              '</div>'
+            );
+          }).join('');
+
+          stageHtml = (
+            '<div class="tv-stage-box">' +
+              '<div class="emoji-answer-box" style="margin-bottom:14px;">' + escapeHtml(banner) + '</div>' +
+              '<div class="podium-grid">' + cardsHtml + '</div>' +
+              '<div class="taboo-controls" style="margin-top:14px;">' +
+                '<button id="tb-apply" class="btn btn-gold" type="button">🏆 Aplicar Pódio (30/20/10) no Placar Geral</button>' +
+                '<button id="tb-reset-all" class="btn btn-ghost" type="button">🔁 Nova Disputa</button>' +
+              '</div>' +
+              '<div id="tb-fb" class="tv-feedback hidden"></div>' +
+            '</div>'
+          );
+        }
+      } else if (state.phase === 'running') {
+        stageHtml = (
+          '<div class="tv-stage-box">' +
+            renderTurnBanner({
+              eyebrow: 'Rodada ' + (cur.roundIdx + 1) + ' de ' + state.roundsPerCouple + ' • Turno ' + (state.turnIdx + 1) + ' de ' + turns.length,
+              personName: cur.guesserName,
+              couple: cur.couple,
+              roles: [
+                { icon: 'eye-off', text: 'De costas pra TV: ' + cur.guesserName, primary: true },
+                { icon: 'megaphone', text: 'Dá as dicas: ' + cur.giverName }
+              ]
+            }) +
+            '<div class="taboo-card">' +
+              (state.privateTv
+                ? '<div class="taboo-word" style="font-size:1.35rem;">' + ic('eye-off', 18) + ' Modo Privado: Carta enviada para o celular de ' + escapeHtml(cur.giverName) + '!</div>'
+                : '<div class="taboo-word">' + escapeHtml(card.word) + '</div><div class="milestone-note" style="margin-bottom:8px;">PROIBIDO FALAR:</div><div class="taboo-forbid-list">' +
+                    card.forbid.map(function (f) { return '<span class="taboo-forbid">' + ic('ban', 12) + ' ' + escapeHtml(f) + '</span>'; }).join('') +
+                  '</div>') +
+            '</div>' +
+            '<div class="taboo-controls">' +
+              '<button id="tb-ok" class="btn btn-gold" type="button">' + ic('check', 15) + ' Acertou (+1) →</button>' +
+              '<button id="tb-pass" class="btn" type="button">' + ic('skip-forward', 14) + ' Passar ↓</button>' +
+              '<button id="tb-foul" class="btn btn-red" type="button">' + ic('ban', 14) + ' Proibida (-1)</button>' +
+              '<button id="tb-stop" class="btn btn-ghost" type="button">' + ic('stop', 14) + ' Encerrar Turno</button>' +
+            '</div>' +
+          '</div>'
+        );
+      } else if (state.phase === 'turn-done') {
+        var scoreVal = state.results[cur.key] || 0;
+        stageHtml = (
+          '<div class="tv-stage-box">' +
+            '<div class="emoji-answer-box" style="margin-bottom:10px;">' + ic('clock', 16) + ' Fim do turno de ' + escapeHtml(cur.guesserName) + ' (' + escapeHtml(cur.couple.name) + ')</div>' +
+            '<div class="sintonia-question">Placar do turno: <strong>' + scoreVal + (scoreVal === 1 ? ' acerto' : ' acertos') + '</strong>!</div>' +
+            '<div class="taboo-controls" style="margin-top:14px;">' +
+              (nextIdx !== -1
+                ? '<button id="tb-next" class="btn btn-gold" type="button" data-next="' + nextIdx + '">' + ic('arrow-right', 15) + ' Próximo Turno (R' + (turns[nextIdx].roundIdx + 1) + ' • ' + escapeHtml(turns[nextIdx].guesserName) + ')</button>'
+                : '<button id="tb-go-podium" class="btn btn-gold" type="button">' + ic('trophy', 15) + ' Ver Pódio Final!</button>') +
+              '<button id="tb-retry" class="btn btn-ghost" type="button">' + ic('rotate-ccw', 14) + ' Refazer este turno</button>' +
+            '</div>' +
+          '</div>'
+        );
+      } else {
+        stageHtml = (
+          '<div class="tv-stage-box">' +
+            renderTurnBanner({
+              eyebrow: 'Rodada ' + (cur.roundIdx + 1) + ' de ' + state.roundsPerCouple + ' • Turno ' + (state.turnIdx + 1) + ' de ' + turns.length,
+              personName: cur.guesserName,
+              couple: cur.couple,
+              roles: [
+                { icon: 'eye-off', text: 'De costas pra TV: ' + cur.guesserName, primary: true },
+                { icon: 'megaphone', text: 'Dá as dicas: ' + cur.giverName }
+              ]
+            }) +
+            '<p class="game-desc">Quando estiver posicionado de costas para a televisão, clique em Valendo!</p>' +
+            '<button id="tb-start" class="btn btn-gold" type="button">' + ic('play', 15) + ' Valendo! (' + state.duration + 's)</button>' +
+          '</div>'
+        );
+      }
+
+      body.innerHTML = (
+        '<div class="tv-toolbar">' +
+          '<div class="tv-toolbar-left">' +
+            '<div class="form-group"><label>Turnos por casal</label><select id="tb-rounds" class="form-control">' +
+              '<option value="2" ' + (state.roundsPerCouple === 2 ? 'selected' : '') + '>2 turnos/casal (cada um vai 1x)</option>' +
+              '<option value="1" ' + (state.roundsPerCouple === 1 ? 'selected' : '') + '>1 turno/casal (rápido)</option>' +
+            '</select></div>' +
+            '<div class="form-group"><label>Tempo</label><select id="tb-dur" class="form-control">' +
+              '<option value="45" ' + (state.duration === 45 ? 'selected' : '') + '>45s</option>' +
+              '<option value="60" ' + (state.duration === 60 ? 'selected' : '') + '>60s</option>' +
+              '<option value="90" ' + (state.duration === 90 ? 'selected' : '') + '>90s</option>' +
+            '</select></div>' +
+            '<button id="tb-podium-btn" class="btn btn-sm ' + (allDone ? 'btn-gold' : '') + '" type="button">' + ic('trophy', 14) + ' ' + (state.phase === 'podium' ? 'Voltar' : 'Ver Pódio') + '</button>' +
+            '<label class="btn btn-sm btn-ghost" style="cursor:pointer;"><input id="tb-priv" type="checkbox" ' + (state.privateTv ? 'checked' : '') + ' /> Carta só no celular</label>' +
+          '</div>' +
+          '<div class="cm-timer-text" id="tb-clock">' + (state.phase === 'running' ? state.remaining + 's • Pontos: ' + state.turnScore : doneCount + '/' + turns.length + ' turnos') + '</div>' +
+        '</div>' +
+        stageHtml +
+        '<div class="tv-round-bar">' +
+          '<div class="tv-round-bar-head"><h4>Placar Acumulado (' + state.roundsPerCouple + (state.roundsPerCouple === 1 ? ' turno' : ' turnos') + '/casal)</h4></div>' +
+          '<div class="tv-couple-pills">' + pills + '</div>' +
+        '</div>'
+      );
+
+      document.getElementById('tb-rounds').addEventListener('change', function () {
+        if (state.phase === 'running') return;
+        state.roundsPerCouple = Number(this.value) || 2;
+        state.deck = shuffle(TABOO_DECK);
+        state.cardIdx = 0;
+        state.results = {};
+        state.turnIdx = 0;
+        state.phase = 'idle';
+        render();
+      });
+
+      var privEl = document.getElementById('tb-priv');
+      if (privEl) privEl.addEventListener('change', function () { state.privateTv = this.checked; render(); });
+
+      syncGame({
+        type: 'taboo-tv',
+        gameId: gameId,
+        title: 'Senha / Tabu de Natal',
+        phase: state.phase,
+        activeCoupleName: cur.couple.name,
+        secretTarget: { coupleId: cur.couple.id, memberIdx: (cur.roundIdx + 1) % 2 },
+        word: state.phase === 'running' ? card.word : '',
+        forbid: state.phase === 'running' ? card.forbid : [],
+        roundKey: 'tb-' + cur.key
+      });
+
+      document.getElementById('tb-dur').addEventListener('change', function () {
+        state.duration = Number(this.value) || 60;
+        if (state.phase === 'idle') { state.remaining = state.duration; render(); }
+      });
+
+      document.getElementById('tb-podium-btn').addEventListener('click', function () {
+        if (state.phase === 'running') return;
+        state.phase = state.phase === 'podium' ? 'idle' : 'podium';
+        render();
+      });
+
+      function startTurn() {
+        stopTimer();
+        state.turnScore = 0;
+        state.remaining = state.duration;
+        state.phase = 'running';
+        nextCard();
+        render();
+        state.timerId = setInterval(function () {
+          state.remaining -= 1;
+          var clk = document.getElementById('tb-clock');
+          if (clk) clk.textContent = state.remaining + 's • Pontos: ' + state.turnScore;
+          if (state.remaining <= 0) {
+            finishCurrentTurn();
+            if (api.playBeep) api.playBeep();
+            render();
+          }
+        }, 1000);
+      }
+
+      if (state.phase === 'running') {
+        document.getElementById('tb-ok').addEventListener('click', function () {
+          state.turnScore += 1;
+          playSuccess();
+          nextCard();
+          render();
+        });
+        document.getElementById('tb-pass').addEventListener('click', function () {
+          playTick();
+          nextCard();
+          render();
+        });
+        document.getElementById('tb-foul').addEventListener('click', function () {
+          state.turnScore = Math.max(0, state.turnScore - 1);
+          playError();
+          nextCard();
+          render();
+        });
+        document.getElementById('tb-stop').addEventListener('click', function () {
+          finishCurrentTurn();
+          render();
+        });
+      } else if (state.phase === 'turn-done') {
+        var nextBtn = document.getElementById('tb-next');
+        if (nextBtn) {
+          nextBtn.addEventListener('click', function () {
+            state.turnIdx = Number(this.getAttribute('data-next')) || 0;
+            state.phase = 'idle';
+            render();
+          });
+        }
+        var goPodBtn = document.getElementById('tb-go-podium');
+        if (goPodBtn) {
+          goPodBtn.addEventListener('click', function () {
+            state.phase = 'podium';
+            playFanfare();
+            render();
+            if (api.launchConfetti) api.launchConfetti();
+          });
+        }
+        document.getElementById('tb-retry').addEventListener('click', function () {
+          delete state.results[cur.key];
+          state.phase = 'idle';
+          render();
+        });
+      } else if (state.phase === 'podium') {
+        var backBtn = document.getElementById('tb-back');
+        if (backBtn) backBtn.addEventListener('click', function () { state.phase = 'idle'; render(); });
+        var resetAllBtn = document.getElementById('tb-reset-all');
+        if (resetAllBtn) {
+          resetAllBtn.addEventListener('click', function () {
+            state.deck = shuffle(TABOO_DECK);
+            state.cardIdx = 0;
+            state.results = {};
+            state.turnIdx = 0;
+            state.phase = 'idle';
+            render();
+          });
+        }
+        var applyBtn = document.getElementById('tb-apply');
+        if (applyBtn) {
+          applyBtn.addEventListener('click', function () {
+            var ranked = getRankedResults();
+            if (!ranked.length) return;
+            applyRankedPodium(gameId, ranked);
+            var fb = document.getElementById('tb-fb');
+            fb.textContent = 'Pódio (30/20/10) aplicado no Placar Geral!';
+            fb.classList.remove('hidden');
+          });
+        }
+      } else {
+        document.getElementById('tb-start').addEventListener('click', startTurn);
+      }
+    }
+
+    function onKey(e) {
+      if (state.phase !== 'running') return;
+      if (/INPUT|SELECT|TEXTAREA/.test(document.activeElement.tagName)) return;
+      if (e.code === 'ArrowRight') {
+        e.preventDefault();
+        state.turnScore += 1;
+        playSuccess();
+        nextCard();
+        render();
+      } else if (e.code === 'ArrowDown') {
+        e.preventDefault();
+        playTick();
+        nextCard();
+        render();
+      }
+    }
+    onPhoneAction(function (act) {
+      if (act.actionType !== 'taboo_action' || state.phase !== 'running') return;
+      var turns = getTurns();
+      var cur = turns[state.turnIdx];
+      if (!cur || act.coupleId !== cur.couple.id || act.memberIdx !== ((cur.roundIdx + 1) % 2)) return;
+      var a = act.payload && act.payload.act;
+      if (a === 'ok') {
+        state.turnScore += 1;
+        playSuccess();
+        nextCard();
+        render();
+      } else if (a === 'pass') {
+        playTick();
+        nextCard();
+        render();
+      }
+    });
+    document.addEventListener('keydown', onKey);
+
+    activeCleanup = function () {
+      stopTimer();
+      document.removeEventListener('keydown', onKey);
+    };
+    render();
+  }
+
+  // =========================================================
+  // 3. ADIVINHE PELO EMOJI (FILMES & SÉRIES — 1 CASAL POR VEZ)
+  // =========================================================
+  var EMOJI_DECK = [
+    { type: 'Filme', emojis: '🏠 😱 👦 ✨', answer: 'Esqueceram de Mim', hint: 'Garoto sozinho em casa defendendo de ladrões' },
+    { type: 'Filme', emojis: '🦁 👑 🌅 🐒', answer: 'O Rei Leão', hint: 'Hakuna Matata' },
+    { type: 'Filme', emojis: '🧙‍♂️ ⚡ 🦉 🏰', answer: 'Harry Potter', hint: 'Bruxo de óculos na escola de magia' },
+    { type: 'Filme', emojis: '🕷️ 🧑 🕸️ 🏙️', answer: 'Homem-Aranha', hint: 'Herói que solta teia pelos prédios' },
+    { type: 'Filme', emojis: '🚢 ❄️ 💔 🌊', answer: 'Titanic', hint: 'Navio famoso que bateu no iceberg' },
+    { type: 'Filme', emojis: '🐠 🔍 🌊 🧡', answer: 'Procurando Nemo', hint: 'Peixinho-palhaço perdido no oceano' },
+    { type: 'Filme', emojis: '⛄ ❄️ 👸 🎵', answer: 'Frozen', hint: 'Livre estou!' },
+    { type: 'Filme', emojis: '🤠 🚀 🧸 👧', answer: 'Toy Story', hint: 'Brinquedos que ganham vida (Woody e Buzz)' },
+    { type: 'Filme', emojis: '🟢 👹 🐴 👑', answer: 'Shrek', hint: 'Ogro verde que mora no pântano' },
+    { type: 'Filme', emojis: '🦖 🌴 🚙 🧬', answer: 'Jurassic Park', hint: 'Parque dos dinossauros' },
+    { type: 'Filme', emojis: '🏎️ 🔥 💨 🛣️', answer: 'Velozes e Furiosos', hint: 'Corridas de carro e família' },
+    { type: 'Filme', emojis: '🦇 🌃 🃏 🚗', answer: 'Batman', hint: 'Cavaleiro das Trevas em Gotham' },
+    { type: 'Filme', emojis: '🛡️ ⚡ 🔨 🟢', answer: 'Os Vingadores', hint: 'Equipe de super-heróis da Marvel' },
+    { type: 'Filme', emojis: '🦈 🌊 🏖️ 😱', answer: 'Tubarão', hint: 'Clássico de suspense no mar' },
+    { type: 'Filme', emojis: '🎈 🏠 👴 👦', answer: 'Up — Altas Aventuras', hint: 'Casa voando com milhares de balões' },
+    { type: 'Filme', emojis: '🐀 👨‍🍳 🍲 🗼', answer: 'Ratatouille', hint: 'Ratinho cozinheiro em Paris' },
+    { type: 'Filme', emojis: '🧠 😊 😢 😡', answer: 'Divertida Mente', hint: 'As emoções dentro da cabeça de Riley' },
+    { type: 'Filme', emojis: '🌹 🦁 👸 🕰️', answer: 'A Bela e a Fera', hint: 'Castelo encantado com objetos falantes' },
+    { type: 'Filme', emojis: '🧞‍♂️ 🪔 🐒 🕌', answer: 'Aladdin', hint: 'Lâmpada mágica e tapete voador' },
+    { type: 'Filme', emojis: '🏴‍☠️ ⚓ 🧭 🚢', answer: 'Piratas do Caribe', hint: 'Capitão Jack Sparrow' },
+    { type: 'Filme', emojis: '🔵 🌿 🏹 🌌', answer: 'Avatar', hint: 'Planeta Pandora e povo Na\'vi' },
+    { type: 'Filme', emojis: '🥋 👦 🧹 🏆', answer: 'Karate Kid', hint: 'Bota casaco, tira casaco' },
+    { type: 'Filme', emojis: '🕶️ 🎩 🌹 💼', answer: 'O Poderoso Chefão', hint: 'Clássico sobre a máfia italiana' },
+    { type: 'Filme', emojis: '🚲 🌕 👉 👽', answer: 'E.T. — O Extraterrestre', hint: 'Bicicleta voando na frente da lua' },
+    { type: 'Série', emojis: '🎭 💰 🏦 🇪🇸', answer: 'La Casa de Papel', hint: 'Assalto com máscaras de Dalí e macacão vermelho' },
+    { type: 'Série', emojis: '🚲 💡 🧇 👾', answer: 'Stranger Things', hint: 'Mundo Invertido e Eleven' },
+    { type: 'Série', emojis: '🟢 🔺 ⭕ 🦑', answer: 'Round 6', hint: 'Jogos infantis valendo prêmio bilionário' },
+    { type: 'Série', emojis: '🛢️ 🧢 🥪 😢', answer: 'Chaves', hint: 'Menino do barril na vila' },
+    { type: 'Série', emojis: '☕ 🛋️ 🦞 🔑', answer: 'Friends', hint: '6 amigos em Nova York e o Central Perk' },
+    { type: 'Série', emojis: '🏥 🩺 ❤️ 🚑', answer: 'Grey\'s Anatomy', hint: 'Drama médico no hospital de Seattle' },
+    { type: 'Série', emojis: '🧪 👨‍🔬 🚐 💎', answer: 'Breaking Bad', hint: 'Professor de química no deserto' },
+    { type: 'Série', emojis: '🧟 🔫 🤠 🩸', answer: 'The Walking Dead', hint: 'Sobreviventes em um apocalipse zumbi' },
+    { type: 'Série', emojis: '🐉 ❄️ ⚔️ 👑', answer: 'Game of Thrones', hint: 'O inverno está chegando e Trono de Ferro' },
+    { type: 'Série', emojis: '👑 💌 🎻 🫖', answer: 'Bridgerton', hint: 'Romances e bailes da alta sociedade' },
+    { type: 'Série', emojis: '🖤 🕷️ 🎹 🖐️', answer: 'Wandinha', hint: 'Garota da família Addams e o Mãozinha' },
+    { type: 'Série', emojis: '♟️ 👧 💊 🏆', answer: 'O Gambito da Rainha', hint: 'Prodígio do xadrez' }
+  ];
+
+  function mountEmojiQuiz(body, gameId) {
+    var api = getAPI();
+    var couples = api.getCouples();
+    var shuffledPool = shuffle(EMOJI_DECK);
+
+    var state = {
+      coupleIdx: 0,
+      perCouple: 5,
+      step: 0,
+      hintShown: false,
+      answerShown: false,
+      // { coupleId: { scores: [10|5|0|...], done: false } }
+      turns: {}
+    };
+
+    function getCouplePuzzles(cIdx) {
+      var start = cIdx * state.perCouple;
+      return shuffledPool.slice(start, start + state.perCouple);
+    }
+
+    function getTurn(coupleId) {
+      if (!state.turns[coupleId]) {
+        state.turns[coupleId] = { scores: [], done: false };
+      }
+      return state.turns[coupleId];
+    }
+
+    function getCoupleTotal(coupleId) {
+      var t = state.turns[coupleId];
+      if (!t) return 0;
+      return t.scores.reduce(function (acc, v) { return acc + (Number(v) || 0); }, 0);
+    }
+
+    function getCoupleHits(coupleId) {
+      var t = state.turns[coupleId];
+      if (!t) return 0;
+      return t.scores.filter(function (v) { return v > 0; }).length;
+    }
+
+    function getNextPendingCoupleIdx() {
+      for (var i = 0; i < couples.length; i++) {
+        var idx = (state.coupleIdx + 1 + i) % couples.length;
+        if (!getTurn(couples[idx].id).done) return idx;
+      }
+      return -1;
+    }
+
+    function render() {
+      var currentCouple = couples[state.coupleIdx];
+      var turn = getTurn(currentCouple.id);
+      var list = getCouplePuzzles(state.coupleIdx);
+      var total = list.length;
+
+      var coupleOpts = couples.map(function (c, idx) {
+        return '<option value="' + idx + '" ' + (idx === state.coupleIdx ? 'selected' : '') + '>' + escapeHtml(c.name) + '</option>';
+      }).join('');
+
+      var stageHtml = '';
+      if (turn.done) {
+        var hits = getCoupleHits(currentCouple.id);
+        var pts = getCoupleTotal(currentCouple.id);
+        var nextIdx = getNextPendingCoupleIdx();
+        stageHtml = (
+          '<div class="tv-stage-box">' +
+            '<div class="emoji-answer-box">' + ic('check-circle', 16) + ' Turno concluído: ' + escapeHtml(currentCouple.name) + '</div>' +
+            '<div class="sintonia-question">' + hits + ' de ' + total + ' acertos — <strong>' + pts + ' pontos!</strong></div>' +
+            '<div class="taboo-controls" style="margin-top:14px;">' +
+              (nextIdx !== -1
+                ? '<button id="eq-next-couple" class="btn btn-gold" type="button" data-next-idx="' + nextIdx + '">' + ic('arrow-right', 15) + ' Chamar Próximo Casal (' + escapeHtml(couples[nextIdx].name) + ')</button>'
+                : '') +
+              '<button id="eq-redo" class="btn btn-ghost" type="button">' + ic('rotate-ccw', 14) + ' Refazer turno deste casal</button>' +
+            '</div>' +
+          '</div>'
+        );
+      } else {
+        var item = list[state.step] || list[0];
+        var ptsWorth = state.hintShown ? 5 : 10;
+        stageHtml = (
+          '<div class="tv-stage-box">' +
+            renderTurnBanner({
+              eyebrow: 'Vez do Casal • Enigma ' + (state.step + 1) + ' de ' + total + ' • ' + item.type,
+              couple: currentCouple,
+              coupleBadgeHtml: ic('film', 14) + ' Filmes & Séries'
+            }) +
+            '<div class="emoji-stage">' + escapeHtml(item.emojis) + '</div>' +
+            (state.hintShown ? '<p class="game-scoring-note" style="max-width:460px;margin:0 auto 10px;">' + ic('sparkles', 14) + ' Dica: ' + escapeHtml(item.hint) + '</p>' : '') +
+            (state.answerShown ? '<div class="emoji-answer-box">' + ic('check-circle', 16) + ' ' + escapeHtml(item.answer) + '</div>' : '') +
+            '<div class="taboo-controls" style="margin-top:10px;">' +
+              (!state.hintShown ? '<button id="eq-hint" class="btn btn-sm" type="button">' + ic('sparkles', 14) + ' Mostrar Dica (vale 5 pts)</button>' : '') +
+              (!state.answerShown ? '<button id="eq-reveal" class="btn btn-sm" type="button">' + ic('eye', 14) + ' Revelar Resposta</button>' : '') +
+            '</div>' +
+            '<div class="taboo-controls" style="margin-top:14px;">' +
+              '<button id="eq-hit" class="btn btn-gold" type="button">' + ic('check', 15) + ' Acertou! (+' + ptsWorth + ' pts)</button>' +
+              '<button id="eq-miss" class="btn btn-red" type="button">' + ic('x-circle', 15) + ' Errou / Passar (0 pts)</button>' +
+            '</div>' +
+            (state.step > 0
+              ? '<div style="margin-top:12px;"><button id="eq-back" class="btn btn-sm btn-ghost" type="button">' + ic('arrow-left', 14) + ' Enigma anterior</button></div>'
+              : '') +
+          '</div>'
+        );
+      }
+
+      var pills = couples.map(function (c) {
+        var t = state.turns[c.id];
+        var hits = getCoupleHits(c.id);
+        var pts = getCoupleTotal(c.id);
+        var label = t && (t.done || t.scores.length > 0)
+          ? hits + '/' + state.perCouple + ' acertos • ' + pts + ' pts'
+          : 'Aguardando';
+        return '<div class="tv-couple-pill ' + (t && t.done ? 'has-val' : '') + '"><div style="display:inline-flex;align-items:center;gap:6px;">' + coupleEmblem(c, 'sm') + ' <strong>' + escapeHtml(c.name) + '</strong></div><br />' + label + '</div>';
+      }).join('');
+
+      body.innerHTML = (
+        '<div class="tv-toolbar">' +
+          '<div class="tv-toolbar-left">' +
+            '<div class="form-group"><label>Casal da vez</label><select id="eq-couple" class="form-control">' + coupleOpts + '</select></div>' +
+            '<div class="form-group"><label>Enigmas por casal</label><select id="eq-count-opt" class="form-control">' +
+              '<option value="3" ' + (state.perCouple === 3 ? 'selected' : '') + '>3 enigmas</option>' +
+              '<option value="5" ' + (state.perCouple === 5 ? 'selected' : '') + '>5 enigmas</option>' +
+              '<option value="7" ' + (state.perCouple === 7 ? 'selected' : '') + '>7 enigmas</option>' +
+            '</select></div>' +
+          '</div>' +
+          '<button id="eq-shuffle" class="btn btn-sm btn-ghost" type="button">' + ic('shuffle', 14) + ' Embaralhar</button>' +
+        '</div>' +
+        stageHtml +
+        '<div class="tv-round-bar">' +
+          '<div class="tv-round-bar-head"><h4>Placar Acumulado (1 casal por vez)</h4><div class="cm-round-btns"><button id="eq-apply-exact" class="btn btn-sm" type="button">' + ic('plus', 14) + ' Lançar Pontos Exatos</button><button id="eq-apply-podium" class="btn btn-sm btn-gold" type="button">' + ic('trophy', 14) + ' Aplicar Pódio (30/20/10)</button></div></div>' +
+          '<div class="tv-couple-pills">' + pills + '</div>' +
+          '<div id="eq-fb" class="tv-feedback hidden"></div>' +
+        '</div>'
+      );
+
+      document.getElementById('eq-couple').addEventListener('change', function () {
+        state.coupleIdx = Number(this.value) || 0;
+        var nextTurn = getTurn(couples[state.coupleIdx].id);
+        state.step = Math.min(nextTurn.scores.length, state.perCouple - 1);
+        state.hintShown = false;
+        state.answerShown = false;
+        render();
+      });
+
+      document.getElementById('eq-count-opt').addEventListener('change', function () {
+        state.perCouple = Number(this.value) || 5;
+        shuffledPool = shuffle(EMOJI_DECK);
+        state.turns = {};
+        state.step = 0;
+        state.hintShown = false;
+        state.answerShown = false;
+        render();
+      });
+
+      document.getElementById('eq-shuffle').addEventListener('click', function () {
+        shuffledPool = shuffle(EMOJI_DECK);
+        state.turns = {};
+        state.step = 0;
+        state.hintShown = false;
+        state.answerShown = false;
+        playTick();
+        render();
+      });
+
+      var hintBtn = document.getElementById('eq-hint');
+      if (hintBtn) hintBtn.addEventListener('click', function () { state.hintShown = true; render(); });
+      var revBtn = document.getElementById('eq-reveal');
+      if (revBtn) revBtn.addEventListener('click', function () { state.answerShown = true; playTick(); render(); });
+
+      function recordAnswer(won) {
+        var ptsWorth = won ? (state.hintShown ? 5 : 10) : 0;
+        turn.scores[state.step] = ptsWorth;
+        if (won) playSuccess(); else playError();
+        state.hintShown = false;
+        state.answerShown = false;
+        if (state.step + 1 >= total) {
+          turn.done = true;
+          if (getCoupleHits(currentCouple.id) === total) {
+            playFanfare();
+            if (api.launchConfetti) api.launchConfetti();
+          }
+        } else {
+          state.step += 1;
+        }
+        render();
+      }
+
+      var hitBtn = document.getElementById('eq-hit');
+      var missBtn = document.getElementById('eq-miss');
+      var backBtn = document.getElementById('eq-back');
+      var nextCoupleBtn = document.getElementById('eq-next-couple');
+      var redoBtn = document.getElementById('eq-redo');
+
+      if (hitBtn) hitBtn.addEventListener('click', function () { recordAnswer(true); });
+      if (missBtn) missBtn.addEventListener('click', function () { recordAnswer(false); });
+      if (backBtn) backBtn.addEventListener('click', function () {
+        state.step = Math.max(0, state.step - 1);
+        state.hintShown = false;
+        state.answerShown = false;
+        render();
+      });
+      if (nextCoupleBtn) nextCoupleBtn.addEventListener('click', function () {
+        state.coupleIdx = Number(this.getAttribute('data-next-idx')) || 0;
+        state.step = 0;
+        state.hintShown = false;
+        state.answerShown = false;
+        render();
+      });
+      if (redoBtn) redoBtn.addEventListener('click', function () {
+        state.turns[currentCouple.id] = { scores: [], done: false };
+        state.step = 0;
+        state.hintShown = false;
+        state.answerShown = false;
+        render();
+      });
+
+      document.getElementById('eq-apply-exact').addEventListener('click', function () {
+        var map = {};
+        couples.forEach(function (c) { map[c.id] = getCoupleTotal(c.id); });
+        api.applyGameScores(gameId, map, true);
+        var fb = document.getElementById('eq-fb');
+        fb.textContent = 'Pontos exatos lançados no Placar Geral!';
+        fb.classList.remove('hidden');
+      });
+      document.getElementById('eq-apply-podium').addEventListener('click', function () {
+        var ranked = couples.map(function (c) {
+          return { couple: c, score: getCoupleTotal(c.id), tieKey: String(getCoupleTotal(c.id)) };
+        }).sort(function (a, b) { return b.score - a.score; });
+        applyRankedPodium(gameId, ranked);
+        var fb = document.getElementById('eq-fb');
+        fb.textContent = 'Pódio 30/20/10 aplicado no Placar Geral!';
+        fb.classList.remove('hidden');
+      });
+    }
+
+    activeCleanup = null;
+    render();
+  }
+
+  // =========================================================
+  // 4. SEQUÊNCIA GENIUS NATALINA (1 INTEGRANTE POR VEZ + SOMA DO CASAL)
+  // =========================================================
+  function mountGenius(body, gameId) {
+    var api = getAPI();
+    var couples = api.getCouples();
+    var slots = buildTurnSlots(couples, 'individual');
+    var PADS = [
+      { id: 0, icon: 'angel', cls: 'pad-gold', freq: 261.63 },
+      { id: 1, icon: 'star', cls: 'pad-blue', freq: 329.63 },
+      { id: 2, icon: 'dove', cls: 'pad-red', freq: 392.00 },
+      { id: 3, icon: 'crown', cls: 'pad-green', freq: 523.25 }
+    ];
+
+    var state = {
+      roundsPerPerson: 1,
+      turnIdx: 0,
+      phase: 'idle', // idle | showing | input | turn-done | podium
+      sequence: [],
+      userIdx: 0,
+      results: {}, // { 'coupleId:memberIdx:roundIdx': achievedLevel }
+      timeouts: []
+    };
+
+    function getTurns() {
+      var list = [];
+      for (var r = 0; r < state.roundsPerPerson; r++) {
+        // Alterna por integrante: primeiro os :0 de cada casal, depois os :1 de cada casal
+        for (var mIdx = 0; mIdx < 2; mIdx++) {
+          for (var c = 0; c < couples.length; c++) {
+            var cp = couples[c];
+            var members = getCoupleMembers(cp);
+            var slotKey = cp.id + ':' + mIdx;
+            list.push({
+              key: slotKey + ':' + r,
+              slotKey: slotKey,
+              roundIdx: r,
+              couple: cp,
+              memberName: members[mIdx]
+            });
+          }
+        }
+      }
+      return list;
+    }
+
+    function clearTimeouts() {
+      state.timeouts.forEach(clearTimeout);
+      state.timeouts = [];
+    }
+
+    function resetAll() {
+      clearTimeouts();
+      state.turnIdx = 0;
+      state.phase = 'idle';
+      state.sequence = [];
+      state.userIdx = 0;
+      state.results = {};
+    }
+
+    resetAll();
+
+    function getMemberSum(slotKey) {
+      var sum = 0;
+      for (var r = 0; r < state.roundsPerPerson; r++) {
+        var v = state.results[slotKey + ':' + r];
+        if (v !== undefined) sum += v;
+      }
+      return sum;
+    }
+
+    function getNextPendingTurnIdx(turns) {
+      for (var i = 1; i <= turns.length; i++) {
+        var idx = (state.turnIdx + i) % turns.length;
+        if (state.results[turns[idx].key] === undefined) return idx;
+      }
+      return -1;
+    }
+
+    function getRankedResults() {
+      var list = couples.map(function (cp) {
+        var cSlots = slots.filter(function (s) { return s.couple.id === cp.id; });
+        var sum = 0;
+        var best = 0;
+        var playedAny = false;
+        var memberParts = [];
+        cSlots.forEach(function (s) {
+          var mSum = 0;
+          for (var r = 0; r < state.roundsPerPerson; r++) {
+            var v = state.results[s.key + ':' + r];
+            if (v !== undefined) {
+              playedAny = true;
+              mSum += v;
+              if (v > best) best = v;
+            }
+          }
+          sum += mSum;
+          memberParts.push(s.memberName + ': ' + mSum);
+        });
+        return {
+          couple: cp,
+          sum: sum,
+          best: best,
+          memberParts: memberParts,
+          playedAny: playedAny,
+          tieKey: sum + '-' + best
+        };
+      }).filter(function (x) { return x.playedAny; });
+
+      list.sort(function (a, b) {
+        if (b.sum !== a.sum) return b.sum - a.sum;
+        return b.best - a.best;
+      });
+
+      for (var i = 0; i < list.length; i++) {
+        if (i > 0 && list[i].tieKey === list[i - 1].tieKey) {
+          list[i].rank = list[i - 1].rank;
+        } else {
+          list[i].rank = i + 1;
+        }
+      }
+      return list;
+    }
+
+    function flashPad(padIdx) {
+      var pad = PADS[padIdx];
+      var el = body.querySelector('[data-gpad="' + padIdx + '"]');
+      if (el) {
+        el.classList.add('lit');
+        state.timeouts.push(setTimeout(function () { el.classList.remove('lit'); }, 320));
+      }
+      playTone(pad.freq, 0.28, 'triangle');
+    }
+
+    function playSequence() {
+      clearTimeouts();
+      state.phase = 'showing';
+      state.userIdx = 0;
+      render();
+      state.sequence.forEach(function (padIdx, step) {
+        state.timeouts.push(setTimeout(function () {
+          flashPad(padIdx);
+        }, 450 + step * 520));
+      });
+      state.timeouts.push(setTimeout(function () {
+        state.phase = 'input';
+        render();
+      }, 450 + state.sequence.length * 520));
+    }
+
+    function startNew() {
+      clearTimeouts();
+      state.sequence = [Math.floor(Math.random() * 4)];
+      playSequence();
+    }
+
+    function handlePadClick(padIdx) {
+      if (state.phase !== 'input') return;
+      flashPad(padIdx);
+      if (padIdx === state.sequence[state.userIdx]) {
+        state.userIdx += 1;
+        if (state.userIdx >= state.sequence.length) {
+          state.sequence.push(Math.floor(Math.random() * 4));
+          state.phase = 'showing';
+          state.timeouts.push(setTimeout(playSequence, 700));
+        }
+      } else {
+        playError();
+        var turns = getTurns();
+        var t = turns[state.turnIdx];
+        var achieved = Math.max(0, state.sequence.length - 1);
+        state.results[t.key] = achieved;
+        state.phase = 'turn-done';
+        render();
+      }
+    }
+
+    function render() {
+      var turns = getTurns();
+      if (state.turnIdx >= turns.length) state.turnIdx = 0;
+      var curTurn = turns[state.turnIdx];
+      var doneCount = turns.filter(function (t) { return state.results[t.key] !== undefined; }).length;
+      var nextIdx = getNextPendingTurnIdx(turns);
+      var allDone = doneCount === turns.length;
+
+      var stepperCols = turns.length <= 6 ? 3 : 4;
+      var stepperHtml = '<div class="cm-stepper" style="grid-template-columns:repeat(' + stepperCols + ',minmax(0,1fr));">';
+      turns.forEach(function (t, idx) {
+        var r = state.results[t.key];
+        var cls = '';
+        if (state.phase !== 'podium' && idx === state.turnIdx) cls = r !== undefined ? 'cleared' : 'current';
+        else if (r !== undefined) cls = 'cleared';
+        var label = r !== undefined ? 'Nível ' + r + ' ✓' : 'Aguardando';
+        var prefix = state.roundsPerPerson > 1 ? 'R' + (t.roundIdx + 1) + ' • ' : '';
+        stepperHtml += (
+          '<button class="cm-step-pill ' + cls + '" type="button" data-gn-goto="' + idx + '" style="cursor:pointer;">' +
+            '<strong>' + escapeHtml(prefix + t.memberName) + '</strong>' +
+            label +
+          '</button>'
+        );
+      });
+      stepperHtml += '</div>';
+
+      var pills = couples.map(function (cp) {
+        var cSlots = slots.filter(function (s) { return s.couple.id === cp.id; });
+        var sum = 0;
+        var parts = cSlots.map(function (s) {
+          var ms = getMemberSum(s.key);
+          sum += ms;
+          return s.memberName + ': ' + ms;
+        }).join(' • ');
+        var isCurrent = state.phase !== 'podium' && curTurn.couple.id === cp.id;
+        return (
+          '<div class="tv-couple-pill ' + (isCurrent ? 'has-val' : '') + '">' +
+            '<div style="display:inline-flex;align-items:center;gap:6px;">' + coupleEmblem(cp, 'sm') + ' <strong>' + escapeHtml(cp.name) + '</strong></div> (' + sum + ' níveis)<br />' +
+            '<span style="font-size:0.78rem;color:var(--text-muted);">' + escapeHtml(parts) + '</span>' +
+          '</div>'
+        );
+      }).join('');
+
+      var stageHtml = '';
+      if (state.phase === 'podium') {
+        var ranked = getRankedResults();
+        if (!ranked.length) {
+          stageHtml = (
+            '<div class="tv-stage-box">' +
+              '<p class="game-desc">Nenhum turno concluído ainda!</p>' +
+              '<button id="gn-back" class="btn btn-gold" type="button">' + ic('arrow-left', 14) + ' Voltar ao Jogo</button>' +
+            '</div>'
+          );
+        } else {
+          var winner = ranked[0];
+          var tied = ranked.filter(function (x) { return x.rank === 1; });
+          var banner = tied.length > 1
+            ? ic('scale', 16) + ' Empate no Topo: ' + tied.map(function (t) { return escapeHtml(t.couple.name); }).join(' &amp; ')
+            : ic('trophy', 16) + ' Campeão de Memória: ' + escapeHtml(winner.couple.name) + '!';
+          var preset = [30, 20, 10];
+          var cardsHtml = ranked.map(function (item, idx) {
+            var pts = idx > 0 && item.tieKey === ranked[idx - 1].tieKey ? (preset[idx - 1] || 0) : (preset[idx] || 0);
+            return (
+              '<div class="podium-col ' + (item.rank === 1 ? 'first' : '') + '">' +
+                '<div class="podium-medal">' + medalBadge(item.rank) + '</div>' +
+                '<div class="podium-name" style="display:flex;align-items:center;justify-content:center;gap:6px;">' + coupleEmblem(item.couple, 'sm') + ' <span>' + escapeHtml(item.couple.name) + '</span></div>' +
+                '<div class="podium-pts">' + item.sum + ' níveis</div>' +
+                '<div class="couple-wins">' + item.memberParts.map(escapeHtml).join(' • ') + '<br /><strong>+' + pts + ' pts</strong></div>' +
+              '</div>'
+            );
+          }).join('');
+
+          stageHtml = (
+            '<div class="tv-stage-box">' +
+              '<div class="emoji-answer-box" style="margin-bottom:14px;">' + banner + '</div>' +
+              '<div class="podium-grid">' + cardsHtml + '</div>' +
+              '<div class="taboo-controls" style="margin-top:14px;">' +
+                '<button id="gn-apply" class="btn btn-gold" type="button">' + ic('trophy', 15) + ' Aplicar Pódio (30/20/10) no Placar Geral</button>' +
+                '<button id="gn-reset-all" class="btn btn-ghost" type="button">' + ic('rotate-ccw', 14) + ' Nova Disputa</button>' +
+              '</div>' +
+              '<div id="gn-fb" class="tv-feedback hidden"></div>' +
+            '</div>'
+          );
+        }
+      } else {
+        var achieved = state.results[curTurn.key];
+        var msg = 'Clique em Iniciar para a vez de ' + curTurn.memberName + '!';
+        if (state.phase === 'showing') msg = 'Observe a sequência (Nível ' + state.sequence.length + ')...';
+        if (state.phase === 'input') msg = 'Sua vez! Repita os ' + state.sequence.length + ' passos!';
+        if (state.phase === 'turn-done') msg = 'Fim da tentativa de ' + curTurn.memberName + '! Chegou ao Nível ' + achieved + '!';
+
+        var actionBtns = '';
+        if (state.phase === 'idle') {
+          actionBtns = '<button id="gn-start" class="btn btn-gold" type="button">' + ic('play', 15) + ' Iniciar Sequência</button>';
+        } else if (state.phase === 'turn-done') {
+          actionBtns = (
+            (nextIdx !== -1
+              ? '<button id="gn-next" class="btn btn-gold" type="button" data-next="' + nextIdx + '">' + ic('arrow-right', 15) + ' Próximo Turno (' + escapeHtml(turns[nextIdx].memberName) + ')</button>'
+              : '<button id="gn-go-podium" class="btn btn-gold" type="button">' + ic('trophy', 15) + ' Ver Pódio Final do Casal!</button>') +
+            ' <button id="gn-retry" class="btn btn-ghost" type="button">' + ic('rotate-ccw', 14) + ' Refazer este turno</button>'
+          );
+        } else {
+          actionBtns = '<button id="gn-start" class="btn btn-sm btn-ghost" type="button">' + ic('rotate-ccw', 14) + ' Reiniciar sequência</button>';
+        }
+
+        stageHtml = (
+          '<div class="tv-stage-box">' +
+            renderTurnBanner({
+              eyebrow: 'Rodada ' + (curTurn.roundIdx + 1) + ' de ' + state.roundsPerPerson + ' • Turno ' + (state.turnIdx + 1) + ' de ' + turns.length,
+              personName: curTurn.memberName,
+              couple: curTurn.couple,
+              compact: true
+            }) +
+            '<div class="cm-phase-label" style="margin-bottom:8px;">' + escapeHtml(msg) + '</div>' +
+            '<div class="genius-grid">' +
+              PADS.map(function (p) {
+                return '<button class="genius-pad ' + p.cls + '" type="button" data-gpad="' + p.id + '">' + ic(p.icon, 42) + '</button>';
+              }).join('') +
+            '</div>' +
+            '<div class="taboo-controls" style="margin-top:12px;">' + actionBtns + '</div>' +
+          '</div>'
+        );
+      }
+
+      body.innerHTML = (
+        '<div class="tv-toolbar">' +
+          '<div class="tv-toolbar-left">' +
+            '<div class="form-group"><label>Rodadas por pessoa</label><select id="gn-rounds" class="form-control">' +
+              '<option value="1" ' + (state.roundsPerPerson === 1 ? 'selected' : '') + '>1 rodada/pessoa (6 turnos)</option>' +
+              '<option value="2" ' + (state.roundsPerPerson === 2 ? 'selected' : '') + '>2 rodadas/pessoa (12 turnos)</option>' +
+              '<option value="3" ' + (state.roundsPerPerson === 3 ? 'selected' : '') + '>3 rodadas/pessoa (18 turnos)</option>' +
+            '</select></div>' +
+            '<div class="milestone-note">Progresso: <strong>' + doneCount + ' de ' + turns.length + '</strong></div>' +
+          '</div>' +
+          '<div class="tv-toolbar-left">' +
+            '<button id="gn-podium-btn" class="btn btn-sm ' + (allDone ? 'btn-gold' : '') + '" type="button">' + ic('trophy', 14) + ' ' + (state.phase === 'podium' ? 'Voltar aos Turnos' : 'Ver Pódio') + '</button>' +
+            '<button id="gn-clear-btn" class="btn btn-sm btn-ghost" type="button">' + ic('rotate-ccw', 14) + ' Zerar Tudo</button>' +
+          '</div>' +
+        '</div>' +
+        stepperHtml +
+        stageHtml +
+        '<div class="tv-round-bar">' +
+          '<div class="tv-round-bar-head"><h4>Soma dos Integrantes por Casal</h4></div>' +
+          '<div class="tv-couple-pills">' + pills + '</div>' +
+        '</div>'
+      );
+
+      document.getElementById('gn-rounds').addEventListener('change', function () {
+        state.roundsPerPerson = Number(this.value) || 1;
+        resetAll();
+        render();
+      });
+
+      body.querySelectorAll('[data-gn-goto]').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          clearTimeouts();
+          state.turnIdx = Number(this.getAttribute('data-gn-goto')) || 0;
+          state.phase = 'idle';
+          render();
+        });
+      });
+
+      document.getElementById('gn-podium-btn').addEventListener('click', function () {
+        clearTimeouts();
+        state.phase = state.phase === 'podium' ? 'idle' : 'podium';
+        render();
+      });
+
+      document.getElementById('gn-clear-btn').addEventListener('click', function () {
+        resetAll();
+        render();
+      });
+
+      var startBtn = document.getElementById('gn-start');
+      if (startBtn) startBtn.addEventListener('click', startNew);
+
+      var nextBtn = document.getElementById('gn-next');
+      if (nextBtn) {
+        nextBtn.addEventListener('click', function () {
+          clearTimeouts();
+          state.turnIdx = Number(this.getAttribute('data-next')) || 0;
+          state.phase = 'idle';
+          render();
+        });
+      }
+
+      var retryBtn = document.getElementById('gn-retry');
+      if (retryBtn) {
+        retryBtn.addEventListener('click', function () {
+          delete state.results[curTurn.key];
+          startNew();
+        });
+      }
+
+      var goPodBtn = document.getElementById('gn-go-podium');
+      if (goPodBtn) {
+        goPodBtn.addEventListener('click', function () {
+          clearTimeouts();
+          state.phase = 'podium';
+          playFanfare();
+          render();
+          if (api.launchConfetti) api.launchConfetti();
+        });
+      }
+
+      var backBtn = document.getElementById('gn-back');
+      if (backBtn) {
+        backBtn.addEventListener('click', function () {
+          state.phase = 'idle';
+          render();
+        });
+      }
+
+      var resetAllBtn = document.getElementById('gn-reset-all');
+      if (resetAllBtn) {
+        resetAllBtn.addEventListener('click', function () {
+          resetAll();
+          render();
+        });
+      }
+
+      var applyBtn = document.getElementById('gn-apply');
+      if (applyBtn) {
+        applyBtn.addEventListener('click', function () {
+          var ranked = getRankedResults();
+          if (!ranked.length) return;
+          applyRankedPodium(gameId, ranked);
+          var fb = document.getElementById('gn-fb');
+          fb.textContent = 'Pódio (30/20/10) aplicado no Placar Geral!';
+          fb.classList.remove('hidden');
+        });
+      }
+
+      body.querySelectorAll('[data-gpad]').forEach(function (btn) {
+        btn.addEventListener('click', function () { handlePadClick(Number(this.getAttribute('data-gpad'))); });
+      });
+
+      var curMemberIdx = curTurn.slotKey.slice(-2) === ':1' ? 1 : 0;
+      syncGame({
+        type: 'genius-tv',
+        gameId: gameId,
+        phase: state.phase,
+        coupleId: curTurn.couple.id,
+        memberIdx: curMemberIdx,
+        memberName: curTurn.memberName,
+        seqLen: state.sequence.length,
+        userIdx: state.userIdx,
+        roundKey: 'gn-' + curTurn.key
+      });
+    }
+
+    onPhoneAction(function (act) {
+      if (act.actionType !== 'genius_pad' || state.phase !== 'input') return;
+      var turns = getTurns();
+      var curTurn = turns[state.turnIdx];
+      if (!curTurn) return;
+      var curMemberIdx = curTurn.slotKey.slice(-2) === ':1' ? 1 : 0;
+      if (act.coupleId === curTurn.couple.id && act.memberIdx === curMemberIdx && act.payload) {
+        handlePadClick(Number(act.payload.padIdx));
+      }
+    });
+
+    activeCleanup = clearTimeouts;
+    render();
+  }
+
+  // =========================================================
+  // 5. GRANDE FINAL: SHOW DO NATAL (10 PERGUNTAS NO PAPEL — +5 PTS)
+  // =========================================================
+  var FINAL_QUIZ_QUESTIONS = [
+    { num: 1, level: 'Nível 1 • Fácil', pts: 5, q: 'Qual era o nome da mãe e do pai terreno de Jesus?', a: 'Maria e José.' },
+    { num: 2, level: 'Nível 1 • Fácil', pts: 5, q: 'Em que cidade Jesus nasceu e onde Ele foi deitado logo após nascer?', a: 'Em Belém, deitado em uma manjedoura (Lucas 2:4-7).' },
+    { num: 3, level: 'Nível 2 • Médio', pts: 5, q: 'Qual foi o nome do anjo enviado por Deus para anunciar a Maria que ela daria à luz a Jesus?', a: 'Anjo Gabriel (Lucas 1:26-31).' },
+    { num: 4, level: 'Nível 2 • Médio', pts: 5, q: 'Quais foram os 3 presentes levados pelos magos do Oriente ao Menino Jesus?', a: 'Ouro, incenso e mirra (Mateus 2:11).' },
+    { num: 5, level: 'Nível 2 • Médio', pts: 5, q: 'Quem foram os primeiros visitantes a receberem o anúncio dos anjos nos campos e irem ver o Menino Jesus?', a: 'Os pastores que vigiavam seus rebanhos (Lucas 2:8-16).' },
+    { num: 6, level: 'Nível 3 • Difícil', pts: 5, q: 'O que significa o nome "Emanuel", citado na profecia sobre o nascimento de Jesus?', a: '"Deus conosco" (Mateus 1:23 / Isaías 7:14).' },
+    { num: 7, level: 'Nível 3 • Difícil', pts: 5, q: 'Qual rei ficou furioso ao saber do nascimento do "Rei dos Judeus" e tentou enganar os magos?', a: 'Rei Herodes, o Grande (Mateus 2:3-8).' },
+    { num: 8, level: 'Nível 3 • Difícil', pts: 5, q: 'Apenas DOIS dos quatro Evangelhos narram a história do nascimento de Jesus. Quais são eles?', a: 'Mateus e Lucas.' },
+    { num: 9, level: 'Nível 4 • Expert', pts: 5, q: 'Qual profeta do Antigo Testamento anunciou séculos antes que o Messias nasceria em Belém?', a: 'Profeta Miqueias (Miqueias 5:2).' },
+    { num: 10, level: 'Nível 4 • Expert (Final)', pts: 5, q: 'Quais foram os dois idosos cheios do Espírito Santo que reconheceram o Menino Jesus no Templo?', a: 'Simeão e a profetisa Ana (Lucas 2:25-38).' }
+  ];
+
+  function mountJeopardy(body, gameId) {
+    var api = getAPI();
+    var couples = api.getCouples();
+    var totalQ = FINAL_QUIZ_QUESTIONS.length;
+
+    var state = {
+      qIdx: 0,
+      phase: 'ready', // 'ready' | 'reading' | 'writing' | 'scoring' | 'summary'
+      writeDuration: 10,
+      timerLeft: 10,
+      timerId: null,
+      answerShown: false,
+      hitsByQ: {}, // { qIdx: { coupleId: true|false } }
+      phoneAnswers: {}, // { qIdx: { coupleId: { text, memberName } } }
+      doneQ: {}
+    };
+
+    onPhoneAction(function (act) {
+      if (act.actionType !== 'final_answer' || !act.payload) return;
+      if (state.phase !== 'reading' && state.phase !== 'writing') return;
+      var expectedKey = 'jp-' + state.qIdx;
+      if (act.roundKey && act.roundKey !== expectedKey) return;
+      if (!state.phoneAnswers[state.qIdx]) state.phoneAnswers[state.qIdx] = {};
+      state.phoneAnswers[state.qIdx][act.coupleId] = {
+        text: String(act.payload.text || '').trim(),
+        memberName: act.memberName || ''
+      };
+      playTick();
+      render();
+    });
+
+    function stopQTimer() {
+      if (state.timerId) clearInterval(state.timerId);
+      state.timerId = null;
+    }
+
+    function ensureQMap(idx) {
+      if (!state.hitsByQ[idx]) state.hitsByQ[idx] = {};
+      return state.hitsByQ[idx];
+    }
+
+    function getCoupleHits(coupleId) {
+      var count = 0;
+      for (var i = 0; i < totalQ; i++) {
+        if (state.hitsByQ[i] && state.hitsByQ[i][coupleId]) count += 1;
+      }
+      return count;
+    }
+
+    function getCouplePoints(coupleId) {
+      return getCoupleHits(coupleId) * 5;
+    }
+
+    function getRankedResults() {
+      var list = couples.map(function (c) {
+        var hits = getCoupleHits(c.id);
+        var pts = hits * 5;
+        return {
+          couple: c,
+          hits: hits,
+          score: pts,
+          tieKey: String(pts)
+        };
+      });
+      list.sort(function (a, b) { return b.score - a.score; });
+      for (var i = 0; i < list.length; i++) {
+        if (i > 0 && list[i].tieKey === list[i - 1].tieKey) {
+          list[i].rank = list[i - 1].rank;
+        } else {
+          list[i].rank = i + 1;
+        }
+      }
+      return list;
+    }
+
+    function startWritingTimer() {
+      stopQTimer();
+      state.phase = 'writing';
+      state.timerLeft = state.writeDuration;
+      state.answerShown = false;
+      playTone(587.33, 0.14, 'triangle');
+      render();
+
+      state.timerId = setInterval(function () {
+        state.timerLeft -= 1;
+        if (state.timerLeft <= 0) {
+          stopQTimer();
+          state.timerLeft = 0;
+          state.phase = 'scoring';
+          if (api.playBeep) api.playBeep();
+          playError();
+          render();
+          return;
+        }
+        if (state.timerLeft <= 3) playTone(784, 0.08, 'sine'); else playTick();
+        var clk = document.getElementById('jp-clock');
+        var prog = document.getElementById('jp-progress');
+        if (clk) clk.textContent = '⏱️ ' + state.timerLeft + 's';
+        if (prog) prog.style.width = Math.max(0, (state.timerLeft / state.writeDuration) * 100) + '%';
+      }, 1000);
+    }
+
+    function render() {
+      var item = FINAL_QUIZ_QUESTIONS[state.qIdx] || FINAL_QUIZ_QUESTIONS[0];
+      var qMap = ensureQMap(state.qIdx);
+      var doneCount = Object.keys(state.doneQ).length;
+
+      var stepperHtml = '<div class="cm-stepper" style="grid-template-columns:repeat(5,minmax(0,1fr));margin-bottom:12px;">' +
+        FINAL_QUIZ_QUESTIONS.map(function (q, idx) {
+          var cls = 'cm-step-pill';
+          if (state.phase !== 'summary' && idx === state.qIdx) cls += ' current';
+          else if (state.doneQ[idx]) cls += ' cleared';
+          return '<button class="' + cls + '" type="button" data-jp-goto="' + idx + '">P' + q.num + (state.doneQ[idx] ? ' ✓' : '') + '</button>';
+        }).join('') +
+      '</div>';
+
+      var pills = couples.map(function (c) {
+        var hits = getCoupleHits(c.id);
+        var pts = hits * 5;
+        return '<div class="tv-couple-pill ' + (pts > 0 ? 'has-val' : '') + '"><div style="display:inline-flex;align-items:center;gap:6px;">' + coupleEmblem(c, 'sm') + ' <strong>' + escapeHtml(c.name) + '</strong></div><br />' + hits + '/' + totalQ + ' acertos • <strong>' + pts + ' pts</strong></div>';
+      }).join('');
+
+      var stageHtml = '';
+      if (state.phase === 'summary') {
+        var ranked = getRankedResults();
+        var tied = ranked.filter(function (x) { return x.rank === 1; });
+        var banner = tied.length > 1
+          ? ic('scale', 16) + ' Empate no Topo: ' + tied.map(function (t) { return escapeHtml(t.couple.name); }).join(' &amp; ')
+          : ic('trophy', 16) + ' Vencedor da Grande Final: ' + escapeHtml(ranked[0].couple.name) + '!';
+        var cardsHtml = ranked.map(function (r) {
+          return (
+            '<div class="podium-col ' + (r.rank === 1 ? 'first' : '') + '">' +
+              '<div class="podium-medal">' + medalBadge(r.rank) + '</div>' +
+              '<div class="podium-name" style="display:flex;align-items:center;justify-content:center;gap:6px;">' + coupleEmblem(r.couple, 'sm') + ' <span>' + escapeHtml(r.couple.name) + '</span></div>' +
+              '<div class="podium-pts">' + r.score + ' pts</div>' +
+              '<div class="couple-wins">' + r.hits + ' de ' + totalQ + ' acertos (5 pts cada)</div>' +
+            '</div>'
+          );
+        }).join('');
+        stageHtml = (
+          '<div class="tv-stage-box">' +
+            '<div class="emoji-answer-box" style="margin-bottom:14px;">' + banner + '</div>' +
+            '<div class="podium-grid">' + cardsHtml + '</div>' +
+            '<div class="taboo-controls" style="margin-top:14px;">' +
+              '<button id="jp-apply-exact" class="btn btn-gold" type="button">' + ic('plus', 15) + ' Lançar Pontos Exatos (+5/acerto) no Placar Geral</button>' +
+              '<button id="jp-apply-podium" class="btn btn-sm" type="button">' + ic('trophy', 14) + ' Aplicar Pódio Final (60/40/20)</button>' +
+              '<button id="jp-reset-all" class="btn btn-ghost" type="button">' + ic('rotate-ccw', 14) + ' Nova Rodada</button>' +
+            '</div>' +
+          '</div>'
+        );
+      } else if (state.phase === 'ready') {
+        stageHtml = (
+          '<div class="tv-stage-box">' +
+            '<div class="hero-badge" style="margin-bottom:10px;">Pergunta ' + item.num + ' de ' + totalQ + ' • ' + escapeHtml(item.level) + ' • +5 pts por casal</div>' +
+            '<div class="sintonia-question" style="font-size:1.45rem;">' + ic('eye-off', 22) + ' Pergunta oculta</div>' +
+            '<p class="game-desc" style="margin-bottom:14px;">Deixem o papel e a caneta de cada casal prontos na mesa antes de exibir a pergunta!</p>' +
+            '<button id="jp-show-q" class="btn btn-gold" type="button" style="font-size:1.05rem;padding:12px 24px;">' + ic('eye', 16) + ' Exibir Pergunta ' + item.num + '</button>' +
+          '</div>'
+        );
+      } else if (state.phase === 'reading') {
+        stageHtml = (
+          '<div class="tv-stage-box">' +
+            '<div class="hero-badge" style="margin-bottom:10px;">Pergunta ' + item.num + ' de ' + totalQ + ' • ' + escapeHtml(item.level) + ' • Valendo +5 pts</div>' +
+            '<div class="sintonia-question">' + escapeHtml(item.q) + '</div>' +
+            '<p class="game-desc" style="margin-bottom:14px;">' + ic('megaphone', 14) + ' Leia a pergunta e dispare o cronômetro de 10 segundos para os casais escreverem no papel!</p>' +
+            '<button id="jp-start-timer" class="btn btn-gold" type="button" style="font-size:1.05rem;padding:12px 24px;">' + ic('timer', 16) + ' Iniciar Cronômetro (10s)</button>' +
+          '</div>'
+        );
+      } else if (state.phase === 'writing') {
+        var pct = Math.max(0, Math.min(100, (state.timerLeft / state.writeDuration) * 100));
+        var ansMap = state.phoneAnswers[state.qIdx] || {};
+        var ansCount = Object.keys(ansMap).length;
+        stageHtml = (
+          '<div class="tv-stage-box">' +
+            '<div class="hero-badge" style="margin-bottom:10px;">' + ic('pen', 14) + ' ESCREVAM NO PAPEL OU CELULAR! • Pergunta ' + item.num + ' de ' + totalQ + '</div>' +
+            '<div class="sintonia-question">' + escapeHtml(item.q) + '</div>' +
+            '<div class="cm-timer-text" id="jp-clock" style="font-size:2.4rem;margin:10px 0;">' + ic('timer', 26) + ' ' + state.timerLeft + 's</div>' +
+            '<div class="cm-progress-track" style="max-width:440px;margin:0 auto 10px;"><div id="jp-progress" class="cm-progress-fill" style="width:' + pct + '%;"></div></div>' +
+            '<div class="milestone-note" style="margin-bottom:12px;">Respostas enviadas pelo celular: <strong>' + ansCount + ' de ' + couples.length + '</strong></div>' +
+            '<button id="jp-end-timer" class="btn btn-sm btn-ghost" type="button">' + ic('stop', 14) + ' Encerrar tempo agora</button>' +
+          '</div>'
+        );
+      } else {
+        // scoring
+        var qAnsMap = state.phoneAnswers[state.qIdx] || {};
+        var hasAnyPhoneAns = Object.keys(qAnsMap).length > 0;
+        var phoneAnsHtml = hasAnyPhoneAns
+          ? '<div class="live-answers-grid">' + couples.map(function (c) {
+              var aObj = qAnsMap[c.id];
+              return (
+                '<div class="live-answer-card ' + (aObj ? 'has-answer' : '') + '">' +
+                  '<div style="display:flex;align-items:center;gap:6px;font-size:0.8rem;color:var(--text-muted);">' + coupleEmblem(c, 'sm') + ' <strong>' + escapeHtml(c.name) + '</strong></div>' +
+                  '<div class="live-answer-text">' + (aObj ? escapeHtml(aObj.text) : '<span style="opacity:0.5;font-weight:500;">(sem envio no celular)</span>') + '</div>' +
+                '</div>'
+              );
+            }).join('') + '</div>'
+          : '';
+
+        var coupleBtns = couples.map(function (c) {
+          var hit = Boolean(qMap[c.id]);
+          return (
+            '<button class="btn ' + (hit ? 'btn-gold' : '') + '" type="button" data-jp-toggle="' + escapeHtml(c.id) + '" style="min-width:170px;">' +
+              (hit ? ic('check-circle', 15) : ic('circle', 15)) + ' ' + escapeHtml(c.name) + (hit ? ' (+5 pts)' : '') +
+            '</button>'
+          );
+        }).join('');
+
+        stageHtml = (
+          '<div class="tv-stage-box">' +
+            '<div class="jeop-double-badge" style="margin-bottom:10px;">' + ic('hand', 15) + ' TEMPO ESGOTADO! MOSTREM AS RESPOSTAS!</div>' +
+            '<div class="milestone-note" style="margin-bottom:6px;">Pergunta ' + item.num + ' de ' + totalQ + ' • ' + escapeHtml(item.level) + '</div>' +
+            '<div class="sintonia-question" style="font-size:1.25rem;">' + escapeHtml(item.q) + '</div>' +
+            phoneAnsHtml +
+            (state.answerShown
+              ? '<div class="emoji-answer-box" style="margin-bottom:12px;">' + ic('check-circle', 16) + ' Resposta: ' + escapeHtml(item.a) + '</div>'
+              : '<div style="margin-bottom:12px;"><button id="jp-reveal" class="btn btn-sm btn-gold" type="button">' + ic('eye', 14) + ' Revelar Resposta Correta</button></div>') +
+            '<div class="milestone-note" style="margin-bottom:8px;">Marque todos os casais que acertaram (+5 pts cada):</div>' +
+            '<div class="taboo-controls" style="margin-bottom:14px;">' + coupleBtns + '</div>' +
+            '<div class="taboo-controls">' +
+              (state.qIdx + 1 < totalQ
+                ? '<button id="jp-next-q" class="btn btn-gold" type="button">' + ic('arrow-right', 15) + ' Próxima Pergunta (' + (state.qIdx + 2) + ' de ' + totalQ + ')</button>'
+                : '<button id="jp-go-summary" class="btn btn-gold" type="button">' + ic('trophy', 15) + ' Ver Resultado Final!</button>') +
+              '<button id="jp-retime" class="btn btn-sm btn-ghost" type="button">' + ic('rotate-ccw', 14) + ' Repetir 10s</button>' +
+            '</div>' +
+          '</div>'
+        );
+      }
+
+      syncGame({
+        type: 'jeopardy-natal',
+        gameId: gameId,
+        phase: state.phase,
+        qIdx: state.qIdx,
+        totalQ: totalQ,
+        num: item.num,
+        level: item.level,
+        q: state.phase !== 'ready' ? item.q : '',
+        timerLeft: state.timerLeft,
+        writeDuration: state.writeDuration,
+        answer: state.answerShown ? item.a : '',
+        roundKey: 'jp-' + state.qIdx
+      });
+
+      body.innerHTML = (
+        '<div class="tv-toolbar">' +
+          '<div class="milestone-note">Pergunta <strong>' + (state.qIdx + 1) + ' de ' + totalQ + '</strong> • Respondidas: <strong>' + doneCount + '/' + totalQ + '</strong> • +5 pts por acerto</div>' +
+          '<div class="tv-toolbar-left">' +
+            '<button id="jp-toggle-summary" class="btn btn-sm ' + (doneCount === totalQ ? 'btn-gold' : '') + '" type="button">' + ic('trophy', 14) + ' ' + (state.phase === 'summary' ? 'Voltar às Perguntas' : 'Ver Placar Final') + '</button>' +
+            '<button id="jp-clear-btn" class="btn btn-sm btn-ghost" type="button">' + ic('rotate-ccw', 14) + ' Zerar Quiz</button>' +
+          '</div>' +
+        '</div>' +
+        stepperHtml +
+        stageHtml +
+        '<div class="tv-round-bar">' +
+          '<div class="tv-round-bar-head"><h4>Placar da Grande Final (+5 pts por acerto)</h4><div class="cm-round-btns"><button id="jp-quick-exact" class="btn btn-sm btn-gold" type="button">' + ic('plus', 14) + ' Lançar Pontos Exatos</button></div></div>' +
+          '<div class="tv-couple-pills">' + pills + '</div>' +
+          '<div id="jp-fb" class="tv-feedback hidden"></div>' +
+        '</div>'
+      );
+
+      body.querySelectorAll('[data-jp-goto]').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          stopQTimer();
+          state.qIdx = Number(this.getAttribute('data-jp-goto')) || 0;
+          state.phase = state.doneQ[state.qIdx] ? 'scoring' : 'ready';
+          state.answerShown = false;
+          state.timerLeft = state.writeDuration;
+          render();
+        });
+      });
+
+      var showQBtn = document.getElementById('jp-show-q');
+      if (showQBtn) showQBtn.addEventListener('click', function () {
+        state.phase = 'reading';
+        playTick();
+        render();
+      });
+
+      var startTimerBtn = document.getElementById('jp-start-timer');
+      if (startTimerBtn) startTimerBtn.addEventListener('click', startWritingTimer);
+
+      var endTimerBtn = document.getElementById('jp-end-timer');
+      if (endTimerBtn) endTimerBtn.addEventListener('click', function () {
+        stopQTimer();
+        state.timerLeft = 0;
+        state.phase = 'scoring';
+        if (api.playBeep) api.playBeep();
+        render();
+      });
+
+      var revBtn = document.getElementById('jp-reveal');
+      if (revBtn) revBtn.addEventListener('click', function () {
+        state.answerShown = true;
+        playSuccess();
+        render();
+      });
+
+      body.querySelectorAll('[data-jp-toggle]').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          var cid = this.getAttribute('data-jp-toggle');
+          qMap[cid] = !qMap[cid];
+          state.doneQ[state.qIdx] = true;
+          if (qMap[cid]) playSuccess(); else playTick();
+          render();
+        });
+      });
+
+      var nextQBtn = document.getElementById('jp-next-q');
+      if (nextQBtn) nextQBtn.addEventListener('click', function () {
+        stopQTimer();
+        state.doneQ[state.qIdx] = true;
+        state.qIdx += 1;
+        state.phase = 'ready';
+        state.answerShown = false;
+        state.timerLeft = state.writeDuration;
+        render();
+      });
+
+      var goSumBtn = document.getElementById('jp-go-summary');
+      if (goSumBtn) goSumBtn.addEventListener('click', function () {
+        stopQTimer();
+        state.doneQ[state.qIdx] = true;
+        state.phase = 'summary';
+        playFanfare();
+        if (api.launchConfetti) api.launchConfetti();
+        render();
+      });
+
+      var retimeBtn = document.getElementById('jp-retime');
+      if (retimeBtn) retimeBtn.addEventListener('click', startWritingTimer);
+
+      var toggleSumBtn = document.getElementById('jp-toggle-summary');
+      if (toggleSumBtn) toggleSumBtn.addEventListener('click', function () {
+        stopQTimer();
+        state.phase = state.phase === 'summary' ? (state.doneQ[state.qIdx] ? 'scoring' : 'ready') : 'summary';
+        render();
+      });
+
+      function resetAllQuiz() {
+        stopQTimer();
+        state.qIdx = 0;
+        state.phase = 'ready';
+        state.timerLeft = state.writeDuration;
+        state.answerShown = false;
+        state.hitsByQ = {};
+        state.doneQ = {};
+        render();
+      }
+
+      var clearBtn = document.getElementById('jp-clear-btn');
+      if (clearBtn) clearBtn.addEventListener('click', resetAllQuiz);
+      var resetAllBtn = document.getElementById('jp-reset-all');
+      if (resetAllBtn) resetAllBtn.addEventListener('click', resetAllQuiz);
+
+      function applyExactScores() {
+        var map = {};
+        couples.forEach(function (c) { map[c.id] = getCouplePoints(c.id); });
+        api.applyGameScores(gameId, map, true);
+        var fb = document.getElementById('jp-fb');
+        fb.textContent = '✅ Pontos exatos (+5 por acerto) lançados na Grande Final!';
+        fb.classList.remove('hidden');
+      }
+
+      var applyExactBtn = document.getElementById('jp-apply-exact');
+      if (applyExactBtn) applyExactBtn.addEventListener('click', applyExactScores);
+      var quickExactBtn = document.getElementById('jp-quick-exact');
+      if (quickExactBtn) quickExactBtn.addEventListener('click', applyExactScores);
+
+      var applyPodiumBtn = document.getElementById('jp-apply-podium');
+      if (applyPodiumBtn) applyPodiumBtn.addEventListener('click', function () {
+        var ranked = getRankedResults();
+        applyRankedPodium(gameId, ranked, [60, 40, 20]);
+        var fb = document.getElementById('jp-fb');
+        fb.textContent = '✅ Pódio Final (60/40/20) aplicado! Abra 🏆 Casal Campeão!';
+        fb.classList.remove('hidden');
+      });
+    }
+
+    activeCleanup = stopQTimer;
+    render();
+  }
+
+  // =========================================================
+  // 6. ROLETA SURPRESA DA VIRADA
+  // =========================================================
+  var WHEEL_SLICES = [
+    { label: '+20 pts Grátis', color: '#16a34a', kind: 'points', val: 20 },
+    { label: 'Desafio +30', color: '#dc2626', kind: 'points', val: 30 },
+    { label: 'Roube 10 do Líder!', color: '#f59e0b', kind: 'steal', val: 10 },
+    { label: 'Todos +10 pts', color: '#2563eb', kind: 'all', val: 10 },
+    { label: '+15 pts Bônus', color: '#059669', kind: 'points', val: 15 },
+    { label: 'Azar! 0 pts', color: '#475569', kind: 'points', val: 0 },
+    { label: 'Cante Refrão +25', color: '#9333ea', kind: 'points', val: 25 },
+    { label: 'Sorte Grande +30', color: '#e11d48', kind: 'points', val: 30 }
+  ];
+
+  function mountWheel(body, gameId) {
+    var api = getAPI();
+    var couples = api.getCouples();
+    var state = {
+      coupleId: couples[0].id,
+      angle: 0,
+      spinning: false,
+      rafId: null,
+      lastSlice: null,
+      appliedMsg: ''
+    };
+
+    function drawWheel() {
+      var canvas = document.getElementById('wheel-canvas');
+      if (!canvas) return;
+      var ctx = canvas.getContext('2d');
+      var cx = canvas.width / 2;
+      var cy = canvas.height / 2;
+      var radius = cx - 8;
+      var n = WHEEL_SLICES.length;
+      var arc = (Math.PI * 2) / n;
+
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      for (var i = 0; i < n; i++) {
+        var start = state.angle + i * arc;
+        var end = start + arc;
+        ctx.beginPath();
+        ctx.moveTo(cx, cy);
+        ctx.arc(cx, cy, radius, start, end);
+        ctx.closePath();
+        ctx.fillStyle = WHEEL_SLICES[i].color;
+        ctx.fill();
+        ctx.lineWidth = 2;
+        ctx.strokeStyle = '#071710';
+        ctx.stroke();
+
+        ctx.save();
+        ctx.translate(cx, cy);
+        ctx.rotate(start + arc / 2);
+        ctx.textAlign = 'right';
+        ctx.fillStyle = '#ffffff';
+        ctx.font = 'bold 13px "Plus Jakarta Sans", sans-serif';
+        ctx.fillText(WHEEL_SLICES[i].label, radius - 14, 5);
+        ctx.restore();
+      }
+      ctx.beginPath();
+      ctx.arc(cx, cy, 24, 0, Math.PI * 2);
+      ctx.fillStyle = '#f5c451';
+      ctx.fill();
+      ctx.lineWidth = 3;
+      ctx.strokeStyle = '#071710';
+      ctx.stroke();
+    }
+
+    function getPointerSliceIndex(angle) {
+      var n = WHEEL_SLICES.length;
+      var arc = (Math.PI * 2) / n;
+      // Ponteiro está no topo (-PI/2)
+      var norm = ((-Math.PI / 2 - angle) % (Math.PI * 2) + Math.PI * 2) % (Math.PI * 2);
+      return Math.floor(norm / arc) % n;
+    }
+
+    function spin() {
+      if (state.spinning) return;
+      state.spinning = true;
+      state.lastSlice = null;
+      state.appliedMsg = '';
+      render();
+
+      var startAngle = state.angle;
+      var totalSpin = Math.PI * 8 + Math.random() * Math.PI * 4;
+      var duration = 4200;
+      var startTime = performance.now();
+      var prevSlice = -1;
+
+      function frame(now) {
+        var t = Math.min(1, (now - startTime) / duration);
+        var ease = 1 - Math.pow(1 - t, 3);
+        state.angle = startAngle + totalSpin * ease;
+        drawWheel();
+
+        var curSlice = getPointerSliceIndex(state.angle);
+        if (curSlice !== prevSlice) {
+          prevSlice = curSlice;
+          playTick();
+        }
+
+        if (t < 1) {
+          state.rafId = requestAnimationFrame(frame);
+        } else {
+          state.spinning = false;
+          state.lastSlice = WHEEL_SLICES[curSlice];
+          if (state.lastSlice.val > 0) playFanfare(); else playError();
+          render();
+        }
+      }
+      state.rafId = requestAnimationFrame(frame);
+    }
+
+    function applySlice() {
+      if (!state.lastSlice) return;
+      var sl = state.lastSlice;
+      var targetCouple = couples.find(function (c) { return c.id === state.coupleId; });
+      if (sl.kind === 'points') {
+        api.addGameDelta(gameId, state.coupleId, sl.val, true);
+        state.appliedMsg = '+' + sl.val + ' pts adicionados para ' + targetCouple.name + '!';
+      } else if (sl.kind === 'all') {
+        couples.forEach(function (c) { api.addGameDelta(gameId, c.id, sl.val, true); });
+        state.appliedMsg = 'Todos os 3 casais ganharam +' + sl.val + ' pts!';
+      } else if (sl.kind === 'steal') {
+        var standings = api.getStandings();
+        var leader = standings.ranked[0].couple;
+        if (leader.id === state.coupleId) {
+          api.addGameDelta(gameId, state.coupleId, sl.val, true);
+          state.appliedMsg = targetCouple.name + ' já era o líder e ganhou +' + sl.val + ' pts bônus!';
+        } else {
+          api.addGameDelta(gameId, state.coupleId, sl.val, true);
+          api.addGameDelta(gameId, leader.id, -sl.val, true);
+          state.appliedMsg = targetCouple.name + ' roubou ' + sl.val + ' pts de ' + leader.name + '!';
+        }
+      }
+      playSuccess();
+      render();
+    }
+
+    function render() {
+      var activeCouple = couples.find(function (c) { return c.id === state.coupleId; }) || couples[0];
+      var coupleOpts = couples.map(function (c) {
+        return '<option value="' + escapeHtml(c.id) + '" ' + (c.id === state.coupleId ? 'selected' : '') + '>' + escapeHtml(c.name) + '</option>';
+      }).join('');
+
+      body.innerHTML = (
+        '<div class="tv-toolbar">' +
+          '<div class="tv-toolbar-left"><div class="form-group"><label>Quem vai girar?</label><select id="wh-couple" class="form-control">' + coupleOpts + '</select></div></div>' +
+          '<button id="wh-spin" class="btn btn-gold" type="button" ' + (state.spinning ? 'disabled' : '') + '>' + ic('disc', 15) + ' Girar Roleta!</button>' +
+        '</div>' +
+        '<div class="tv-stage-box">' +
+          renderTurnBanner({
+            eyebrow: 'Quem gira a roleta agora',
+            couple: activeCouple,
+            compact: true
+          }) +
+          '<div class="wheel-wrap"><div class="wheel-pointer">▼</div><canvas id="wheel-canvas" width="340" height="340"></canvas></div>' +
+          (state.lastSlice
+            ? '<div class="wheel-result-box">' + ic('sparkles', 16) + ' Resultado: ' + escapeHtml(state.lastSlice.label) + '</div>' +
+              '<div style="margin-top:12px;"><button id="wh-apply" class="btn btn-gold" type="button">' + ic('check', 15) + ' Aplicar no Placar Geral</button></div>'
+            : '') +
+          (state.appliedMsg ? '<div class="tv-feedback" style="margin-top:12px;">' + escapeHtml(state.appliedMsg) + '</div>' : '') +
+        '</div>'
+      );
+
+      drawWheel();
+      document.getElementById('wh-couple').addEventListener('change', function () { state.coupleId = this.value; render(); });
+      document.getElementById('wh-spin').addEventListener('click', spin);
+      var applyBtn = document.getElementById('wh-apply');
+      if (applyBtn) applyBtn.addEventListener('click', applySlice);
+    }
+
+    activeCleanup = function () {
+      if (state.rafId) cancelAnimationFrame(state.rafId);
+    };
+    render();
+  }
+
+  // =========================================================
+  // 7. SINTONIA DE CASAL (MODO TV — 1 CASAL POR VEZ)
+  // =========================================================
+  var SINTONIA_QUESTIONS = [
+    'Quem demora mais para se arrumar no Natal?',
+    'Quem come rabanada ou doce escondido antes da ceia?',
+    'Quem gasta mais comprando presentes?',
+    'Quem chora mais fácil em filmes ou mensagens de Natal?',
+    'Quem dá os melhores presentes surpresa?',
+    'Quem dorme primeiro depois da ceia?',
+    'Quem sempre atrasa para chegar nos compromissos?',
+    'Quem canta mais alto no carro ou no chuveiro?',
+    'Quem é mais competitivo nas brincadeiras em família?',
+    'Quem faz mais drama quando fica doente?',
+    'Quem controla o controle remoto da TV na sala?',
+    'Quem tem mais paciência para desembolar pisca-pisca?',
+    'Quem manda mais áudios gigantes no WhatsApp?',
+    'Quem esquece mais onde deixou as chaves ou o celular?',
+    'Quem pede mais comida por delivery?',
+    'Quem é o mais ciumento do casal?',
+    'Quem toma a iniciativa para fazer as pazes depois de uma discussão?',
+    'Quem tira mais fotos para postar no Instagram?',
+    'Quem ronca mais alto?',
+    'Quem mais ama o Natal de verdade?',
+    'Quem faz a melhor cara de surpresa quando ganha meia ou sabonete?',
+    'Quem reclama mais do calor (ou do frio) na festa?',
+    'Quem demora mais para escolher um filme na Netflix?',
+    'Quem come mais rápido na hora da ceia?',
+    'Quem tem mais chance de esquecer o aniversário de namoro/casamento?',
+    'Quem é mais organizado(a) com a casa e as malas de viagem?',
+    'Quem fala mais durante os filmes?',
+    'Quem ri nas horas mais erradas possíveis?',
+    'Quem gasta mais tempo no celular antes de dormir?',
+    'Quem é mais propenso a adotar outro bichinho de estimação?',
+    'Quem dirige melhor (ou acha que dirige melhor)?',
+    'Quem reclama mais do trânsito?',
+    'Quem faz mais compras por impulso na internet?',
+    'Quem cozinha melhor no dia a dia?',
+    'Quem deixa mais louça acumulada na pia?',
+    'Quem acorda mais cedo aos sábados e domingos?',
+    'Quem tem mais dificuldade para acordar de manhã?',
+    'Quem é mais dramático(a) quando está com fome?',
+    'Quem escolhe melhor os restaurantes?',
+    'Quem gasta mais tempo no banho?',
+    'Quem é mais esquecido(a) com datas e senhas?',
+    'Quem fala mais alto quando está empolgado(a)?',
+    'Quem é mais teimoso(a) numa discussão?',
+    'Quem pede desculpas primeiro mesmo achando que tinha razão?',
+    'Quem faz mais planos de viagem que nunca saem do papel?',
+    'Quem leva mais bagagem para uma viagem de fim de semana?',
+    'Quem é mais pontual no casal?',
+    'Quem perde a paciência mais rápido?',
+    'Quem é mais carinhoso(a) em público?',
+    'Quem faz as melhores piadas (ou as piores)?',
+    'Quem dorme no meio do filme no sofá?',
+    'Quem rouba mais o cobertor durante a noite?',
+    'Quem fica mais tempo no espelho antes de sair?',
+    'Quem é mais viciado(a) em café?',
+    'Quem come mais sobremesa?',
+    'Quem tem mais medo de barata ou inseto?',
+    'Quem é mais econômico(a) com dinheiro?',
+    'Quem gasta mais no supermercado porque vai com fome?',
+    'Quem se emociona mais em casamentos e formaturas?',
+    'Quem faz amizade mais rápido com desconhecidos?',
+    'Quem é mais caseiro(a) no fim de semana?',
+    'Quem topa qualquer passeio de última hora?',
+    'Quem reclama mais quando o ar-condicionado está frio?',
+    'Quem deixa mais roupas espalhadas pelo quarto?',
+    'Quem é mais detalhista ao embrulhar presentes?',
+    'Quem canta errado a letra da música com mais convicção?',
+    'Quem pesquisa sintomas no Google quando sente qualquer dor?',
+    'Quem demora mais para responder mensagens no WhatsApp?',
+    'Quem dá mais risada vendo vídeos bobos na internet?',
+    'Quem é mais fã de doce do que de salgado?',
+    'Quem tem mais chance de se perder usando o GPS?',
+    'Quem fica mais nervoso(a) antes de uma viagem de avião?',
+    'Quem lembra mais dos detalhes de quando vocês se conheceram?',
+    'Quem é mais protetor(a) com a família?',
+    'Quem faz mais barulho mastigando pipoca no cinema?',
+    'Quem muda de ideia mais vezes sobre o que jantar?',
+    'Quem tem mais mania de limpeza?',
+    'Quem é mais ansioso(a) esperando uma encomenda chegar?',
+    'Quem fica mais tempo escolhendo a roupa para a ceia?',
+    'Quem já está planejando as férias do ano que vem?',
+    'Quem é mais fácil de convencer a comer um lanche à noite?',
+    'Quem se distrai mais fácil durante uma conversa?',
+    'Quem tem mais chance de derrubar bebida na mesa?',
+    'Quem dá os melhores conselhos aos amigos?',
+    'Quem é mais animado(a) para começar as brincadeiras da festa?'
+  ];
+
+  function mountSintoniaTV(body, gameId) {
+    var api = getAPI();
+    var couples = api.getCouples();
+    var shuffledPool = shuffle(SINTONIA_QUESTIONS);
+
+    var state = {
+      coupleIdx: 0,
+      questionsPerCouple: 7,
+      qStep: 0,
+      revealed: false,
+      // { coupleId: { answers: [true|false|...], done: false } }
+      turns: {},
+      phoneVotes: {}, // { 'coupleId:qStep': { 0: idx, 1: idx } }
+      countdownText: '',
+      timeouts: []
+    };
+
+    onPhoneAction(function (act) {
+      if (act.actionType !== 'sintonia_vote' || !act.payload) return;
+      var curCouple = couples[state.coupleIdx];
+      if (!curCouple || act.coupleId !== curCouple.id || !state.revealed) return;
+      var sKey = curCouple.id + ':' + state.qStep;
+      if (act.roundKey && act.roundKey !== 'st-' + curCouple.id + '-' + state.qStep) return;
+      if (!state.phoneVotes[sKey]) state.phoneVotes[sKey] = {};
+      state.phoneVotes[sKey][act.memberIdx] = Number(act.payload.choiceIdx);
+      playTick();
+      render();
+    });
+
+    function clearTimeouts() {
+      state.timeouts.forEach(clearTimeout);
+      state.timeouts = [];
+    }
+
+    function getCoupleQuestions(cIdx) {
+      var start = cIdx * state.questionsPerCouple;
+      return shuffledPool.slice(start, start + state.questionsPerCouple);
+    }
+
+    function getTurn(coupleId) {
+      if (!state.turns[coupleId]) {
+        state.turns[coupleId] = { answers: [], done: false };
+      }
+      return state.turns[coupleId];
+    }
+
+    function getTurnMatches(coupleId) {
+      var turn = state.turns[coupleId];
+      if (!turn) return 0;
+      return turn.answers.filter(Boolean).length;
+    }
+
+    function getCoupleScore(coupleId) {
+      return getTurnMatches(coupleId) * 5;
+    }
+
+    function getNextPendingCoupleIdx() {
+      for (var i = 0; i < couples.length; i++) {
+        var idx = (state.coupleIdx + 1 + i) % couples.length;
+        if (!getTurn(couples[idx].id).done) return idx;
+      }
+      return -1;
+    }
+
+    function render() {
+      var currentCouple = couples[state.coupleIdx];
+      var turn = getTurn(currentCouple.id);
+      var qList = getCoupleQuestions(state.coupleIdx);
+      var totalQ = qList.length;
+
+      var coupleOpts = couples.map(function (c, idx) {
+        return '<option value="' + idx + '" ' + (idx === state.coupleIdx ? 'selected' : '') + '>' + escapeHtml(c.name) + '</option>';
+      }).join('');
+
+      var stageHtml = '';
+      if (turn.done) {
+        var matches = getTurnMatches(currentCouple.id);
+        var pts = matches * 5;
+        var nextIdx = getNextPendingCoupleIdx();
+        stageHtml = (
+          '<div class="tv-stage-box">' +
+            '<div class="emoji-answer-box">' + ic('check-circle', 16) + ' Turno concluído: ' + escapeHtml(currentCouple.name) + '</div>' +
+            '<div class="sintonia-question">' + matches + ' de ' + totalQ + ' matches — <strong>' + pts + ' pontos!</strong></div>' +
+            '<div class="taboo-controls" style="margin-top:14px;">' +
+              (nextIdx !== -1
+                ? '<button id="st-next-couple" class="btn btn-gold" type="button" data-next-idx="' + nextIdx + '">' + ic('arrow-right', 15) + ' Chamar Próximo Casal (' + escapeHtml(couples[nextIdx].name) + ')</button>'
+                : '') +
+              '<button id="st-redo" class="btn btn-ghost" type="button">' + ic('rotate-ccw', 14) + ' Refazer turno deste casal</button>' +
+            '</div>' +
+          '</div>'
+        );
+      } else {
+        var qText = qList[state.qStep] || '';
+        var questionAreaHtml = '';
+        if (!state.revealed) {
+          questionAreaHtml = (
+            '<div class="sintonia-question" style="font-size:1.35rem;">' + ic('eye-off', 20) + ' Pergunta oculta</div>' +
+            '<p class="game-desc" style="margin-bottom:14px;">Organize o casal <strong>' + escapeHtml(currentCouple.name) + '</strong> antes de revelar a pergunta na tela.</p>' +
+            '<div class="taboo-controls">' +
+              '<button id="st-reveal" class="btn btn-gold" type="button" style="font-size:1.05rem;padding:12px 24px;">' + ic('eye', 16) + ' Revelar Pergunta</button>' +
+            '</div>' +
+            (state.qStep > 0
+              ? '<div style="margin-top:12px;"><button id="st-back" class="btn btn-sm btn-ghost" type="button">' + ic('arrow-left', 14) + ' Pergunta anterior</button></div>'
+              : '')
+          );
+        } else {
+          var stMembers = getCoupleMembers(currentCouple);
+          var sKey = currentCouple.id + ':' + state.qStep;
+          var votesObj = state.phoneVotes[sKey] || {};
+          var v0 = votesObj[0];
+          var v1 = votesObj[1];
+          var bothVoted = v0 !== undefined && v1 !== undefined;
+          var voteStripHtml = (
+            '<div class="live-votes-strip">' +
+              '<span class="live-vote-pill ' + (v0 !== undefined ? 'voted' : '') + '">' + escapeHtml(stMembers[0]) + ': ' + (bothVoted ? '<strong>' + escapeHtml(stMembers[v0]) + '</strong>' : (v0 !== undefined ? 'Votou!' : 'Aguardando...')) + '</span>' +
+              '<span class="live-vote-pill ' + (v1 !== undefined ? 'voted' : '') + '">' + escapeHtml(stMembers[1]) + ': ' + (bothVoted ? '<strong>' + escapeHtml(stMembers[v1]) + '</strong>' : (v1 !== undefined ? 'Votou!' : 'Aguardando...')) + '</span>' +
+            '</div>' +
+            (bothVoted
+              ? '<div class="emoji-answer-box" style="margin-bottom:10px;">' + (v0 === v1 ? ic('check-circle', 16) + ' DEU MATCH NO CELULAR!' : ic('x-circle', 16) + ' NÃO COMBINOU NO CELULAR!') + '</div>'
+              : '')
+          );
+
+          questionAreaHtml = (
+            '<div class="sintonia-question">“' + escapeHtml(qText) + '”</div>' +
+            voteStripHtml +
+            (state.countdownText ? '<div class="cm-timer-text" style="margin-bottom:10px;">' + escapeHtml(state.countdownText) + '</div>' : '') +
+            '<div class="taboo-controls" style="margin-top:14px;">' +
+              '<button id="st-yes" class="btn btn-gold" type="button">' + ic('check', 15) + ' Deu Match! (+5 pts)</button>' +
+              '<button id="st-no" class="btn btn-red" type="button">' + ic('x-circle', 15) + ' Não Combinou (0 pts)</button>' +
+            '</div>' +
+            '<div class="taboo-controls" style="margin-top:12px;">' +
+              '<button id="st-hide" class="btn btn-sm btn-ghost" type="button">' + ic('eye-off', 14) + ' Ocultar pergunta</button>' +
+              (state.qStep > 0
+                ? '<button id="st-back" class="btn btn-sm btn-ghost" type="button">' + ic('arrow-left', 14) + ' Pergunta anterior</button>'
+                : '') +
+            '</div>'
+          );
+        }
+        stageHtml = (
+          '<div class="tv-stage-box">' +
+            renderTurnBanner({
+              eyebrow: 'Vez do Casal • Pergunta ' + (state.qStep + 1) + ' de ' + totalQ,
+              couple: currentCouple,
+              coupleBadgeHtml: ic('heart', 14) + ' Casal de costas um para o outro'
+            }) +
+            questionAreaHtml +
+          '</div>'
+        );
+      }
+
+      syncGame({
+        type: 'sintonia-tv',
+        gameId: gameId,
+        coupleId: currentCouple.id,
+        coupleName: currentCouple.name,
+        members: getCoupleMembers(currentCouple),
+        qStep: state.qStep,
+        totalQ: totalQ,
+        revealed: state.revealed,
+        done: turn.done,
+        q: state.revealed ? (qList[state.qStep] || '') : '',
+        roundKey: 'st-' + currentCouple.id + '-' + state.qStep
+      });
+
+      var pills = couples.map(function (c) {
+        var t = state.turns[c.id];
+        var m = getTurnMatches(c.id);
+        var pts = m * 5;
+        var label = t && (t.done || t.answers.length > 0)
+          ? m + '/' + state.questionsPerCouple + ' matches • ' + pts + ' pts'
+          : 'Aguardando';
+        return '<div class="tv-couple-pill ' + (t && t.done ? 'has-val' : '') + '"><div style="display:inline-flex;align-items:center;gap:6px;">' + coupleEmblem(c, 'sm') + ' <strong>' + escapeHtml(c.name) + '</strong></div><br />' + label + '</div>';
+      }).join('');
+
+      body.innerHTML = (
+        '<div class="tv-toolbar">' +
+          '<div class="tv-toolbar-left">' +
+            '<div class="form-group"><label>Casal da vez</label><select id="st-couple" class="form-control">' + coupleOpts + '</select></div>' +
+            '<div class="form-group"><label>Perguntas por casal</label><select id="st-count-opt" class="form-control">' +
+              '<option value="5" ' + (state.questionsPerCouple === 5 ? 'selected' : '') + '>5 perguntas</option>' +
+              '<option value="7" ' + (state.questionsPerCouple === 7 ? 'selected' : '') + '>7 perguntas</option>' +
+              '<option value="10" ' + (state.questionsPerCouple === 10 ? 'selected' : '') + '>10 perguntas</option>' +
+            '</select></div>' +
+          '</div>' +
+          '<div class="tv-toolbar-left">' +
+            '<button id="st-shuffle" class="btn btn-sm btn-ghost" type="button">' + ic('shuffle', 14) + ' Embaralhar</button>' +
+            '<button id="st-count" class="btn btn-sm btn-red" type="button" ' + (turn.done || !state.revealed ? 'disabled' : '') + '>' + ic('bell', 14) + ' 3, 2, 1, JÁ!</button>' +
+          '</div>' +
+        '</div>' +
+        stageHtml +
+        '<div class="tv-round-bar">' +
+          '<div class="tv-round-bar-head"><h4>Sintonia Acumulada (1 casal por vez)</h4><div class="cm-round-btns"><button id="st-apply-exact" class="btn btn-sm" type="button">' + ic('plus', 14) + ' Lançar Pontos Exatos</button><button id="st-apply-podium" class="btn btn-sm btn-gold" type="button">' + ic('trophy', 14) + ' Aplicar Pódio (30/20/10)</button></div></div>' +
+          '<div class="tv-couple-pills">' + pills + '</div>' +
+          '<div id="st-fb" class="tv-feedback hidden"></div>' +
+        '</div>'
+      );
+
+      document.getElementById('st-couple').addEventListener('change', function () {
+        clearTimeouts();
+        state.coupleIdx = Number(this.value) || 0;
+        var nextTurn = getTurn(couples[state.coupleIdx].id);
+        state.qStep = Math.min(nextTurn.answers.length, state.questionsPerCouple - 1);
+        state.revealed = false;
+        state.countdownText = '';
+        render();
+      });
+
+      document.getElementById('st-count-opt').addEventListener('change', function () {
+        clearTimeouts();
+        state.questionsPerCouple = Number(this.value) || 7;
+        shuffledPool = shuffle(SINTONIA_QUESTIONS);
+        state.turns = {};
+        state.qStep = 0;
+        state.revealed = false;
+        state.countdownText = '';
+        render();
+      });
+
+      document.getElementById('st-shuffle').addEventListener('click', function () {
+        clearTimeouts();
+        shuffledPool = shuffle(SINTONIA_QUESTIONS);
+        state.turns = {};
+        state.qStep = 0;
+        state.revealed = false;
+        state.countdownText = '';
+        playTick();
+        render();
+      });
+
+      document.getElementById('st-count').addEventListener('click', function () {
+        clearTimeouts();
+        var steps = ['3...', '2...', '1...', '👉 APONTEM JÁ!'];
+        steps.forEach(function (txt, idx) {
+          state.timeouts.push(setTimeout(function () {
+            state.countdownText = txt;
+            if (idx === 3) playSuccess(); else playTick();
+            render();
+          }, idx * 550));
+        });
+      });
+
+      function recordAnswer(matched) {
+        clearTimeouts();
+        state.countdownText = '';
+        turn.answers[state.qStep] = matched;
+        if (matched) playSuccess(); else playError();
+
+        if (state.qStep + 1 >= totalQ) {
+          turn.done = true;
+          if (getTurnMatches(currentCouple.id) === totalQ) {
+            playFanfare();
+            if (api.launchConfetti) api.launchConfetti();
+          }
+        } else {
+          state.qStep += 1;
+        }
+        render();
+      }
+
+      var revealBtn = document.getElementById('st-reveal');
+      var hideBtn = document.getElementById('st-hide');
+      var yesBtn = document.getElementById('st-yes');
+      var noBtn = document.getElementById('st-no');
+      var backBtn = document.getElementById('st-back');
+      var nextCoupleBtn = document.getElementById('st-next-couple');
+      var redoBtn = document.getElementById('st-redo');
+
+      if (revealBtn) revealBtn.addEventListener('click', function () {
+        state.revealed = true;
+        playTick();
+        render();
+      });
+      if (hideBtn) hideBtn.addEventListener('click', function () {
+        clearTimeouts();
+        state.countdownText = '';
+        state.revealed = false;
+        render();
+      });
+      if (yesBtn) yesBtn.addEventListener('click', function () { recordAnswer(true); });
+      if (noBtn) noBtn.addEventListener('click', function () { recordAnswer(false); });
+      if (backBtn) backBtn.addEventListener('click', function () {
+        clearTimeouts();
+        state.qStep = Math.max(0, state.qStep - 1);
+        state.countdownText = '';
+        render();
+      });
+      if (nextCoupleBtn) nextCoupleBtn.addEventListener('click', function () {
+        clearTimeouts();
+        state.coupleIdx = Number(this.getAttribute('data-next-idx')) || 0;
+        state.qStep = 0;
+        state.revealed = false;
+        state.countdownText = '';
+        render();
+      });
+      if (redoBtn) redoBtn.addEventListener('click', function () {
+        clearTimeouts();
+        state.turns[currentCouple.id] = { answers: [], done: false };
+        state.qStep = 0;
+        state.revealed = false;
+        state.countdownText = '';
+        render();
+      });
+
+      document.getElementById('st-apply-exact').addEventListener('click', function () {
+        var map = {};
+        couples.forEach(function (c) { map[c.id] = getCoupleScore(c.id); });
+        api.applyGameScores(gameId, map, true);
+        var fb = document.getElementById('st-fb');
+        fb.textContent = 'Pontos exatos lançados no Placar Geral!';
+        fb.classList.remove('hidden');
+      });
+      document.getElementById('st-apply-podium').addEventListener('click', function () {
+        var ranked = couples.map(function (c) {
+          var s = getCoupleScore(c.id);
+          return { couple: c, score: s, tieKey: String(s) };
+        }).sort(function (a, b) { return b.score - a.score; });
+        applyRankedPodium(gameId, ranked);
+        var fb = document.getElementById('st-fb');
+        fb.textContent = 'Pódio 30/20/10 aplicado no Placar Geral!';
+        fb.classList.remove('hidden');
+      });
+    }
+
+    activeCleanup = clearTimeouts;
+    render();
+  }
+
+  // =========================================================
+  // 8. CRONÔMETRO COMPARADOR DE EQUIPES (CASAL OU CADA INTEGRANTE)
+  // =========================================================
+  function mountRaceTimer(body, gameId) {
+    var api = getAPI();
+    var couples = api.getCouples();
+    var game = api.getGameById(gameId);
+    var state = {
+      phase: 'turn', // 'turn' | 'compare'
+      mode: (game && game.timerMode === 'individual') ? 'individual' : 'couple',
+      slotIdx: 0,
+      running: false,
+      startedAt: 0,
+      rafId: null,
+      results: {} // { slotKey: { time } }
+    };
+
+    function formatClock(sec) {
+      var mins = Math.floor(sec / 60);
+      var rem = sec - mins * 60;
+      var whole = Math.floor(rem);
+      var cent = Math.floor((rem - whole) * 100);
+      return String(mins).padStart(2, '0') + ':' + String(whole).padStart(2, '0') + '.' + String(cent).padStart(2, '0');
+    }
+
+    function getSlots() {
+      return buildTurnSlots(couples, state.mode);
+    }
+
+    function getNextPendingIdx(slots) {
+      for (var i = 1; i <= slots.length; i++) {
+        var idx = (state.slotIdx + i) % slots.length;
+        if (!state.results[slots[idx].key]) return idx;
+      }
+      return -1;
+    }
+
+    function allPlayed(slots) {
+      return slots.every(function (s) { return Boolean(state.results[s.key]); });
+    }
+
+    function getRankedResults(slots) {
+      var list = [];
+      couples.forEach(function (c) {
+        var cSlots = slots.filter(function (s) { return s.couple.id === c.id; });
+        var recorded = cSlots.filter(function (s) { return Boolean(state.results[s.key]); });
+        if (!recorded.length) return;
+        var totalTime = 0;
+        var details = [];
+        recorded.forEach(function (s) {
+          var t = state.results[s.key].time;
+          totalTime += t;
+          details.push(s.memberName + ': ' + formatClock(t));
+        });
+        list.push({
+          couple: c,
+          time: totalTime,
+          details: details,
+          tieKey: totalTime.toFixed(2)
+        });
+      });
+      list.sort(function (a, b) { return a.time - b.time; });
+      for (var i = 0; i < list.length; i++) {
+        if (i > 0 && list[i].tieKey === list[i - 1].tieKey) {
+          list[i].rank = list[i - 1].rank;
+        } else {
+          list[i].rank = i + 1;
+        }
+      }
+      return list;
+    }
+
+    function render() {
+      var slots = getSlots();
+      if (state.slotIdx >= slots.length) state.slotIdx = 0;
+      var currentSlot = slots[state.slotIdx];
+      var currentRes = state.results[currentSlot.key];
+      var nextIdx = getNextPendingIdx(slots);
+      var doneAll = allPlayed(slots);
+
+      var colsCount = slots.length + 1;
+      var stepperHtml = '<div class="cm-stepper" style="grid-template-columns:repeat(' + Math.min(colsCount, 4) + ',minmax(0,1fr));">';
+      slots.forEach(function (s, idx) {
+        var r = state.results[s.key];
+        var cls = '';
+        if (state.phase === 'turn' && idx === state.slotIdx) cls = r ? 'cleared' : 'current';
+        else if (r) cls = 'cleared';
+        stepperHtml += (
+          '<button class="cm-step-pill ' + cls + '" type="button" data-rt-goto="' + idx + '" style="cursor:pointer;">' +
+            '<strong>' + escapeHtml(s.couple.emoji + ' ' + s.memberName) + '</strong>' +
+            (r ? formatClock(r.time) + ' ✓' : 'Aguardando') +
+          '</button>'
+        );
+      });
+      stepperHtml += (
+        '<button class="cm-step-pill ' + (state.phase === 'compare' ? 'current' : '') + '" type="button" data-rt-compare="1" style="cursor:pointer;">' +
+          '<strong>🏆 Comparar</strong>' +
+          (doneAll ? 'Pronto!' : 'Tempos') +
+        '</button>'
+      );
+      stepperHtml += '</div>';
+
+      var stageHtml = '';
+      if (state.phase === 'compare') {
+        var ranked = getRankedResults(slots);
+        if (!ranked.length) {
+          stageHtml = (
+            '<div class="tv-stage-box">' +
+              '<p class="game-desc">Nenhuma equipe cronometrada ainda!</p>' +
+              '<button id="rt-back-turn" class="btn btn-gold" type="button">◀ Voltar aos Turnos</button>' +
+            '</div>'
+          );
+        } else {
+          var winner = ranked[0];
+          var tied = ranked.filter(function (x) { return x.rank === 1; });
+          var bannerTitle = tied.length > 1
+            ? ic('scale', 16) + ' Empate no Topo: ' + tied.map(function (t) { return escapeHtml(t.couple.name); }).join(' &amp; ')
+            : ic('trophy', 16) + ' Equipe Mais Rápida: ' + escapeHtml(winner.couple.name) + '!';
+          var preset = [30, 20, 10];
+          var cardsHtml = ranked.map(function (item, idx) {
+            var gap = item.time - winner.time;
+            var gapLabel = item.rank === 1 ? 'Líder!' : '+' + gap.toFixed(2) + 's';
+            var pts = idx > 0 && item.tieKey === ranked[idx - 1].tieKey ? (preset[idx - 1] || 0) : (preset[idx] || 0);
+            var subInfo = state.mode === 'individual' ? item.details.map(escapeHtml).join(' + ') + '<br />' : '';
+            return (
+              '<div class="podium-col ' + (item.rank === 1 ? 'first' : '') + '">' +
+                '<div class="podium-medal">' + medalBadge(item.rank) + '</div>' +
+                '<div class="podium-name" style="display:flex;align-items:center;justify-content:center;gap:6px;">' + coupleEmblem(item.couple, 'sm') + ' <span>' + escapeHtml(item.couple.name) + '</span></div>' +
+                '<div class="podium-pts">' + formatClock(item.time) + '</div>' +
+                '<div class="couple-wins">' + subInfo + gapLabel + ' • <strong>+' + pts + ' pts</strong></div>' +
+              '</div>'
+            );
+          }).join('');
+
+          stageHtml = (
+            '<div class="tv-stage-box">' +
+              '<div class="emoji-answer-box" style="margin-bottom:14px;">' + bannerTitle + '</div>' +
+              '<div class="podium-grid">' + cardsHtml + '</div>' +
+              '<div class="taboo-controls" style="margin-top:14px;">' +
+                '<button id="rt-apply" class="btn btn-gold" type="button">' + ic('trophy', 15) + ' Aplicar Pódio (30/20/10) no Placar Geral</button>' +
+                '<button id="rt-reset-round" class="btn btn-ghost" type="button">' + ic('rotate-ccw', 14) + ' Nova Rodada</button>' +
+              '</div>' +
+              '<div id="rt-fb" class="tv-feedback hidden"></div>' +
+            '</div>'
+          );
+        }
+      } else {
+        var clockText = state.running ? '00:00.00' : (currentRes ? formatClock(currentRes.time) : '00:00.00');
+        var actionBtns = '';
+        if (state.running) {
+          actionBtns = '<button id="rt-btn-toggle" class="btn btn-red" type="button">' + ic('stop', 15) + ' TERMINOU! PARAR TEMPO (Espaço)</button>';
+        } else if (currentRes) {
+          actionBtns = (
+            (nextIdx !== -1
+              ? '<button id="rt-next-couple" class="btn btn-gold" type="button" data-next="' + nextIdx + '">' + ic('arrow-right', 15) + ' Próximo Turno (' + escapeHtml(slots[nextIdx].memberName) + ')</button>'
+              : '<button id="rt-go-compare" class="btn btn-gold" type="button">' + ic('trophy', 15) + ' Comparar Tempos &amp; Ver Vencedor!</button>') +
+            ' <button id="rt-retry" class="btn btn-ghost" type="button">' + ic('rotate-ccw', 14) + ' Refazer tentativa</button>'
+          );
+        } else {
+          actionBtns = '<button id="rt-btn-toggle" class="btn btn-gold" type="button">' + ic('play', 15) + ' INICIAR CRONÔMETRO (Espaço)</button>';
+        }
+
+        stageHtml = (
+          '<div class="tv-stage-box">' +
+            renderTurnBanner({
+              eyebrow: 'Vez de agora • Turno ' + (state.slotIdx + 1) + ' de ' + slots.length,
+              personName: state.mode === 'individual' ? currentSlot.memberName : '',
+              couple: currentSlot.couple
+            }) +
+            '<div class="milestone-note">' + (state.running ? ic('zap', 14) + ' Valendo! Pare o tempo assim que concluir a prova!' : (currentRes ? 'Tempo registrado!' : 'Clique em Iniciar (ou aperte Espaço) na largada!')) + '</div>' +
+            '<div id="rt-clock-el" class="ts-clock">' + clockText + '</div>' +
+            '<div class="taboo-controls" style="margin-top:14px;">' + actionBtns + '</div>' +
+          '</div>'
+        );
+      }
+
+      body.innerHTML = (
+        '<div class="tv-toolbar">' +
+          '<div class="tv-toolbar-left">' +
+            '<div class="form-group"><label>Modo da disputa</label><select id="rt-mode" class="form-control">' +
+              '<option value="individual" ' + (state.mode === 'individual' ? 'selected' : '') + '>Cada integrante (2 turnos/casal — soma tempos)</option>' +
+              '<option value="couple" ' + (state.mode === 'couple' ? 'selected' : '') + '>Casal junto (1 turno/casal)</option>' +
+            '</select></div>' +
+          '</div>' +
+          '<div class="milestone-note">Dica: coloque nomes como "Ana &amp; João" em Editar Casais!</div>' +
+        '</div>' +
+        stepperHtml +
+        stageHtml
+      );
+
+      document.getElementById('rt-mode').addEventListener('change', function () {
+        if (state.running) return;
+        state.mode = this.value;
+        state.results = {};
+        state.slotIdx = 0;
+        state.phase = 'turn';
+        render();
+      });
+
+      body.querySelectorAll('[data-rt-goto]').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          if (state.running) return;
+          state.slotIdx = Number(this.getAttribute('data-rt-goto')) || 0;
+          state.phase = 'turn';
+          render();
+        });
+      });
+
+      var cmpBtn = body.querySelector('[data-rt-compare]');
+      if (cmpBtn) {
+        cmpBtn.addEventListener('click', function () {
+          if (state.running) return;
+          state.phase = 'compare';
+          render();
+          if (allPlayed(slots) && api.launchConfetti) api.launchConfetti();
+        });
+      }
+
+      var toggleBtn = document.getElementById('rt-btn-toggle');
+      if (toggleBtn) toggleBtn.addEventListener('click', toggle);
+
+      var nextBtn = document.getElementById('rt-next-couple');
+      if (nextBtn) {
+        nextBtn.addEventListener('click', function () {
+          state.slotIdx = Number(this.getAttribute('data-next')) || 0;
+          state.phase = 'turn';
+          render();
+        });
+      }
+
+      var goCmpBtn = document.getElementById('rt-go-compare');
+      if (goCmpBtn) {
+        goCmpBtn.addEventListener('click', function () {
+          state.phase = 'compare';
+          playFanfare();
+          render();
+          if (api.launchConfetti) api.launchConfetti();
+        });
+      }
+
+      var retryBtn = document.getElementById('rt-retry');
+      if (retryBtn) {
+        retryBtn.addEventListener('click', function () {
+          delete state.results[currentSlot.key];
+          render();
+        });
+      }
+
+      var backTurnBtn = document.getElementById('rt-back-turn');
+      if (backTurnBtn) {
+        backTurnBtn.addEventListener('click', function () {
+          state.phase = 'turn';
+          render();
+        });
+      }
+
+      var resetRoundBtn = document.getElementById('rt-reset-round');
+      if (resetRoundBtn) {
+        resetRoundBtn.addEventListener('click', function () {
+          state.results = {};
+          state.slotIdx = 0;
+          state.phase = 'turn';
+          render();
+        });
+      }
+
+      var applyBtn = document.getElementById('rt-apply');
+      if (applyBtn) {
+        applyBtn.addEventListener('click', function () {
+          var ranked = getRankedResults(slots);
+          if (!ranked.length) return;
+          applyRankedPodium(gameId, ranked);
+          var fb = document.getElementById('rt-fb');
+          fb.textContent = 'Pódio (30/20/10) aplicado no Placar Geral!';
+          fb.classList.remove('hidden');
+        });
+      }
+    }
+
+    function loop() {
+      if (!state.running) return;
+      var elapsed = (performance.now() - state.startedAt) / 1000;
+      var el = document.getElementById('rt-clock-el');
+      if (el) el.textContent = formatClock(elapsed);
+      state.rafId = requestAnimationFrame(loop);
+    }
+
+    function toggle() {
+      if (state.phase !== 'turn') return;
+      var slots = getSlots();
+      var currentSlot = slots[state.slotIdx];
+      if (!state.running) {
+        if (state.results[currentSlot.key]) return;
+        state.running = true;
+        state.startedAt = performance.now();
+        playTone(660, 0.12, 'sine');
+        render();
+        state.rafId = requestAnimationFrame(loop);
+      } else {
+        state.running = false;
+        if (state.rafId) cancelAnimationFrame(state.rafId);
+        var elapsed = (performance.now() - state.startedAt) / 1000;
+        state.results[currentSlot.key] = { time: elapsed };
+        playSuccess();
+        render();
+      }
+    }
+
+    function onKey(e) {
+      if (e.code === 'Space' && !/INPUT|SELECT|TEXTAREA/.test(document.activeElement.tagName)) {
+        e.preventDefault();
+        toggle();
+      }
+    }
+    onPhoneAction(function (act) {
+      if (act.actionType !== 'ten_seconds_toggle') return;
+      var slots = getSlots();
+      var cur = slots[state.slotIdx];
+      if (!cur) return;
+      var mIdx = cur.key.slice(-2) === ':1' ? 1 : 0;
+      if (act.coupleId === cur.couple.id && (state.mode === 'couple' || act.memberIdx === mIdx)) {
+        toggle();
+      }
+    });
+    document.addEventListener('keydown', onKey);
+    activeCleanup = function () {
+      state.running = false;
+      if (state.rafId) cancelAnimationFrame(state.rafId);
+      document.removeEventListener('keydown', onKey);
+    };
+    render();
+  }
+
+  // =========================================================
+  // 9. CORRIDA DOS TRAÇOS COM UNO (TABULEIRO DIGITAL NA TV)
+  // =========================================================
+  function mountUnoRace(body, gameId) {
+    var api = getAPI();
+    var couples = api.getCouples();
+    var state = {
+      totalDashes: 48,
+      turnIdx: 0,
+      direction: 1, // 1 horário | -1 anti-horário
+      progress: {},
+      finishOrder: [],
+      lastMarkedRange: null,
+      pendingAttack: null, // { amount: 2 | 4 }
+      history: [],
+      toastMsg: 'Virem uma carta de UNO e cliquem no número abaixo para riscar automático!'
+    };
+
+    function resetBoard(newTotal) {
+      if (newTotal) state.totalDashes = newTotal;
+      state.turnIdx = 0;
+      state.direction = 1;
+      state.progress = {};
+      couples.forEach(function (c) { state.progress[c.id] = 0; });
+      state.finishOrder = [];
+      state.lastMarkedRange = null;
+      state.pendingAttack = null;
+      state.history = [];
+      state.toastMsg = 'Tabuleiro pronto! Vez de ' + couples[0].emoji + ' ' + couples[0].name + '.';
+    }
+    resetBoard(48);
+
+    function saveSnapshot() {
+      state.history.push(JSON.stringify({
+        turnIdx: state.turnIdx,
+        direction: state.direction,
+        progress: state.progress,
+        finishOrder: state.finishOrder,
+        lastMarkedRange: state.lastMarkedRange,
+        toastMsg: state.toastMsg
+      }));
+      if (state.history.length > 40) state.history.shift();
+    }
+
+    function undo() {
+      if (!state.history.length) return;
+      var snap = JSON.parse(state.history.pop());
+      state.turnIdx = snap.turnIdx;
+      state.direction = snap.direction;
+      state.progress = snap.progress;
+      state.finishOrder = snap.finishOrder;
+      state.lastMarkedRange = snap.lastMarkedRange;
+      state.pendingAttack = null;
+      state.toastMsg = '↩ Última jogada desfeita.';
+      render();
+    }
+
+    function isFinished(cid) {
+      return state.finishOrder.indexOf(cid) !== -1;
+    }
+
+    function advanceTurn(steps) {
+      var remainingCouples = couples.filter(function (c) { return !isFinished(c.id); });
+      if (!remainingCouples.length) return;
+      var idx = state.turnIdx;
+      var count = steps || 1;
+      var guard = 0;
+      while (count > 0 && guard < 12) {
+        idx = (idx + state.direction + couples.length) % couples.length;
+        if (!isFinished(couples[idx].id)) count -= 1;
+        guard += 1;
+      }
+      state.turnIdx = idx;
+    }
+
+    function playNumberCard(num) {
+      if (state.pendingAttack) return;
+      var activeCouple = couples[state.turnIdx];
+      if (isFinished(activeCouple.id)) {
+        advanceTurn(1);
+        render();
+        return;
+      }
+
+      saveSnapshot();
+      var done = state.progress[activeCouple.id] || 0;
+      var left = state.totalDashes - done;
+
+      if (num === 0) {
+        playError();
+        state.lastMarkedRange = null;
+        state.toastMsg = activeCouple.emoji + ' ' + activeCouple.name + ' tirou 0 — nada riscado! Passa a vez.';
+        advanceTurn(1);
+        render();
+        return;
+      }
+
+      if (num > left) {
+        playError();
+        state.lastMarkedRange = null;
+        state.toastMsg = '🚫 PASSOU! ' + activeCouple.emoji + ' ' + activeCouple.name + ' tirou ' + num + ', mas só faltavam ' + left + ' traço(s)!';
+        advanceTurn(1);
+        render();
+        return;
+      }
+
+      var newDone = done + num;
+      state.progress[activeCouple.id] = newDone;
+      state.lastMarkedRange = { coupleId: activeCouple.id, from: done, to: newDone };
+
+      if (newDone >= state.totalDashes) {
+        state.finishOrder.push(activeCouple.id);
+        var place = state.finishOrder.length;
+        var medal = place === 1 ? '🥇' : place === 2 ? '🥈' : '🥉';
+        playFanfare();
+        if (api.launchConfetti) api.launchConfetti();
+        state.toastMsg = medal + ' ' + activeCouple.emoji + ' ' + activeCouple.name + ' ZEROU o tabuleiro e fechou em ' + place + 'º lugar!';
+      } else {
+        playSuccess();
+        state.toastMsg = activeCouple.emoji + ' ' + activeCouple.name + ' riscou +' + num + ' traços! (Faltam ' + (state.totalDashes - newDone) + ')';
+      }
+
+      advanceTurn(1);
+      render();
+    }
+
+    function playActionCard(action) {
+      var activeCouple = couples[state.turnIdx];
+      if (action === 'skip') {
+        saveSnapshot();
+        state.lastMarkedRange = null;
+        playTick();
+        advanceTurn(2);
+        state.toastMsg = '⊘ ' + activeCouple.emoji + ' ' + activeCouple.name + ' usou BLOQUEIO! Próximo casal pulado!';
+        render();
+      } else if (action === 'reverse') {
+        saveSnapshot();
+        state.lastMarkedRange = null;
+        state.direction *= -1;
+        playTick();
+        advanceTurn(1);
+        state.toastMsg = '⇄ ' + activeCouple.emoji + ' ' + activeCouple.name + ' INVERTEU a ordem da corrida!';
+        render();
+      } else if (action === 'plus2' || action === 'plus4') {
+        var amount = action === 'plus2' ? 2 : 4;
+        state.pendingAttack = { amount: amount };
+        playTone(440, 0.14, 'triangle');
+        render();
+      }
+    }
+
+    function applyAttackTo(targetId) {
+      if (!state.pendingAttack) return;
+      var amt = state.pendingAttack.amount;
+      var target = couples.find(function (c) { return c.id === targetId; });
+      if (!target) return;
+
+      saveSnapshot();
+      var current = state.progress[targetId] || 0;
+      state.progress[targetId] = Math.max(0, current - amt);
+      // Se o rival já havia fechado mas foi atacado (caso raro), reabre
+      state.finishOrder = state.finishOrder.filter(function (id) { return id !== targetId || state.progress[id] >= state.totalDashes; });
+      state.lastMarkedRange = null;
+      state.pendingAttack = null;
+      playError();
+      state.toastMsg = '🔥 +' + amt + ' traços devolvidos para ' + target.emoji + ' ' + target.name + '!';
+      advanceTurn(1);
+      render();
+    }
+
+    function render() {
+      var activeCouple = couples[state.turnIdx];
+      var allFinished = state.finishOrder.length >= couples.length;
+
+      var boardsHtml = couples.map(function (c, idx) {
+        var done = state.progress[c.id] || 0;
+        var left = state.totalDashes - done;
+        var finIdx = state.finishOrder.indexOf(c.id);
+        var isActive = !allFinished && idx === state.turnIdx && finIdx === -1;
+        var badge = finIdx !== -1
+          ? (finIdx === 0 ? '🥇 1º' : finIdx === 1 ? '🥈 2º' : '🥉 3º')
+          : done + '/' + state.totalDashes + ' (-' + left + ')';
+
+        var dashesHtml = '';
+        for (var i = 0; i < state.totalDashes; i++) {
+          var isMarked = i < done;
+          var isJust = state.lastMarkedRange && state.lastMarkedRange.coupleId === c.id && i >= state.lastMarkedRange.from && i < state.lastMarkedRange.to;
+          dashesHtml += '<div class="uno-dash ' + (isMarked ? 'marked' : '') + ' ' + (isJust ? 'just-marked' : '') + '">' + (isMarked ? '+' : '|') + '</div>';
+        }
+
+        return (
+          '<section class="uno-board ' + (isActive ? 'active-turn' : '') + ' ' + (finIdx !== -1 ? 'finished' : '') + '" style="--couple-color:' + escapeHtml(c.color) + '">' +
+            '<div class="uno-board-head" data-uno-turn="' + idx + '" title="Clique para passar a vez para este casal">' +
+              '<span class="uno-board-name">' + escapeHtml(c.emoji + ' ' + c.name) + (isActive ? ' ◀' : '') + '</span>' +
+              '<span class="uno-board-count">' + badge + '</span>' +
+            '</div>' +
+            '<div class="uno-dashes-grid">' + dashesHtml + '</div>' +
+          '</section>'
+        );
+      }).join('');
+
+      var numColors = ['u-red', 'u-blue', 'u-green', 'u-yellow'];
+      var numCardsHtml = '';
+      for (var n = 0; n <= 9; n++) {
+        numCardsHtml += '<button class="uno-card-btn ' + numColors[n % 4] + '" type="button" data-uno-num="' + n + '">' + n + '</button>';
+      }
+      var actionCardsHtml = (
+        '<button class="uno-card-btn u-dark" type="button" data-uno-act="skip">⊘ Bloq</button>' +
+        '<button class="uno-card-btn u-dark" type="button" data-uno-act="reverse">⇄ Inv</button>' +
+        '<button class="uno-card-btn u-dark" type="button" data-uno-act="plus2">+2</button>' +
+        '<button class="uno-card-btn u-dark" type="button" data-uno-act="plus4">+4</button>'
+      );
+
+      var attackHtml = '';
+      if (state.pendingAttack) {
+        var targets = couples.filter(function (c, idx) { return idx !== state.turnIdx && !isFinished(c.id); });
+        attackHtml = (
+          '<div class="uno-attack-bar">' +
+            '<span>' + ic('flame', 15) + ' Carta <strong>+' + state.pendingAttack.amount + '</strong>! Escolha qual casal rival recebe mais traços:</span>' +
+            targets.map(function (t) {
+              return '<button class="btn btn-sm btn-gold" type="button" data-uno-target="' + escapeHtml(t.id) + '">' + coupleEmblem(t, 'sm') + ' ' + escapeHtml(t.name) + '</button>';
+            }).join('') +
+            '<button class="btn btn-sm btn-ghost" type="button" id="uno-cancel-atk">Cancelar</button>' +
+          '</div>'
+        );
+      }
+
+      body.innerHTML = (
+        '<div class="tv-toolbar">' +
+          '<div class="tv-toolbar-left">' +
+            '<div class="form-group"><label>Tamanho da folha</label><select id="uno-size" class="form-control">' +
+              '<option value="32" ' + (state.totalDashes === 32 ? 'selected' : '') + '>32 traços (Rápida)</option>' +
+              '<option value="48" ' + (state.totalDashes === 48 ? 'selected' : '') + '>48 traços (Original)</option>' +
+              '<option value="64" ' + (state.totalDashes === 64 ? 'selected' : '') + '>64 traços (Longa)</option>' +
+            '</select></div>' +
+            '<button id="uno-random" class="btn btn-sm" type="button">' + ic('shuffle', 14) + ' Sortear Carta (1–9)</button>' +
+            '<button id="uno-undo" class="btn btn-sm btn-ghost" type="button" ' + (!state.history.length ? 'disabled' : '') + '>' + ic('undo', 14) + ' Desfazer</button>' +
+          '</div>' +
+          '<div class="milestone-note">' +
+            (allFinished ? ic('trophy', 14) + ' Corrida finalizada!' : 'Vez de: <strong>' + escapeHtml(activeCouple.name) + '</strong> (' + (state.direction === 1 ? '↻ Horário' : '↺ Anti-horário') + ')') +
+          '</div>' +
+        '</div>' +
+        (!allFinished
+          ? renderTurnBanner({
+              eyebrow: 'Vez do Casal • ' + (state.direction === 1 ? '↻ Sentido Horário' : '↺ Anti-horário'),
+              couple: activeCouple,
+              compact: true
+            })
+          : '') +
+        '<div class="uno-toast">' + escapeHtml(state.toastMsg) + '</div>' +
+        '<div class="uno-boards-grid">' + boardsHtml + '</div>' +
+        '<div class="uno-cards-wrap">' +
+          '<div class="uno-cards-bar">' + numCardsHtml + actionCardsHtml + '</div>' +
+          attackHtml +
+        '</div>' +
+        '<div class="tv-round-bar">' +
+          '<div class="tv-round-bar-head">' +
+            '<h4>Resultado</h4>' +
+            '<div class="cm-round-btns">' +
+              '<button id="uno-reset" class="btn btn-sm btn-ghost" type="button">' + ic('rotate-ccw', 14) + ' Reiniciar Folhas</button>' +
+              '<button id="uno-apply" class="btn btn-sm btn-gold" type="button">' + ic('trophy', 14) + ' Aplicar Pódio (30/20/10) no Placar Geral</button>' +
+            '</div>' +
+          '</div>' +
+          '<div id="uno-fb" class="tv-feedback hidden"></div>' +
+        '</div>'
+      );
+
+      document.getElementById('uno-size').addEventListener('change', function () {
+        resetBoard(Number(this.value) || 48);
+        render();
+      });
+      document.getElementById('uno-random').addEventListener('click', function () {
+        var r = 1 + Math.floor(Math.random() * 9);
+        playNumberCard(r);
+      });
+      document.getElementById('uno-undo').addEventListener('click', undo);
+      document.getElementById('uno-reset').addEventListener('click', function () {
+        resetBoard();
+        render();
+      });
+
+      body.querySelectorAll('[data-uno-turn]').forEach(function (el) {
+        el.addEventListener('click', function () {
+          var idx = Number(this.getAttribute('data-uno-turn')) || 0;
+          if (!isFinished(couples[idx].id)) {
+            state.turnIdx = idx;
+            state.pendingAttack = null;
+            render();
+          }
+        });
+      });
+
+      body.querySelectorAll('[data-uno-num]').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          playNumberCard(Number(this.getAttribute('data-uno-num')));
+        });
+      });
+
+      body.querySelectorAll('[data-uno-act]').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          playActionCard(this.getAttribute('data-uno-act'));
+        });
+      });
+
+      body.querySelectorAll('[data-uno-target]').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          applyAttackTo(this.getAttribute('data-uno-target'));
+        });
+      });
+
+      var cancelAtk = document.getElementById('uno-cancel-atk');
+      if (cancelAtk) {
+        cancelAtk.addEventListener('click', function () {
+          state.pendingAttack = null;
+          render();
+        });
+      }
+
+      document.getElementById('uno-apply').addEventListener('click', function () {
+        var ranked = couples.map(function (c) {
+          var finIdx = state.finishOrder.indexOf(c.id);
+          var done = state.progress[c.id] || 0;
+          var rankScore = finIdx !== -1 ? (10000 - finIdx * 100) : done;
+          return { couple: c, score: rankScore, tieKey: String(rankScore) };
+        }).sort(function (a, b) { return b.score - a.score; });
+
+        applyRankedPodium(gameId, ranked);
+        var fb = document.getElementById('uno-fb');
+        fb.textContent = 'Pódio (30/20/10) aplicado no Placar Geral!';
+        fb.classList.remove('hidden');
+      });
+    }
+
+    activeCleanup = null;
+    render();
+  }
+
+  // =========================================================
+  // 10. TORNEIO EM CHAVES (HOMENS x HOMENS & MULHERES x MULHERES)
+  // =========================================================
+  function mountBracketMatches(body, gameId) {
+    var api = getAPI();
+    var couples = api.getCouples();
+    var state = {
+      swapped: {}, // { coupleId: boolean } caso a mulher esteja escrita primeiro
+      winners: {}, // { matchId: coupleId }
+      tieBonus: {} // { coupleId: number }
+    };
+
+    var pairs = [
+      [0, 1],
+      [1, 2],
+      [0, 2]
+    ];
+
+    function getMemberName(couple, groupIdx) {
+      var members = getCoupleMembers(couple);
+      var idx = state.swapped[couple.id] ? (groupIdx === 0 ? 1 : 0) : groupIdx;
+      return members[idx];
+    }
+
+    function buildMatches() {
+      var men = pairs.map(function (p, i) {
+        return { id: 'm-' + i, label: 'Duelo ' + (i + 1), groupIdx: 0, a: couples[p[0]], b: couples[p[1]] };
+      });
+      var women = pairs.map(function (p, i) {
+        return { id: 'w-' + i, label: 'Duelo ' + (i + 1), groupIdx: 1, a: couples[p[0]], b: couples[p[1]] };
+      });
+      return { men: men, women: women, all: men.concat(women) };
+    }
+
+    function computeRanking(matches) {
+      var counts = {};
+      couples.forEach(function (c) {
+        counts[c.id] = { couple: c, menWins: 0, womenWins: 0, bonus: state.tieBonus[c.id] || 0, total: 0 };
+      });
+
+      matches.all.forEach(function (m) {
+        var winId = state.winners[m.id];
+        if (!winId || !counts[winId]) return;
+        if (m.groupIdx === 0) counts[winId].menWins += 1;
+        else counts[winId].womenWins += 1;
+      });
+
+      var list = couples.map(function (c) {
+        var item = counts[c.id];
+        item.wins = item.menWins + item.womenWins;
+        item.totalScore = item.wins * 100 + item.bonus;
+        item.tieKey = String(item.totalScore);
+        return item;
+      });
+
+      list.sort(function (a, b) { return b.totalScore - a.totalScore; });
+      for (var i = 0; i < list.length; i++) {
+        if (i > 0 && list[i].tieKey === list[i - 1].tieKey) {
+          list[i].rank = list[i - 1].rank;
+        } else {
+          list[i].rank = i + 1;
+        }
+      }
+      return list;
+    }
+
+    function renderGroupHtml(title, list, nextPendingId) {
+      var cards = list.map(function (m) {
+        var winId = state.winners[m.id];
+        var isNext = !winId && m.id === nextPendingId;
+        var nameA = getMemberName(m.a, m.groupIdx);
+        var nameB = getMemberName(m.b, m.groupIdx);
+        return (
+          '<div class="bracket-match-card' + (isNext ? ' next-up' : '') + '">' +
+            '<div class="bracket-match-label">' + escapeHtml(m.label) + (winId ? ' • ' + ic('check-circle', 12) + ' Definido' : (isNext ? ' • ' + ic('arrow-right', 12) + ' Próximo Duelo' : '')) + '</div>' +
+            '<div class="bracket-vs-row">' +
+              '<button class="bracket-pick-btn ' + (winId === m.a.id ? 'picked' : '') + '" type="button" data-br-pick="' + m.id + '" data-br-win="' + escapeHtml(m.a.id) + '">' +
+                '<strong style="display:inline-flex;align-items:center;gap:5px;">' + coupleEmblem(m.a, 'sm') + ' ' + escapeHtml(nameA) + (winId === m.a.id ? ' ' + ic('trophy', 13) : '') + '</strong>' +
+                '<span class="bracket-couple-tag">Casal: ' + escapeHtml(m.a.name) + '</span>' +
+              '</button>' +
+              '<span class="bracket-vs-badge">VS</span>' +
+              '<button class="bracket-pick-btn ' + (winId === m.b.id ? 'picked' : '') + '" type="button" data-br-pick="' + m.id + '" data-br-win="' + escapeHtml(m.b.id) + '">' +
+                '<strong style="display:inline-flex;align-items:center;gap:5px;">' + coupleEmblem(m.b, 'sm') + ' ' + escapeHtml(nameB) + (winId === m.b.id ? ' ' + ic('trophy', 13) : '') + '</strong>' +
+                '<span class="bracket-couple-tag">Casal: ' + escapeHtml(m.b.name) + '</span>' +
+              '</button>' +
+            '</div>' +
+          '</div>'
+        );
+      }).join('');
+
+      return (
+        '<section class="bracket-group">' +
+          '<h4 class="bracket-group-head">' + title + '</h4>' +
+          cards +
+        '</section>'
+      );
+    }
+
+    function render() {
+      var matches = buildMatches();
+      var doneCount = matches.all.filter(function (m) { return Boolean(state.winners[m.id]); }).length;
+      var firstPending = matches.all.find(function (m) { return !state.winners[m.id]; });
+      var nextPendingId = firstPending ? firstPending.id : '';
+      var ranked = computeRanking(matches);
+      var allDone = doneCount === matches.all.length;
+
+      // Verifica empates no ranking
+      var hasTie = false;
+      for (var i = 1; i < ranked.length; i++) {
+        if (ranked[i].totalScore === ranked[i - 1].totalScore) hasTie = true;
+      }
+
+      var swapStrip = (
+        '<div class="bracket-swap-strip">' +
+          '<span><strong>Integrantes nas chaves:</strong></span>' +
+          couples.map(function (c) {
+            return (
+              '<button class="btn btn-sm btn-ghost" type="button" data-br-swap="' + escapeHtml(c.id) + '" title="Inverter Homem/Mulher deste casal">' +
+                coupleEmblem(c, 'sm') + ' ' + ic('male', 13) + ' ' + escapeHtml(getMemberName(c, 0)) + ' / ' + ic('female', 13) + ' ' + escapeHtml(getMemberName(c, 1)) + ' ⇄' +
+              '</button>'
+            );
+          }).join('') +
+        '</div>'
+      );
+
+      var tieBox = '';
+      if (allDone && hasTie) {
+        tieBox = (
+          '<div class="bracket-tie-box">' +
+            '<div>' + ic('zap', 15) + ' <strong>Empate detectado nas vitórias!</strong> Façam um duelo relâmpago de desempate e cliquem em quem venceu:</div>' +
+            '<div class="taboo-controls" style="margin-top:8px;">' +
+              couples.map(function (c) {
+                return '<button class="btn btn-sm btn-gold" type="button" data-br-tie="' + escapeHtml(c.id) + '">+1 Desempate: ' + escapeHtml(c.name) + '</button>';
+              }).join('') +
+            '</div>' +
+          '</div>'
+        );
+      }
+
+      var preset = [30, 20, 10];
+      var podiumHtml = ranked.map(function (item, idx) {
+        var pts = idx > 0 && item.tieKey === ranked[idx - 1].tieKey ? (preset[idx - 1] || 0) : (preset[idx] || 0);
+        return (
+          '<div class="podium-col ' + (item.rank === 1 ? 'first' : '') + '">' +
+            '<div class="podium-medal">' + medalBadge(item.rank) + '</div>' +
+            '<div class="podium-name" style="display:flex;align-items:center;justify-content:center;gap:6px;">' + coupleEmblem(item.couple, 'sm') + ' <span>' + escapeHtml(item.couple.name) + '</span></div>' +
+            '<div class="podium-pts">' + item.wins + (item.wins === 1 ? ' vitória' : ' vitórias') + '</div>' +
+            '<div class="couple-wins">' + item.menWins + 'M + ' + item.womenWins + 'F' + (item.bonus ? ' (+' + item.bonus + ' desemp.)' : '') + '<br /><strong>+' + pts + ' pts</strong></div>' +
+          '</div>'
+        );
+      }).join('');
+
+      body.innerHTML = (
+        '<div class="tv-toolbar">' +
+          '<div class="milestone-note">Duelos concluídos: <strong>' + doneCount + ' de 6</strong> — clique no vencedor de cada duelo!</div>' +
+          '<button id="br-reset" class="btn btn-sm btn-ghost" type="button">' + ic('rotate-ccw', 14) + ' Zerar Chaves</button>' +
+        '</div>' +
+        swapStrip +
+        '<div class="bracket-cols">' +
+          renderGroupHtml(ic('male', 15) + ' Chave Homens × Homens (3 duelos)', matches.men, nextPendingId) +
+          renderGroupHtml(ic('female', 15) + ' Chave Mulheres × Mulheres (3 duelos)', matches.women, nextPendingId) +
+        '</div>' +
+        tieBox +
+        '<div class="tv-round-bar">' +
+          '<div class="tv-round-bar-head"><h4>Ranking Top 1, 2 e 3</h4><button id="br-apply" class="btn btn-sm btn-gold" type="button">' + ic('trophy', 14) + ' Aplicar Pódio (30/20/10) no Placar Geral</button></div>' +
+          '<div class="podium-grid">' + podiumHtml + '</div>' +
+          '<div id="br-fb" class="tv-feedback hidden"></div>' +
+        '</div>'
+      );
+
+      body.querySelectorAll('[data-br-swap]').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          var cid = this.getAttribute('data-br-swap');
+          state.swapped[cid] = !state.swapped[cid];
+          render();
+        });
+      });
+
+      body.querySelectorAll('[data-br-pick]').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          var mid = this.getAttribute('data-br-pick');
+          var wid = this.getAttribute('data-br-win');
+          state.winners[mid] = wid;
+          var nowDone = buildMatches().all.every(function (m) { return Boolean(state.winners[m.id]); });
+          if (nowDone) {
+            playFanfare();
+            if (api.launchConfetti) api.launchConfetti();
+          } else {
+            playSuccess();
+          }
+          render();
+        });
+      });
+
+      body.querySelectorAll('[data-br-tie]').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          var cid = this.getAttribute('data-br-tie');
+          state.tieBonus[cid] = (state.tieBonus[cid] || 0) + 1;
+          playSuccess();
+          render();
+        });
+      });
+
+      document.getElementById('br-reset').addEventListener('click', function () {
+        state.winners = {};
+        state.tieBonus = {};
+        render();
+      });
+
+      document.getElementById('br-apply').addEventListener('click', function () {
+        var curMatches = buildMatches();
+        var curDone = curMatches.all.some(function (m) { return Boolean(state.winners[m.id]); });
+        if (!curDone) return alert('Marque o vencedor de pelo menos 1 duelo antes de aplicar.');
+        var curRanked = computeRanking(curMatches);
+        applyRankedPodium(gameId, curRanked);
+        var fb = document.getElementById('br-fb');
+        fb.textContent = 'Top 1, 2 e 3 (30/20/10) aplicado no Placar Geral!';
+        fb.classList.remove('hidden');
+      });
+    }
+
+    activeCleanup = null;
+    render();
+  }
+
+  // =========================================================
+  // 11. MÍMICA NATALINA CONTRA O RELÓGIO (NA TV)
+  // =========================================================
+  var MIMICA_DECK = [
+    // Animais (22)
+    { tag: 'Animal', text: 'Cachorro' },
+    { tag: 'Animal', text: 'Gato' },
+    { tag: 'Animal', text: 'Macaco' },
+    { tag: 'Animal', text: 'Elefante' },
+    { tag: 'Animal', text: 'Sapo' },
+    { tag: 'Animal', text: 'Galinha' },
+    { tag: 'Animal', text: 'Cobra' },
+    { tag: 'Animal', text: 'Leão' },
+    { tag: 'Animal', text: 'Peixe' },
+    { tag: 'Animal', text: 'Pássaro' },
+    { tag: 'Animal', text: 'Cavalo' },
+    { tag: 'Animal', text: 'Pinguim' },
+    { tag: 'Animal', text: 'Coelho' },
+    { tag: 'Animal', text: 'Jacaré' },
+    { tag: 'Animal', text: 'Borboleta' },
+    { tag: 'Animal', text: 'Girafa' },
+    { tag: 'Animal', text: 'Canguru' },
+    { tag: 'Animal', text: 'Vaca' },
+    { tag: 'Animal', text: 'Porco' },
+    { tag: 'Animal', text: 'Ovelha' },
+    { tag: 'Animal', text: 'Tubarão' },
+    { tag: 'Animal', text: 'Abelha' },
+    // Objetos (20)
+    { tag: 'Objeto', text: 'Escova de dentes' },
+    { tag: 'Objeto', text: 'Guarda-chuva' },
+    { tag: 'Objeto', text: 'Violão' },
+    { tag: 'Objeto', text: 'Celular' },
+    { tag: 'Objeto', text: 'Tesoura' },
+    { tag: 'Objeto', text: 'Bicicleta' },
+    { tag: 'Objeto', text: 'Vassoura' },
+    { tag: 'Objeto', text: 'Relógio' },
+    { tag: 'Objeto', text: 'Óculos' },
+    { tag: 'Objeto', text: 'Espelho' },
+    { tag: 'Objeto', text: 'Martelo' },
+    { tag: 'Objeto', text: 'Chave' },
+    { tag: 'Objeto', text: 'Câmera fotográfica' },
+    { tag: 'Objeto', text: 'Bola de futebol' },
+    { tag: 'Objeto', text: 'Ventilador' },
+    { tag: 'Objeto', text: 'Panela' },
+    { tag: 'Objeto', text: 'Garfo e faca' },
+    { tag: 'Objeto', text: 'Travesseiro' },
+    { tag: 'Objeto', text: 'Livro' },
+    { tag: 'Objeto', text: 'Chapéu' },
+    // Ações Simples (12)
+    { tag: 'Ação Simples', text: 'Dormindo' },
+    { tag: 'Ação Simples', text: 'Nadando' },
+    { tag: 'Ação Simples', text: 'Dirigindo um carro' },
+    { tag: 'Ação Simples', text: 'Pescando' },
+    { tag: 'Ação Simples', text: 'Cozinhando' },
+    { tag: 'Ação Simples', text: 'Comendo espaguete' },
+    { tag: 'Ação Simples', text: 'Chutando uma bola' },
+    { tag: 'Ação Simples', text: 'Tomando banho' },
+    { tag: 'Ação Simples', text: 'Tirando uma selfie' },
+    { tag: 'Ação Simples', text: 'Varrendo o chão' },
+    { tag: 'Ação Simples', text: 'Pulando corda' },
+    { tag: 'Ação Simples', text: 'Tocando piano' }
+  ];
+
+  function mountMimicaTV(body, gameId) {
+    var api = getAPI();
+    var couples = api.getCouples();
+    var state = {
+      roundsPerCouple: 2,
+      turnIdx: 0,
+      duration: 60,
+      remaining: 60,
+      phase: 'idle', // idle | running | turn-done | podium
+      privateTv: false,
+      timerId: null,
+      deck: shuffle(MIMICA_DECK),
+      cardIdx: 0,
+      turnScore: 0,
+      results: {} // { 'coupleId:roundIdx': score }
+    };
+
+    onPhoneAction(function (act) {
+      if (act.actionType !== 'mimica_action' || state.phase !== 'running') return;
+      var turns = getTurns();
+      var cur = turns[state.turnIdx];
+      if (!cur || act.coupleId !== cur.couple.id || act.memberIdx !== (cur.roundIdx % 2)) return;
+      var a = act.payload && act.payload.act;
+      if (a === 'ok') {
+        state.turnScore += 1;
+        playSuccess();
+        nextCard();
+        render();
+      } else if (a === 'pass') {
+        playTick();
+        nextCard();
+        render();
+      }
+    });
+
+    function getTurns() {
+      var list = [];
+      for (var r = 0; r < state.roundsPerCouple; r++) {
+        for (var c = 0; c < couples.length; c++) {
+          var cp = couples[c];
+          var members = getCoupleMembers(cp);
+          list.push({
+            key: cp.id + ':' + r,
+            roundIdx: r,
+            couple: cp,
+            mimeName: members[r % 2],
+            guesserName: members[(r + 1) % 2]
+          });
+        }
+      }
+      return list;
+    }
+
+    function nextCard() {
+      state.cardIdx = (state.cardIdx + 1) % state.deck.length;
+      if (state.cardIdx === 0) state.deck = shuffle(MIMICA_DECK);
+    }
+
+    function stopTimer() {
+      if (state.timerId) clearInterval(state.timerId);
+      state.timerId = null;
+    }
+
+    function finishCurrentTurn() {
+      stopTimer();
+      var turns = getTurns();
+      var cur = turns[state.turnIdx];
+      if (cur) state.results[cur.key] = state.turnScore;
+      state.phase = 'turn-done';
+    }
+
+    function getNextPendingTurnIdx(turns) {
+      for (var i = 1; i <= turns.length; i++) {
+        var idx = (state.turnIdx + i) % turns.length;
+        if (state.results[turns[idx].key] === undefined) return idx;
+      }
+      return -1;
+    }
+
+    function getCoupleBreakdown(cp) {
+      var scores = [];
+      var sum = 0;
+      var playedAny = false;
+      for (var r = 0; r < state.roundsPerCouple; r++) {
+        var val = state.results[cp.id + ':' + r];
+        if (val !== undefined) {
+          playedAny = true;
+          sum += val;
+        }
+        scores.push(val);
+      }
+      return { scores: scores, sum: sum, playedAny: playedAny };
+    }
+
+    function getRankedResults() {
+      var list = couples.map(function (cp) {
+        var bd = getCoupleBreakdown(cp);
+        return { couple: cp, sum: bd.sum, scores: bd.scores, playedAny: bd.playedAny, tieKey: String(bd.sum) };
+      }).filter(function (x) { return x.playedAny; });
+
+      list.sort(function (a, b) { return b.sum - a.sum; });
+      for (var i = 0; i < list.length; i++) {
+        if (i > 0 && list[i].tieKey === list[i - 1].tieKey) {
+          list[i].rank = list[i - 1].rank;
+        } else {
+          list[i].rank = i + 1;
+        }
+      }
+      return list;
+    }
+
+    function render() {
+      var turns = getTurns();
+      if (state.turnIdx >= turns.length) state.turnIdx = 0;
+      var cur = turns[state.turnIdx];
+      var card = state.deck[state.cardIdx];
+      var doneCount = turns.filter(function (t) { return state.results[t.key] !== undefined; }).length;
+      var nextIdx = getNextPendingTurnIdx(turns);
+      var allDone = doneCount === turns.length;
+
+      var pills = couples.map(function (c) {
+        var bd = getCoupleBreakdown(c);
+        var parts = bd.scores.map(function (v, idx) {
+          return 'R' + (idx + 1) + ': ' + (v === undefined ? '—' : v);
+        }).join(' • ');
+        var isCurrent = state.phase !== 'podium' && cur.couple.id === c.id;
+        return (
+          '<div class="tv-couple-pill ' + (isCurrent ? 'has-val' : '') + '">' +
+            '<div style="display:inline-flex;align-items:center;gap:6px;">' + coupleEmblem(c, 'sm') + ' <strong>' + escapeHtml(c.name) + '</strong></div> (' + bd.sum + ' acertos)<br />' +
+            '<span style="font-size:0.78rem;color:var(--text-muted);">' + parts + '</span>' +
+          '</div>'
+        );
+      }).join('');
+
+      var stageHtml = '';
+      if (state.phase === 'podium') {
+        var ranked = getRankedResults();
+        if (!ranked.length) {
+          stageHtml = (
+            '<div class="tv-stage-box">' +
+              '<p class="game-desc">Nenhum turno jogado ainda!</p>' +
+              '<button id="mm-back" class="btn btn-gold" type="button">' + ic('arrow-left', 14) + ' Voltar aos Turnos</button>' +
+            '</div>'
+          );
+        } else {
+          var winner = ranked[0];
+          var tied = ranked.filter(function (x) { return x.rank === 1; });
+          var banner = tied.length > 1
+            ? ic('scale', 16) + ' Empate no Topo: ' + tied.map(function (t) { return escapeHtml(t.couple.name); }).join(' &amp; ')
+            : ic('trophy', 16) + ' Campeão da Mímica: ' + escapeHtml(winner.couple.name) + '!';
+          var preset = [30, 20, 10];
+          var cardsHtml = ranked.map(function (item, idx) {
+            var pts = idx > 0 && item.tieKey === ranked[idx - 1].tieKey ? (preset[idx - 1] || 0) : (preset[idx] || 0);
+            var breakdown = item.scores.map(function (v, i) { return 'R' + (i + 1) + ': ' + (v === undefined ? '—' : v); }).join(' • ');
+            return (
+              '<div class="podium-col ' + (item.rank === 1 ? 'first' : '') + '">' +
+                '<div class="podium-medal">' + medalBadge(item.rank) + '</div>' +
+                '<div class="podium-name" style="display:flex;align-items:center;justify-content:center;gap:6px;">' + coupleEmblem(item.couple, 'sm') + ' <span>' + escapeHtml(item.couple.name) + '</span></div>' +
+                '<div class="podium-pts">' + item.sum + ' acertos</div>' +
+                '<div class="couple-wins">' + breakdown + '<br /><strong>+' + pts + ' pts</strong></div>' +
+              '</div>'
+            );
+          }).join('');
+
+          stageHtml = (
+            '<div class="tv-stage-box">' +
+              '<div class="emoji-answer-box" style="margin-bottom:14px;">' + banner + '</div>' +
+              '<div class="podium-grid">' + cardsHtml + '</div>' +
+              '<div class="taboo-controls" style="margin-top:14px;">' +
+                '<button id="mm-apply" class="btn btn-gold" type="button">' + ic('trophy', 15) + ' Aplicar Pódio (30/20/10) no Placar Geral</button>' +
+                '<button id="mm-reset-all" class="btn btn-ghost" type="button">' + ic('rotate-ccw', 14) + ' Nova Disputa</button>' +
+              '</div>' +
+              '<div id="mm-fb" class="tv-feedback hidden"></div>' +
+            '</div>'
+          );
+        }
+      } else if (state.phase === 'running') {
+        stageHtml = (
+          '<div class="tv-stage-box">' +
+            renderTurnBanner({
+              eyebrow: 'Rodada ' + (cur.roundIdx + 1) + ' de ' + state.roundsPerCouple + ' • Turno ' + (state.turnIdx + 1) + ' de ' + turns.length,
+              personName: cur.mimeName,
+              couple: cur.couple,
+              roles: [
+                { icon: 'theater', text: 'Faz a mímica: ' + cur.mimeName, primary: true },
+                { icon: 'eye-off', text: 'Adivinha (de costas): ' + cur.guesserName }
+              ]
+            }) +
+            '<div class="taboo-card" style="max-width:640px;">' +
+              (state.privateTv
+                ? '<div class="taboo-word" style="font-size:1.35rem;">' + ic('eye-off', 18) + ' Modo Privado: Mímica enviada para o celular de ' + escapeHtml(cur.mimeName) + '!</div>'
+                : '<div class="milestone-note" style="margin-bottom:6px;">' + escapeHtml(card.tag) + '</div>' +
+                  '<div class="taboo-word" style="font-size:clamp(1.7rem,4.2vw,2.6rem);margin-bottom:8px;">' + escapeHtml(card.text) + '</div>' +
+                  '<div class="milestone-note">' + ic('ban', 13) + ' Proibido falar, fazer sons ou apontar objetos!</div>') +
+            '</div>' +
+            '<div class="taboo-controls">' +
+              '<button id="mm-ok" class="btn btn-gold" type="button">' + ic('check', 15) + ' Acertou (+1) →</button>' +
+              '<button id="mm-pass" class="btn" type="button">' + ic('skip-forward', 14) + ' Passar ↓</button>' +
+              '<button id="mm-stop" class="btn btn-ghost" type="button">' + ic('stop', 14) + ' Encerrar Turno</button>' +
+            '</div>' +
+          '</div>'
+        );
+      } else if (state.phase === 'turn-done') {
+        var scoreVal = state.results[cur.key] || 0;
+        stageHtml = (
+          '<div class="tv-stage-box">' +
+            '<div class="emoji-answer-box" style="margin-bottom:10px;">' + ic('clock', 16) + ' Fim do turno de ' + escapeHtml(cur.couple.name) + '</div>' +
+            '<div class="sintonia-question">Placar do turno: <strong>' + scoreVal + (scoreVal === 1 ? ' acerto' : ' acertos') + '</strong>!</div>' +
+            '<div class="taboo-controls" style="margin-top:14px;">' +
+              (nextIdx !== -1
+                ? '<button id="mm-next" class="btn btn-gold" type="button" data-next="' + nextIdx + '">' + ic('arrow-right', 15) + ' Próximo Turno (R' + (turns[nextIdx].roundIdx + 1) + ' • ' + escapeHtml(turns[nextIdx].mimeName) + ')</button>'
+                : '<button id="mm-go-podium" class="btn btn-gold" type="button">' + ic('trophy', 15) + ' Ver Pódio Final!</button>') +
+              '<button id="mm-retry" class="btn btn-ghost" type="button">' + ic('rotate-ccw', 14) + ' Refazer este turno</button>' +
+            '</div>' +
+          '</div>'
+        );
+      } else {
+        stageHtml = (
+          '<div class="tv-stage-box">' +
+            renderTurnBanner({
+              eyebrow: 'Rodada ' + (cur.roundIdx + 1) + ' de ' + state.roundsPerCouple + ' • Turno ' + (state.turnIdx + 1) + ' de ' + turns.length,
+              personName: cur.mimeName,
+              couple: cur.couple,
+              roles: [
+                { icon: 'theater', text: 'Faz a mímica: ' + cur.mimeName, primary: true },
+                { icon: 'eye-off', text: 'Adivinha (de costas): ' + cur.guesserName }
+              ]
+            }) +
+            '<p class="game-desc">Quando quem vai adivinhar estiver de costas para a TV, clique em Valendo!</p>' +
+            '<button id="mm-start" class="btn btn-gold" type="button">' + ic('play', 15) + ' Valendo! (' + state.duration + 's)</button>' +
+          '</div>'
+        );
+      }
+
+      body.innerHTML = (
+        '<div class="tv-toolbar">' +
+          '<div class="tv-toolbar-left">' +
+            '<div class="form-group"><label>Turnos por casal</label><select id="mm-rounds" class="form-control">' +
+              '<option value="2" ' + (state.roundsPerCouple === 2 ? 'selected' : '') + '>2 turnos/casal (cada um faz 1x)</option>' +
+              '<option value="1" ' + (state.roundsPerCouple === 1 ? 'selected' : '') + '>1 turno/casal (rápido)</option>' +
+            '</select></div>' +
+            '<div class="form-group"><label>Tempo</label><select id="mm-dur" class="form-control">' +
+              '<option value="45" ' + (state.duration === 45 ? 'selected' : '') + '>45s</option>' +
+              '<option value="60" ' + (state.duration === 60 ? 'selected' : '') + '>60s</option>' +
+              '<option value="90" ' + (state.duration === 90 ? 'selected' : '') + '>90s</option>' +
+            '</select></div>' +
+            '<button id="mm-podium-btn" class="btn btn-sm ' + (allDone ? 'btn-gold' : '') + '" type="button">' + ic('trophy', 14) + ' ' + (state.phase === 'podium' ? 'Voltar' : 'Ver Pódio') + '</button>' +
+            '<label class="btn btn-sm btn-ghost" style="cursor:pointer;"><input id="mm-priv" type="checkbox" ' + (state.privateTv ? 'checked' : '') + ' /> Carta só no celular</label>' +
+          '</div>' +
+          '<div class="cm-timer-text" id="mm-clock">' + (state.phase === 'running' ? state.remaining + 's • Acertos: ' + state.turnScore : doneCount + '/' + turns.length + ' turnos') + '</div>' +
+        '</div>' +
+        stageHtml +
+        '<div class="tv-round-bar">' +
+          '<div class="tv-round-bar-head"><h4>Placar Acumulado (' + state.roundsPerCouple + (state.roundsPerCouple === 1 ? ' turno' : ' turnos') + '/casal)</h4></div>' +
+          '<div class="tv-couple-pills">' + pills + '</div>' +
+        '</div>'
+      );
+
+      var mmPriv = document.getElementById('mm-priv');
+      if (mmPriv) mmPriv.addEventListener('change', function () { state.privateTv = this.checked; render(); });
+
+      syncGame({
+        type: 'mimica-tv',
+        gameId: gameId,
+        title: 'Mímica Contra o Relógio',
+        phase: state.phase,
+        activeCoupleName: cur.couple.name,
+        secretTarget: { coupleId: cur.couple.id, memberIdx: cur.roundIdx % 2 },
+        tag: state.phase === 'running' ? card.tag : '',
+        text: state.phase === 'running' ? card.text : '',
+        roundKey: 'mm-' + cur.key
+      });
+
+      document.getElementById('mm-rounds').addEventListener('change', function () {
+        if (state.phase === 'running') return;
+        state.roundsPerCouple = Number(this.value) || 2;
+        state.deck = shuffle(MIMICA_DECK);
+        state.cardIdx = 0;
+        state.results = {};
+        state.turnIdx = 0;
+        state.phase = 'idle';
+        render();
+      });
+
+      document.getElementById('mm-dur').addEventListener('change', function () {
+        state.duration = Number(this.value) || 60;
+        if (state.phase === 'idle') { state.remaining = state.duration; render(); }
+      });
+
+      document.getElementById('mm-podium-btn').addEventListener('click', function () {
+        if (state.phase === 'running') return;
+        state.phase = state.phase === 'podium' ? 'idle' : 'podium';
+        render();
+      });
+
+      function startTurn() {
+        stopTimer();
+        state.turnScore = 0;
+        state.remaining = state.duration;
+        state.phase = 'running';
+        nextCard();
+        render();
+        state.timerId = setInterval(function () {
+          state.remaining -= 1;
+          var clk = document.getElementById('mm-clock');
+          if (clk) clk.textContent = state.remaining + 's • Acertos: ' + state.turnScore;
+          if (state.remaining <= 0) {
+            finishCurrentTurn();
+            if (api.playBeep) api.playBeep();
+            render();
+          }
+        }, 1000);
+      }
+
+      if (state.phase === 'running') {
+        document.getElementById('mm-ok').addEventListener('click', function () {
+          state.turnScore += 1;
+          playSuccess();
+          nextCard();
+          render();
+        });
+        document.getElementById('mm-pass').addEventListener('click', function () {
+          playTick();
+          nextCard();
+          render();
+        });
+        document.getElementById('mm-stop').addEventListener('click', function () {
+          finishCurrentTurn();
+          render();
+        });
+      } else if (state.phase === 'turn-done') {
+        var nextBtn = document.getElementById('mm-next');
+        if (nextBtn) {
+          nextBtn.addEventListener('click', function () {
+            state.turnIdx = Number(this.getAttribute('data-next')) || 0;
+            state.phase = 'idle';
+            render();
+          });
+        }
+        var goPodBtn = document.getElementById('mm-go-podium');
+        if (goPodBtn) {
+          goPodBtn.addEventListener('click', function () {
+            state.phase = 'podium';
+            playFanfare();
+            render();
+            if (api.launchConfetti) api.launchConfetti();
+          });
+        }
+        document.getElementById('mm-retry').addEventListener('click', function () {
+          delete state.results[cur.key];
+          state.phase = 'idle';
+          render();
+        });
+      } else if (state.phase === 'podium') {
+        var backBtn = document.getElementById('mm-back');
+        if (backBtn) backBtn.addEventListener('click', function () { state.phase = 'idle'; render(); });
+        var resetAllBtn = document.getElementById('mm-reset-all');
+        if (resetAllBtn) {
+          resetAllBtn.addEventListener('click', function () {
+            state.deck = shuffle(TABOO_DECK);
+            state.cardIdx = 0;
+            state.results = {};
+            state.turnIdx = 0;
+            state.phase = 'idle';
+            render();
+          });
+        }
+        var applyBtn = document.getElementById('mm-apply');
+        if (applyBtn) {
+          applyBtn.addEventListener('click', function () {
+            var ranked = getRankedResults();
+            if (!ranked.length) return;
+            applyRankedPodium(gameId, ranked);
+            var fb = document.getElementById('mm-fb');
+            fb.textContent = 'Pódio (30/20/10) aplicado no Placar Geral!';
+            fb.classList.remove('hidden');
+          });
+        }
+      } else {
+        document.getElementById('mm-start').addEventListener('click', startTurn);
+      }
+    }
+
+    function onKey(e) {
+      if (state.phase !== 'running') return;
+      if (/INPUT|SELECT|TEXTAREA/.test(document.activeElement.tagName)) return;
+      if (e.code === 'ArrowRight') {
+        e.preventDefault();
+        state.turnScore += 1;
+        playSuccess();
+        nextCard();
+        render();
+      } else if (e.code === 'ArrowDown') {
+        e.preventDefault();
+        playTick();
+        nextCard();
+        render();
+      }
+    }
+    onPhoneAction(function (act) {
+      if (act.actionType !== 'taboo_action' || state.phase !== 'running') return;
+      var turns = getTurns();
+      var cur = turns[state.turnIdx];
+      if (!cur || act.coupleId !== cur.couple.id || act.memberIdx !== ((cur.roundIdx + 1) % 2)) return;
+      var a = act.payload && act.payload.act;
+      if (a === 'ok') {
+        state.turnScore += 1;
+        playSuccess();
+        nextCard();
+        render();
+      } else if (a === 'pass') {
+        playTick();
+        nextCard();
+        render();
+      }
+    });
+    document.addEventListener('keydown', onKey);
+
+    activeCleanup = function () {
+      stopTimer();
+      document.removeEventListener('keydown', onKey);
+    };
+    render();
+  }
+
+  // =========================================================
+  // 12. PLACAR DE TENTATIVAS (ACERTOU / ERROU — FECHAR O PILOTO)
+  // =========================================================
+  function mountAttemptsGame(body, gameId) {
+    var api = getAPI();
+    var couples = api.getCouples();
+    var slots = buildTurnSlots(couples, 'individual');
+    var state = {
+      phase: 'turn', // 'turn' | 'compare'
+      attemptsPerPerson: 3,
+      slotIdx: 0,
+      results: {}, // { slotKey: [true, false, ...] }
+      tieBonus: {}
+    };
+
+    function isSlotDone(slot) {
+      var arr = state.results[slot.key];
+      return Boolean(arr && arr.length >= state.attemptsPerPerson);
+    }
+
+    function getSlotHits(slot) {
+      var arr = state.results[slot.key] || [];
+      return arr.filter(Boolean).length;
+    }
+
+    function getNextPendingIdx() {
+      for (var i = 1; i <= slots.length; i++) {
+        var idx = (state.slotIdx + i) % slots.length;
+        if (!isSlotDone(slots[idx])) return idx;
+      }
+      return -1;
+    }
+
+    function allPlayed() {
+      return slots.every(isSlotDone);
+    }
+
+    function getRankedResults() {
+      var list = couples.map(function (c) {
+        var cSlots = slots.filter(function (s) { return s.couple.id === c.id; });
+        var hits = 0;
+        var details = [];
+        var playedAny = false;
+        cSlots.forEach(function (s) {
+          var arr = state.results[s.key] || [];
+          if (arr.length) playedAny = true;
+          var h = arr.filter(Boolean).length;
+          hits += h;
+          details.push(s.memberName + ': ' + h + '/' + state.attemptsPerPerson);
+        });
+        var bonus = state.tieBonus[c.id] || 0;
+        var totalScore = hits * 100 + bonus;
+        return {
+          couple: c,
+          hits: hits,
+          bonus: bonus,
+          totalScore: totalScore,
+          details: details,
+          playedAny: playedAny,
+          tieKey: String(totalScore)
+        };
+      }).filter(function (x) { return x.playedAny; });
+
+      list.sort(function (a, b) { return b.totalScore - a.totalScore; });
+      for (var i = 0; i < list.length; i++) {
+        if (i > 0 && list[i].tieKey === list[i - 1].tieKey) {
+          list[i].rank = list[i - 1].rank;
+        } else {
+          list[i].rank = i + 1;
+        }
+      }
+      return list;
+    }
+
+    function render() {
+      var curSlot = slots[state.slotIdx];
+      var curArr = state.results[curSlot.key] || [];
+      var curDone = isSlotDone(curSlot);
+      var nextIdx = getNextPendingIdx();
+      var doneAll = allPlayed();
+
+      var stepperHtml = '<div class="cm-stepper" style="grid-template-columns:repeat(4,minmax(0,1fr));">';
+      slots.forEach(function (s, idx) {
+        var arr = state.results[s.key] || [];
+        var done = isSlotDone(s);
+        var hits = arr.filter(Boolean).length;
+        var cls = '';
+        if (state.phase === 'turn' && idx === state.slotIdx) cls = done ? 'cleared' : 'current';
+        else if (done) cls = 'cleared';
+        stepperHtml += (
+          '<button class="cm-step-pill ' + cls + '" type="button" data-at-goto="' + idx + '" style="cursor:pointer;">' +
+            '<strong>' + escapeHtml(s.memberName) + '</strong>' +
+            (done ? hits + '/' + state.attemptsPerPerson + ' ✓' : (arr.length ? arr.length + '/' + state.attemptsPerPerson : 'Aguardando')) +
+          '</button>'
+        );
+      });
+      stepperHtml += (
+        '<button class="cm-step-pill ' + (state.phase === 'compare' ? 'current' : '') + '" type="button" data-at-compare="1" style="cursor:pointer;">' +
+          '<strong>' + ic('trophy', 14) + ' Pódio</strong>' +
+          (doneAll ? 'Pronto!' : 'Placar') +
+        '</button>'
+      );
+      stepperHtml += '</div>';
+
+      var pills = couples.map(function (c) {
+        var cSlots = slots.filter(function (s) { return s.couple.id === c.id; });
+        var hits = cSlots.reduce(function (acc, s) { return acc + getSlotHits(s); }, 0);
+        var totalPossible = state.attemptsPerPerson * 2;
+        var parts = cSlots.map(function (s) {
+          return s.memberName + ': ' + getSlotHits(s) + '/' + state.attemptsPerPerson;
+        }).join(' • ');
+        return (
+          '<div class="tv-couple-pill ' + (hits > 0 ? 'has-val' : '') + '">' +
+            '<div style="display:inline-flex;align-items:center;gap:6px;">' + coupleEmblem(c, 'sm') + ' <strong>' + escapeHtml(c.name) + '</strong></div> (' + hits + '/' + totalPossible + ' acertos)<br />' +
+            '<span style="font-size:0.78rem;color:var(--text-muted);">' + escapeHtml(parts) + '</span>' +
+          '</div>'
+        );
+      }).join('');
+
+      var stageHtml = '';
+      if (state.phase === 'compare') {
+        var ranked = getRankedResults();
+        if (!ranked.length) {
+          stageHtml = (
+            '<div class="tv-stage-box">' +
+              '<p class="game-desc">Nenhuma tentativa registrada ainda!</p>' +
+              '<button id="at-back" class="btn btn-gold" type="button">' + ic('arrow-left', 14) + ' Voltar aos Turnos</button>' +
+            '</div>'
+          );
+        } else {
+          var winner = ranked[0];
+          var tied = ranked.filter(function (x) { return x.rank === 1; });
+          var hasAnyTie = false;
+          for (var i = 1; i < ranked.length; i++) {
+            if (ranked[i].totalScore === ranked[i - 1].totalScore) hasAnyTie = true;
+          }
+          var banner = tied.length > 1
+            ? ic('scale', 16) + ' Empate no Topo: ' + tied.map(function (t) { return escapeHtml(t.couple.name); }).join(' &amp; ')
+            : ic('trophy', 16) + ' Melhor Pontaria: ' + escapeHtml(winner.couple.name) + '!';
+          var preset = [30, 20, 10];
+          var cardsHtml = ranked.map(function (item, idx) {
+            var pts = idx > 0 && item.tieKey === ranked[idx - 1].tieKey ? (preset[idx - 1] || 0) : (preset[idx] || 0);
+            return (
+              '<div class="podium-col ' + (item.rank === 1 ? 'first' : '') + '">' +
+                '<div class="podium-medal">' + medalBadge(item.rank) + '</div>' +
+                '<div class="podium-name" style="display:flex;align-items:center;justify-content:center;gap:6px;">' + coupleEmblem(item.couple, 'sm') + ' <span>' + escapeHtml(item.couple.name) + '</span></div>' +
+                '<div class="podium-pts">' + item.hits + (item.hits === 1 ? ' acerto' : ' acertos') + '</div>' +
+                '<div class="couple-wins">' + item.details.map(escapeHtml).join(' • ') + (item.bonus ? ' (+' + item.bonus + ' desemp.)' : '') + '<br /><strong>+' + pts + ' pts</strong></div>' +
+              '</div>'
+            );
+          }).join('');
+
+          var tieBox = (doneAll && hasAnyTie)
+            ? '<div class="bracket-tie-box"><div>' + ic('zap', 15) + ' <strong>Empate detectado!</strong> Façam 1 tentativa extra de desempate e marquem quem acertou:</div><div class="taboo-controls" style="margin-top:8px;">' +
+                couples.map(function (c) {
+                  return '<button class="btn btn-sm btn-gold" type="button" data-at-tie="' + escapeHtml(c.id) + '">+1 Desempate: ' + escapeHtml(c.name) + '</button>';
+                }).join('') +
+              '</div></div>'
+            : '';
+
+          stageHtml = (
+            '<div class="tv-stage-box">' +
+              '<div class="emoji-answer-box" style="margin-bottom:14px;">' + banner + '</div>' +
+              '<div class="podium-grid">' + cardsHtml + '</div>' +
+              tieBox +
+              '<div class="taboo-controls" style="margin-top:14px;">' +
+                '<button id="at-apply" class="btn btn-gold" type="button">' + ic('trophy', 15) + ' Aplicar Pódio (30/20/10) no Placar Geral</button>' +
+                '<button id="at-reset-all" class="btn btn-ghost" type="button">' + ic('rotate-ccw', 14) + ' Nova Rodada</button>' +
+              '</div>' +
+              '<div id="at-fb" class="tv-feedback hidden"></div>' +
+            '</div>'
+          );
+        }
+      } else {
+        var badgesHtml = '';
+        for (var t = 0; t < state.attemptsPerPerson; t++) {
+          var badgeIcon = ic('circle', 13);
+          if (t < curArr.length) badgeIcon = curArr[t] ? ic('check-circle', 13) : ic('x-circle', 13);
+          else if (t === curArr.length) badgeIcon = ic('arrow-right', 13);
+          badgesHtml += '<span class="material-tag" style="font-size:1rem;padding:6px 13px;display:inline-flex;align-items:center;gap:5px;">T' + (t + 1) + ': ' + badgeIcon + '</span>';
+        }
+
+        var actionBtns = '';
+        if (!curDone) {
+          actionBtns = (
+            '<button id="at-hit" class="btn btn-gold" type="button" style="font-size:1.05rem;padding:12px 22px;">' + ic('check', 16) + ' ACERTOU!</button>' +
+            '<button id="at-miss" class="btn btn-red" type="button" style="font-size:1.05rem;padding:12px 22px;">' + ic('x-circle', 16) + ' ERROU</button>' +
+            (curArr.length ? '<button id="at-undo" class="btn btn-ghost" type="button">' + ic('undo', 14) + ' Desfazer</button>' : '')
+          );
+        } else {
+          actionBtns = (
+            (nextIdx !== -1
+              ? '<button id="at-next" class="btn btn-gold" type="button" data-next="' + nextIdx + '">' + ic('arrow-right', 15) + ' Próximo Integrante (' + escapeHtml(slots[nextIdx].memberName) + ')</button>'
+              : '<button id="at-go-compare" class="btn btn-gold" type="button">' + ic('trophy', 15) + ' Ver Pódio Final!</button>') +
+            ' <button id="at-retry" class="btn btn-ghost" type="button">' + ic('rotate-ccw', 14) + ' Refazer turno</button>'
+          );
+        }
+
+        stageHtml = (
+          '<div class="tv-stage-box">' +
+            renderTurnBanner({
+              eyebrow: 'Vez de agora • Turno ' + (state.slotIdx + 1) + ' de ' + slots.length,
+              personName: curSlot.memberName,
+              couple: curSlot.couple
+            }) +
+            '<div class="sintonia-question">' + (curDone ? 'Fechou com <strong>' + getSlotHits(curSlot) + ' de ' + state.attemptsPerPerson + '</strong> acertos!' : 'Tentativa <strong>' + (curArr.length + 1) + ' de ' + state.attemptsPerPerson + '</strong>') + '</div>' +
+            '<div class="materials-tags" style="justify-content:center;margin-bottom:16px;">' + badgesHtml + '</div>' +
+            '<div class="taboo-controls">' + actionBtns + '</div>' +
+          '</div>'
+        );
+      }
+
+      body.innerHTML = (
+        '<div class="tv-toolbar">' +
+          '<div class="tv-toolbar-left">' +
+            '<div class="form-group"><label>Tentativas por pessoa</label><select id="at-count" class="form-control">' +
+              '<option value="1" ' + (state.attemptsPerPerson === 1 ? 'selected' : '') + '>1 tentativa</option>' +
+              '<option value="3" ' + (state.attemptsPerPerson === 3 ? 'selected' : '') + '>3 tentativas</option>' +
+              '<option value="5" ' + (state.attemptsPerPerson === 5 ? 'selected' : '') + '>5 tentativas</option>' +
+            '</select></div>' +
+          '</div>' +
+          '<button id="at-clear" class="btn btn-sm btn-ghost" type="button">' + ic('rotate-ccw', 14) + ' Zerar Tudo</button>' +
+        '</div>' +
+        stepperHtml +
+        stageHtml +
+        '<div class="tv-round-bar">' +
+          '<div class="tv-round-bar-head"><h4>Soma de Acertos por Casal</h4></div>' +
+          '<div class="tv-couple-pills">' + pills + '</div>' +
+        '</div>'
+      );
+
+      document.getElementById('at-count').addEventListener('change', function () {
+        state.attemptsPerPerson = Number(this.value) || 3;
+        state.results = {};
+        state.tieBonus = {};
+        state.slotIdx = 0;
+        state.phase = 'turn';
+        render();
+      });
+
+      document.getElementById('at-clear').addEventListener('click', function () {
+        state.results = {};
+        state.tieBonus = {};
+        state.slotIdx = 0;
+        state.phase = 'turn';
+        render();
+      });
+
+      body.querySelectorAll('[data-at-goto]').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          state.slotIdx = Number(this.getAttribute('data-at-goto')) || 0;
+          state.phase = 'turn';
+          render();
+        });
+      });
+
+      var cmpBtn = body.querySelector('[data-at-compare]');
+      if (cmpBtn) {
+        cmpBtn.addEventListener('click', function () {
+          state.phase = 'compare';
+          render();
+          if (doneAll && api.launchConfetti) api.launchConfetti();
+        });
+      }
+
+      function markAttempt(hit) {
+        if (!state.results[curSlot.key]) state.results[curSlot.key] = [];
+        if (state.results[curSlot.key].length >= state.attemptsPerPerson) return;
+        state.results[curSlot.key].push(hit);
+        if (hit) playSuccess(); else playError();
+        if (state.results[curSlot.key].length >= state.attemptsPerPerson && getSlotHits(curSlot) === state.attemptsPerPerson) {
+          playFanfare();
+          if (api.launchConfetti) api.launchConfetti();
+        }
+        render();
+      }
+
+      var hitBtn = document.getElementById('at-hit');
+      var missBtn = document.getElementById('at-miss');
+      var undoBtn = document.getElementById('at-undo');
+      var nextBtn = document.getElementById('at-next');
+      var goCmpBtn = document.getElementById('at-go-compare');
+      var retryBtn = document.getElementById('at-retry');
+      var backBtn = document.getElementById('at-back');
+      var resetAllBtn = document.getElementById('at-reset-all');
+      var applyBtn = document.getElementById('at-apply');
+
+      if (hitBtn) hitBtn.addEventListener('click', function () { markAttempt(true); });
+      if (missBtn) missBtn.addEventListener('click', function () { markAttempt(false); });
+      if (undoBtn) undoBtn.addEventListener('click', function () {
+        if (state.results[curSlot.key]) state.results[curSlot.key].pop();
+        render();
+      });
+      if (nextBtn) nextBtn.addEventListener('click', function () {
+        state.slotIdx = Number(this.getAttribute('data-next')) || 0;
+        state.phase = 'turn';
+        render();
+      });
+      if (goCmpBtn) goCmpBtn.addEventListener('click', function () {
+        state.phase = 'compare';
+        playFanfare();
+        render();
+        if (api.launchConfetti) api.launchConfetti();
+      });
+      if (retryBtn) retryBtn.addEventListener('click', function () {
+        delete state.results[curSlot.key];
+        render();
+      });
+      if (backBtn) backBtn.addEventListener('click', function () {
+        state.phase = 'turn';
+        render();
+      });
+      if (resetAllBtn) resetAllBtn.addEventListener('click', function () {
+        state.results = {};
+        state.tieBonus = {};
+        state.slotIdx = 0;
+        state.phase = 'turn';
+        render();
+      });
+      if (applyBtn) applyBtn.addEventListener('click', function () {
+        var ranked = getRankedResults();
+        if (!ranked.length) return;
+        applyRankedPodium(gameId, ranked);
+        var fb = document.getElementById('at-fb');
+        fb.textContent = 'Pódio (30/20/10) aplicado no Placar Geral!';
+        fb.classList.remove('hidden');
+      });
+
+      body.querySelectorAll('[data-at-tie]').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          var cid = this.getAttribute('data-at-tie');
+          state.tieBonus[cid] = (state.tieBonus[cid] || 0) + 1;
+          playSuccess();
+          render();
+        });
+      });
+    }
+
+    activeCleanup = null;
+    render();
+  }
+
+  // =========================================================
+  // 13. DESENHO NAS COSTAS (FASES PROGRESSIVAS + RANDOM)
+  // =========================================================
+  var BACK_DRAW_DECK = [
+    // Fase 1 — Fácil (12)
+    { tier: 1, tierLabel: 'Fase 1 • Fácil', sketch: 'sun', name: 'Sol', tip: 'Círculo no meio com raios em volta' },
+    { tier: 1, tierLabel: 'Fase 1 • Fácil', sketch: 'moon', name: 'Lua Crescente', tip: 'Formato de letra C curvada' },
+    { tier: 1, tierLabel: 'Fase 1 • Fácil', sketch: 'heart', name: 'Coração', tip: 'Dois arcos encontrando na ponta de baixo' },
+    { tier: 1, tierLabel: 'Fase 1 • Fácil', sketch: 'cross', name: 'Cruz', tip: 'Traço vertical comprido + traço horizontal' },
+    { tier: 1, tierLabel: 'Fase 1 • Fácil', sketch: 'cloud', name: 'Nuvem', tip: 'Base reta com voltinhas fofas em cima' },
+    { tier: 1, tierLabel: 'Fase 1 • Fácil', sketch: 'lollipop', name: 'Pirulito', tip: 'Círculo em espiral + palito reto embaixo' },
+    { tier: 1, tierLabel: 'Fase 1 • Fácil', sketch: 'cup', name: 'Xícara', tip: 'Copinho arredondado + alça do lado' },
+    { tier: 1, tierLabel: 'Fase 1 • Fácil', sketch: 'apple', name: 'Maçã', tip: 'Bolinha achatada + cabinho e folhinha em cima' },
+    { tier: 1, tierLabel: 'Fase 1 • Fácil', sketch: 'leaf', name: 'Folha', tip: 'Formato de gota + risco central no meio' },
+    { tier: 1, tierLabel: 'Fase 1 • Fácil', sketch: 'glasses', name: 'Óculos', tip: 'Dois círculos ligados por um tracinho' },
+    { tier: 1, tierLabel: 'Fase 1 • Fácil', sketch: 'balloon', name: 'Balão de Festa', tip: 'Oval em cima + cordinha ondulada embaixo' },
+    { tier: 1, tierLabel: 'Fase 1 • Fácil', sketch: 'smiley', name: 'Rosto Feliz', tip: 'Círculo grande + 2 olhinhos + sorriso' },
+    // Fase 2 — Médio (12)
+    { tier: 2, tierLabel: 'Fase 2 • Médio', sketch: 'house', name: 'Casinha', tip: 'Quadrado embaixo + telhado triangular + porta' },
+    { tier: 2, tierLabel: 'Fase 2 • Médio', sketch: 'boat', name: 'Barco à Vela', tip: 'Casco curvado embaixo + mastro + vela triangular' },
+    { tier: 2, tierLabel: 'Fase 2 • Médio', sketch: 'candle', name: 'Vela Acesa', tip: 'Retângulo vertical + chama em gota no topo' },
+    { tier: 2, tierLabel: 'Fase 2 • Médio', sketch: 'gift', name: 'Caixa de Presente', tip: 'Quadrado + fita em cruz + laço em cima' },
+    { tier: 2, tierLabel: 'Fase 2 • Médio', sketch: 'crown', name: 'Coroa', tip: 'Base reta embaixo + 3 pontas em zigue-zague' },
+    { tier: 2, tierLabel: 'Fase 2 • Médio', sketch: 'bell', name: 'Sino', tip: 'Arco aberto embaixo + bolinha do badalo' },
+    { tier: 2, tierLabel: 'Fase 2 • Médio', sketch: 'cake', name: 'Bolo com Vela', tip: 'Retângulo deitado + velinha acesa em cima' },
+    { tier: 2, tierLabel: 'Fase 2 • Médio', sketch: 'fish', name: 'Peixe', tip: 'Corpo oval + rabo triangular + olhinho' },
+    { tier: 2, tierLabel: 'Fase 2 • Médio', sketch: 'icecream', name: 'Sorvete de Casquinha', tip: 'Cone triangular + bola redonda em cima' },
+    { tier: 2, tierLabel: 'Fase 2 • Médio', sketch: 'umbrella', name: 'Guarda-Chuva', tip: 'Meia-lua grande em cima + cabo curvado em J' },
+    { tier: 2, tierLabel: 'Fase 2 • Médio', sketch: 'anchor', name: 'Âncora', tip: 'Argola no topo + haste + gancho curvado embaixo' },
+    { tier: 2, tierLabel: 'Fase 2 • Médio', sketch: 'key', name: 'Chave', tip: 'Argola na ponta + haste + dentinhos na outra ponta' },
+    // Fase 3 — Difícil (12)
+    { tier: 3, tierLabel: 'Fase 3 • Difícil', sketch: 'angel', name: 'Anjo', tip: 'Cabeça redonda + auréola em cima + duas asas' },
+    { tier: 3, tierLabel: 'Fase 3 • Difícil', sketch: 'church', name: 'Igrejinha', tip: 'Parede + telhado pontudo + cruz no topo + porta' },
+    { tier: 3, tierLabel: 'Fase 3 • Difícil', sketch: 'shooting-star', name: 'Estrela Cadente', tip: 'Estrela de 5 pontas + 3 riscos de cauda atrás' },
+    { tier: 3, tierLabel: 'Fase 3 • Difícil', sketch: 'car', name: 'Carrinho', tip: 'Base retangular + teto em cima + 2 rodinhas' },
+    { tier: 3, tierLabel: 'Fase 3 • Difícil', sketch: 'butterfly', name: 'Borboleta', tip: 'Corpo fino no meio + 4 asas simétricas' },
+    { tier: 3, tierLabel: 'Fase 3 • Difícil', sketch: 'sheep', name: 'Ovelha', tip: 'Corpo de nuvem + cabecinha na ponta + patinhas' },
+    { tier: 3, tierLabel: 'Fase 3 • Difícil', sketch: 'rocket', name: 'Foguete', tip: 'Corpo pontudo + 2 aletas laterais + fogo embaixo' },
+    { tier: 3, tierLabel: 'Fase 3 • Difícil', sketch: 'guitar', name: 'Violão', tip: 'Corpo em formato de 8 + braço comprido em cima' },
+    { tier: 3, tierLabel: 'Fase 3 • Difícil', sketch: 'bike', name: 'Bicicleta', tip: 'Duas rodas + quadro triangular ligando os centros' },
+    { tier: 3, tierLabel: 'Fase 3 • Difícil', sketch: 'camera', name: 'Câmera Fotográfica', tip: 'Retângulo + lente redonda no meio + botão em cima' },
+    { tier: 3, tierLabel: 'Fase 3 • Difícil', sketch: 'owl', name: 'Coruja', tip: 'Corpo oval + 2 olhos grandes + bico no meio' },
+    { tier: 3, tierLabel: 'Fase 3 • Difícil', sketch: 'castle', name: 'Castelo', tip: 'Muralha com torres quadradas e portão arqueado' }
+  ];
+
+  function mountBackDrawTV(body, gameId) {
+    var api = getAPI();
+    var couples = api.getCouples();
+    var slots = buildTurnSlots(couples, 'individual');
+    var tierDecks = { 1: [], 2: [], 3: [] };
+    var tierCursors = { 1: 0, 2: 0, 3: 0 };
+    var assigned = {}; // { 'phaseIdx:slotKey': item }
+
+    var PHASE_NAMES = {
+      1: ['Médio'],
+      2: ['Fácil', 'Difícil'],
+      3: ['Fácil', 'Médio', 'Difícil']
+    };
+    var PHASE_TIERS = {
+      1: [2],
+      2: [1, 3],
+      3: [1, 2, 3]
+    };
+
+    var state = {
+      phaseCount: 3, // 3 (Fácil -> Médio -> Difícil) | 2 | 1
+      phaseIdx: 0,
+      screen: 'turn', // 'turn' | 'compare'
+      slotIdx: 0,
+      revealed: false,
+      privateTv: false,
+      timerRunning: false,
+      remaining: 60,
+      timerId: null,
+      results: {}, // { 'phaseIdx:slotKey': true | false }
+      tieBonus: {}
+    };
+
+    function getPhaseTier(pIdx) {
+      var list = PHASE_TIERS[state.phaseCount] || [1, 2, 3];
+      return list[pIdx] || 1;
+    }
+
+    function getPhaseName(pIdx) {
+      var names = PHASE_NAMES[state.phaseCount] || ['Fácil', 'Médio', 'Difícil'];
+      return names[pIdx] || 'Fácil';
+    }
+
+    function dealAllPhases() {
+      tierDecks = {
+        1: shuffle(BACK_DRAW_DECK.filter(function (item) { return item.tier === 1; })),
+        2: shuffle(BACK_DRAW_DECK.filter(function (item) { return item.tier === 2; })),
+        3: shuffle(BACK_DRAW_DECK.filter(function (item) { return item.tier === 3; }))
+      };
+      tierCursors = { 1: 0, 2: 0, 3: 0 };
+      assigned = {};
+      for (var p = 0; p < state.phaseCount; p++) {
+        var tier = getPhaseTier(p);
+        var deck = tierDecks[tier];
+        slots.forEach(function (s) {
+          assigned[p + ':' + s.key] = deck[tierCursors[tier] % deck.length];
+          tierCursors[tier] += 1;
+        });
+      }
+    }
+
+    dealAllPhases();
+
+    function stopTimer() {
+      if (state.timerId) clearInterval(state.timerId);
+      state.timerId = null;
+      state.timerRunning = false;
+    }
+
+    function turnKey(pIdx, slotKey) {
+      return pIdx + ':' + slotKey;
+    }
+
+    function getNextPendingTurn() {
+      for (var p = state.phaseIdx; p < state.phaseCount; p++) {
+        var startSlot = p === state.phaseIdx ? state.slotIdx + 1 : 0;
+        for (var i = startSlot; i < slots.length; i++) {
+          if (state.results[turnKey(p, slots[i].key)] === undefined) {
+            return { phaseIdx: p, slotIdx: i };
+          }
+        }
+      }
+      for (var p2 = 0; p2 < state.phaseCount; p2++) {
+        for (var i2 = 0; i2 < slots.length; i2++) {
+          if (state.results[turnKey(p2, slots[i2].key)] === undefined) {
+            return { phaseIdx: p2, slotIdx: i2 };
+          }
+        }
+      }
+      return null;
+    }
+
+    function allPlayed() {
+      for (var p = 0; p < state.phaseCount; p++) {
+        for (var i = 0; i < slots.length; i++) {
+          if (state.results[turnKey(p, slots[i].key)] === undefined) return false;
+        }
+      }
+      return true;
+    }
+
+    function getCoupleHitsInPhase(coupleId, pIdx) {
+      return slots.filter(function (s) {
+        return s.couple.id === coupleId && state.results[turnKey(pIdx, s.key)] === true;
+      }).length;
+    }
+
+    function getCoupleTotalHits(coupleId) {
+      var total = 0;
+      for (var p = 0; p < state.phaseCount; p++) {
+        total += getCoupleHitsInPhase(coupleId, p);
+      }
+      return total;
+    }
+
+    function getRankedResults() {
+      var list = couples.map(function (c) {
+        var playedAny = false;
+        for (var p = 0; p < state.phaseCount; p++) {
+          if (slots.some(function (s) { return s.couple.id === c.id && state.results[turnKey(p, s.key)] !== undefined; })) {
+            playedAny = true;
+          }
+        }
+        var hits = getCoupleTotalHits(c.id);
+        var bonus = state.tieBonus[c.id] || 0;
+        var totalScore = hits * 100 + bonus;
+        var details = [];
+        for (var p2 = 0; p2 < state.phaseCount; p2++) {
+          details.push('F' + (p2 + 1) + ': ' + getCoupleHitsInPhase(c.id, p2) + '/2');
+        }
+        return {
+          couple: c,
+          hits: hits,
+          bonus: bonus,
+          totalScore: totalScore,
+          details: details,
+          playedAny: playedAny,
+          tieKey: String(totalScore)
+        };
+      }).filter(function (x) { return x.playedAny; });
+
+      list.sort(function (a, b) { return b.totalScore - a.totalScore; });
+      for (var i = 0; i < list.length; i++) {
+        if (i > 0 && list[i].tieKey === list[i - 1].tieKey) {
+          list[i].rank = list[i - 1].rank;
+        } else {
+          list[i].rank = i + 1;
+        }
+      }
+      return list;
+    }
+
+    function render() {
+      var curSlot = slots[state.slotIdx];
+      var partnerSlot = slots.find(function (s) {
+        return s.couple.id === curSlot.couple.id && s.key !== curSlot.key;
+      }) || curSlot;
+      var curKey = turnKey(state.phaseIdx, curSlot.key);
+      var curItem = assigned[curKey];
+      var curRes = state.results[curKey];
+      var nextTurn = getNextPendingTurn();
+      var doneAll = allPlayed();
+      var totalPossiblePerCouple = state.phaseCount * 2;
+
+      var phaseBarHtml = '<div class="cm-stepper" style="grid-template-columns:repeat(' + (state.phaseCount + 1) + ',minmax(0,1fr));margin-bottom:10px;">';
+      for (var p = 0; p < state.phaseCount; p++) {
+        var doneInPhase = slots.filter(function (s) { return state.results[turnKey(p, s.key)] !== undefined; }).length;
+        var pCls = '';
+        if (state.screen === 'turn' && p === state.phaseIdx) pCls = 'current';
+        else if (doneInPhase === slots.length) pCls = 'cleared';
+        phaseBarHtml += (
+          '<button class="cm-step-pill ' + pCls + '" type="button" data-bd-phase="' + p + '" style="cursor:pointer;">' +
+            '<strong>Fase ' + (p + 1) + ' • ' + getPhaseName(p) + '</strong>' +
+            doneInPhase + '/' + slots.length + ' turnos' +
+          '</button>'
+        );
+      }
+      phaseBarHtml += (
+        '<button class="cm-step-pill ' + (state.screen === 'compare' ? 'current' : (doneAll ? 'cleared' : '')) + '" type="button" data-bd-compare="1" style="cursor:pointer;">' +
+          '<strong>' + ic('trophy', 14) + ' Pódio</strong>' +
+          (doneAll ? 'Pronto!' : 'Placar') +
+        '</button>'
+      );
+      phaseBarHtml += '</div>';
+
+      var stepperHtml = '<div class="cm-stepper" style="grid-template-columns:repeat(3,minmax(0,1fr));">';
+      slots.forEach(function (s, idx) {
+        var r = state.results[turnKey(state.phaseIdx, s.key)];
+        var cls = '';
+        if (state.screen === 'turn' && idx === state.slotIdx) cls = r !== undefined ? 'cleared' : 'current';
+        else if (r !== undefined) cls = 'cleared';
+        var label = r === true ? 'Acertou ✓' : r === false ? 'Errou ✕' : 'Aguardando';
+        stepperHtml += (
+          '<button class="cm-step-pill ' + cls + '" type="button" data-bd-goto="' + idx + '" style="cursor:pointer;">' +
+            '<strong>' + escapeHtml(s.memberName) + '</strong>' +
+            label +
+          '</button>'
+        );
+      });
+      stepperHtml += '</div>';
+
+      var pills = couples.map(function (c) {
+        var hits = getCoupleTotalHits(c.id);
+        return (
+          '<div class="tv-couple-pill ' + (hits > 0 ? 'has-val' : '') + '">' +
+            '<div style="display:inline-flex;align-items:center;gap:6px;">' + coupleEmblem(c, 'sm') + ' <strong>' + escapeHtml(c.name) + '</strong></div><br />' +
+            hits + ' de ' + totalPossiblePerCouple + ' acertos' +
+          '</div>'
+        );
+      }).join('');
+
+      var stageHtml = '';
+      if (state.screen === 'compare') {
+        var ranked = getRankedResults();
+        if (!ranked.length) {
+          stageHtml = (
+            '<div class="tv-stage-box">' +
+              '<p class="game-desc">Nenhum turno registrado ainda!</p>' +
+              '<button id="bd-back" class="btn btn-gold" type="button">' + ic('arrow-left', 14) + ' Voltar aos Turnos</button>' +
+            '</div>'
+          );
+        } else {
+          var winner = ranked[0];
+          var tied = ranked.filter(function (x) { return x.rank === 1; });
+          var hasAnyTie = false;
+          for (var i = 1; i < ranked.length; i++) {
+            if (ranked[i].totalScore === ranked[i - 1].totalScore) hasAnyTie = true;
+          }
+          var banner = tied.length > 1
+            ? ic('scale', 16) + ' Empate no Topo: ' + tied.map(function (t) { return escapeHtml(t.couple.name); }).join(' &amp; ')
+            : ic('trophy', 16) + ' Campeão do Desenho: ' + escapeHtml(winner.couple.name) + '!';
+          var preset = [30, 20, 10];
+          var cardsHtml = ranked.map(function (item, idx) {
+            var pts = idx > 0 && item.tieKey === ranked[idx - 1].tieKey ? (preset[idx - 1] || 0) : (preset[idx] || 0);
+            return (
+              '<div class="podium-col ' + (item.rank === 1 ? 'first' : '') + '">' +
+                '<div class="podium-medal">' + medalBadge(item.rank) + '</div>' +
+                '<div class="podium-name" style="display:flex;align-items:center;justify-content:center;gap:6px;">' + coupleEmblem(item.couple, 'sm') + ' <span>' + escapeHtml(item.couple.name) + '</span></div>' +
+                '<div class="podium-pts">' + item.hits + '/' + totalPossiblePerCouple + ' acertos</div>' +
+                '<div class="couple-wins">' + item.details.map(escapeHtml).join(' • ') + (item.bonus ? ' (+' + item.bonus + ' desemp.)' : '') + '<br /><strong>+' + pts + ' pts</strong></div>' +
+              '</div>'
+            );
+          }).join('');
+
+          var tieBox = (doneAll && hasAnyTie)
+            ? '<div class="bracket-tie-box"><div>' + ic('zap', 15) + ' <strong>Empate detectado!</strong> Façam 1 desenho relâmpago de desempate e marquem quem acertou:</div><div class="taboo-controls" style="margin-top:8px;">' +
+                couples.map(function (c) {
+                  return '<button class="btn btn-sm btn-gold" type="button" data-bd-tie="' + escapeHtml(c.id) + '">+1 Desempate: ' + escapeHtml(c.name) + '</button>';
+                }).join('') +
+              '</div></div>'
+            : '';
+
+          stageHtml = (
+            '<div class="tv-stage-box">' +
+              '<div class="emoji-answer-box" style="margin-bottom:14px;">' + banner + '</div>' +
+              '<div class="podium-grid">' + cardsHtml + '</div>' +
+              tieBox +
+              '<div class="taboo-controls" style="margin-top:14px;">' +
+                '<button id="bd-apply" class="btn btn-gold" type="button">' + ic('trophy', 15) + ' Aplicar Pódio (30/20/10) no Placar Geral</button>' +
+                '<button id="bd-reset-all" class="btn btn-ghost" type="button">' + ic('rotate-ccw', 14) + ' Nova Rodada</button>' +
+              '</div>' +
+              '<div id="bd-fb" class="tv-feedback hidden"></div>' +
+            '</div>'
+          );
+        }
+      } else if (curRes !== undefined) {
+        stageHtml = (
+          '<div class="tv-stage-box">' +
+            renderTurnBanner({
+              eyebrow: 'Fase ' + (state.phaseIdx + 1) + ' (' + getPhaseName(state.phaseIdx) + ') • Turno concluído',
+              personName: curSlot.memberName,
+              couple: curSlot.couple,
+              roles: [
+                { icon: 'palette', text: 'Desenha nas costas: ' + curSlot.memberName, primary: true },
+                { icon: 'eye-off', text: 'Adivinha no papel: ' + partnerSlot.memberName }
+              ]
+            }) +
+            '<div class="emoji-answer-box" style="margin-bottom:10px;">' + (curRes ? ic('check-circle', 16) + ' ACERTOU! (' + escapeHtml(curItem.name) + ')' : ic('x-circle', 16) + ' NÃO ACERTOU (' + escapeHtml(curItem.name) + ')') + '</div>' +
+            '<div class="taboo-controls" style="margin-top:12px;">' +
+              (nextTurn
+                ? '<button id="bd-next" class="btn btn-gold" type="button" data-next-phase="' + nextTurn.phaseIdx + '" data-next-slot="' + nextTurn.slotIdx + '">' + ic('arrow-right', 15) + ' Próximo (' + (nextTurn.phaseIdx !== state.phaseIdx ? 'Fase ' + (nextTurn.phaseIdx + 1) + ' • ' : '') + escapeHtml(slots[nextTurn.slotIdx].memberName) + ')</button>'
+                : '<button id="bd-go-compare" class="btn btn-gold" type="button">' + ic('trophy', 15) + ' Ver Pódio Final!</button>') +
+              '<button id="bd-retry" class="btn btn-ghost" type="button">' + ic('rotate-ccw', 14) + ' Refazer turno</button>' +
+            '</div>' +
+          '</div>'
+        );
+      } else {
+        stageHtml = (
+          '<div class="tv-stage-box">' +
+            renderTurnBanner({
+              eyebrow: 'Fase ' + (state.phaseIdx + 1) + ' de ' + state.phaseCount + ' (' + getPhaseName(state.phaseIdx) + ') • Turno ' + (state.slotIdx + 1) + ' de ' + slots.length,
+              personName: curSlot.memberName,
+              couple: curSlot.couple,
+              roles: [
+                { icon: 'palette', text: 'Desenha nas costas: ' + curSlot.memberName, primary: true },
+                { icon: 'eye-off', text: 'Adivinha no papel: ' + partnerSlot.memberName }
+              ]
+            }) +
+            (state.revealed
+              ? (state.privateTv
+                  ? '<div class="taboo-card" style="max-width:560px;"><div class="taboo-word" style="font-size:1.3rem;">' + ic('eye-off', 18) + ' Modo Privado: Desenho enviado para o celular de ' + escapeHtml(curSlot.memberName) + '!</div></div>'
+                  : '<div class="taboo-card" style="max-width:560px;">' +
+                      '<div class="milestone-note" style="margin-bottom:6px;">' + ic('scale', 13) + ' ' + escapeHtml(curItem.tierLabel) + '</div>' +
+                      (window.NatalIcons ? window.NatalIcons.sketch(curItem.sketch) : '') +
+                      '<div class="taboo-word" style="margin-bottom:6px;">' + escapeHtml(curItem.name) + '</div>' +
+                      '<div class="milestone-note">Dica de traço: ' + escapeHtml(curItem.tip) + '</div>' +
+                    '</div>') +
+                '<div class="cm-timer-text" id="bd-clock" style="margin-bottom:10px;">' + ic('timer', 18) + ' ' + state.remaining + 's</div>' +
+                '<div class="taboo-controls" style="margin-bottom:12px;">' +
+                  '<button id="bd-timer-btn" class="btn btn-sm" type="button">' + (state.timerRunning ? ic('pause', 14) + ' Pausar 60s' : ic('play', 14) + ' Iniciar 60s') + '</button>' +
+                  '<button id="bd-swap-word" class="btn btn-sm btn-ghost" type="button">' + ic('shuffle', 14) + ' Trocar Sugestão</button>' +
+                '</div>' +
+                '<div class="taboo-controls">' +
+                  '<button id="bd-hit" class="btn btn-gold" type="button">' + ic('check', 15) + ' ACERTOU! (+1)</button>' +
+                  '<button id="bd-miss" class="btn btn-red" type="button">' + ic('x-circle', 15) + ' NÃO ACERTOU (0)</button>' +
+                '</div>'
+              : '<div class="sintonia-question">' + ic('eye-off', 20) + ' Desenho Secreto Pronto!</div>' +
+                '<p class="game-desc" style="margin-bottom:14px;">Peça para <strong>' + escapeHtml(partnerSlot.memberName) + '</strong> ficar de costas para a TV com papel e caneta na mão, e só então revele!</p>' +
+                '<button id="bd-reveal" class="btn btn-gold" type="button">' + ic('eye', 16) + ' Revelar Desenho para ' + escapeHtml(curSlot.memberName) + '</button>') +
+          '</div>'
+        );
+      }
+
+      body.innerHTML = (
+        '<div class="tv-toolbar">' +
+          '<div class="tv-toolbar-left">' +
+            '<div class="form-group"><label>Fases progressivas</label><select id="bd-phases" class="form-control">' +
+              '<option value="3" ' + (state.phaseCount === 3 ? 'selected' : '') + '>3 fases (Fácil → Médio → Difícil)</option>' +
+              '<option value="2" ' + (state.phaseCount === 2 ? 'selected' : '') + '>2 fases (Fácil → Difícil)</option>' +
+              '<option value="1" ' + (state.phaseCount === 1 ? 'selected' : '') + '>1 fase (Médio único)</option>' +
+            '</select></div>' +
+            '<div class="milestone-note">Sorteio aleatório e progressivo por fase</div>' +
+          '</div>' +
+          '<div style="display:flex;gap:8px;align-items:center;">' +
+            '<label class="btn btn-sm btn-ghost" style="cursor:pointer;"><input id="bd-priv" type="checkbox" ' + (state.privateTv ? 'checked' : '') + ' /> Só no celular</label>' +
+            '<button id="bd-clear" class="btn btn-sm btn-ghost" type="button">' + ic('rotate-ccw', 14) + ' Zerar &amp; Sortear</button>' +
+          '</div>' +
+        '</div>' +
+        phaseBarHtml +
+        stepperHtml +
+        stageHtml +
+        '<div class="tv-round-bar">' +
+          '<div class="tv-round-bar-head"><h4>Acertos Acumulados por Casal</h4></div>' +
+          '<div class="tv-couple-pills">' + pills + '</div>' +
+        '</div>'
+      );
+
+      var bdPriv = document.getElementById('bd-priv');
+      if (bdPriv) bdPriv.addEventListener('change', function () { state.privateTv = this.checked; render(); });
+
+      syncGame({
+        type: 'back-draw-tv',
+        gameId: gameId,
+        title: 'Desenho nas Costas',
+        phase: state.screen,
+        revealed: state.revealed && curRes === undefined,
+        activeCoupleName: curSlot.couple.name,
+        secretTarget: { coupleId: curSlot.couple.id, memberIdx: curSlot.key.slice(-2) === ':1' ? 1 : 0 },
+        tierLabel: curItem.tierLabel,
+        sketch: curItem.sketch,
+        name: curItem.name,
+        tip: curItem.tip,
+        roundKey: 'bd-' + curKey
+      });
+
+      document.getElementById('bd-phases').addEventListener('change', function () {
+        stopTimer();
+        state.phaseCount = Number(this.value) || 3;
+        state.phaseIdx = 0;
+        state.slotIdx = 0;
+        state.screen = 'turn';
+        state.revealed = false;
+        state.remaining = 60;
+        state.results = {};
+        state.tieBonus = {};
+        dealAllPhases();
+        render();
+      });
+
+      document.getElementById('bd-clear').addEventListener('click', function () {
+        stopTimer();
+        dealAllPhases();
+        state.results = {};
+        state.tieBonus = {};
+        state.phaseIdx = 0;
+        state.slotIdx = 0;
+        state.screen = 'turn';
+        state.revealed = false;
+        state.remaining = 60;
+        render();
+      });
+
+      body.querySelectorAll('[data-bd-phase]').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          stopTimer();
+          state.phaseIdx = Number(this.getAttribute('data-bd-phase')) || 0;
+          state.slotIdx = 0;
+          state.screen = 'turn';
+          state.revealed = false;
+          state.remaining = 60;
+          render();
+        });
+      });
+
+      body.querySelectorAll('[data-bd-goto]').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          stopTimer();
+          state.slotIdx = Number(this.getAttribute('data-bd-goto')) || 0;
+          state.screen = 'turn';
+          state.revealed = false;
+          state.remaining = 60;
+          render();
+        });
+      });
+
+      var cmpBtn = body.querySelector('[data-bd-compare]');
+      if (cmpBtn) {
+        cmpBtn.addEventListener('click', function () {
+          stopTimer();
+          state.screen = 'compare';
+          render();
+          if (doneAll && api.launchConfetti) api.launchConfetti();
+        });
+      }
+
+      var revBtn = document.getElementById('bd-reveal');
+      if (revBtn) {
+        revBtn.addEventListener('click', function () {
+          state.revealed = true;
+          playTone(587.33, 0.12, 'triangle');
+          render();
+        });
+      }
+
+      var swapBtn = document.getElementById('bd-swap-word');
+      if (swapBtn) {
+        swapBtn.addEventListener('click', function () {
+          var tier = curItem.tier || 1;
+          var list = tierDecks[tier] || [];
+          if (list.length) {
+            assigned[curKey] = list[tierCursors[tier] % list.length];
+            tierCursors[tier] += 1;
+          }
+          playTick();
+          render();
+        });
+      }
+
+      var timerBtn = document.getElementById('bd-timer-btn');
+      if (timerBtn) {
+        timerBtn.addEventListener('click', function () {
+          if (state.timerRunning) {
+            stopTimer();
+            render();
+          } else {
+            if (state.remaining <= 0) state.remaining = 60;
+            state.timerRunning = true;
+            render();
+            state.timerId = setInterval(function () {
+              state.remaining -= 1;
+              var clk = document.getElementById('bd-clock');
+              if (clk) clk.textContent = state.remaining + 's';
+              if (state.remaining <= 0) {
+                stopTimer();
+                if (api.playBeep) api.playBeep();
+                render();
+              }
+            }, 1000);
+          }
+        });
+      }
+
+      var hitBtn = document.getElementById('bd-hit');
+      var missBtn = document.getElementById('bd-miss');
+      if (hitBtn) hitBtn.addEventListener('click', function () {
+        stopTimer();
+        state.results[curKey] = true;
+        playSuccess();
+        render();
+      });
+      if (missBtn) missBtn.addEventListener('click', function () {
+        stopTimer();
+        state.results[curKey] = false;
+        playError();
+        render();
+      });
+
+      var nextBtn = document.getElementById('bd-next');
+      if (nextBtn) {
+        nextBtn.addEventListener('click', function () {
+          stopTimer();
+          state.phaseIdx = Number(this.getAttribute('data-next-phase')) || 0;
+          state.slotIdx = Number(this.getAttribute('data-next-slot')) || 0;
+          state.revealed = false;
+          state.remaining = 60;
+          render();
+        });
+      }
+
+      var goCmpBtn = document.getElementById('bd-go-compare');
+      if (goCmpBtn) {
+        goCmpBtn.addEventListener('click', function () {
+          stopTimer();
+          state.screen = 'compare';
+          playFanfare();
+          render();
+          if (api.launchConfetti) api.launchConfetti();
+        });
+      }
+
+      var retryBtn = document.getElementById('bd-retry');
+      if (retryBtn) {
+        retryBtn.addEventListener('click', function () {
+          stopTimer();
+          delete state.results[curKey];
+          state.revealed = false;
+          state.remaining = 60;
+          render();
+        });
+      }
+
+      var backBtn = document.getElementById('bd-back');
+      if (backBtn) backBtn.addEventListener('click', function () { state.screen = 'turn'; render(); });
+
+      var resetAllBtn = document.getElementById('bd-reset-all');
+      if (resetAllBtn) {
+        resetAllBtn.addEventListener('click', function () {
+          document.getElementById('bd-clear').click();
+        });
+      }
+
+      var applyBtn = document.getElementById('bd-apply');
+      if (applyBtn) {
+        applyBtn.addEventListener('click', function () {
+          var ranked = getRankedResults();
+          if (!ranked.length) return;
+          applyRankedPodium(gameId, ranked);
+          var fb = document.getElementById('bd-fb');
+          fb.textContent = 'Pódio (30/20/10) aplicado no Placar Geral!';
+          fb.classList.remove('hidden');
+        });
+      }
+
+      body.querySelectorAll('[data-bd-tie]').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          var cid = this.getAttribute('data-bd-tie');
+          state.tieBonus[cid] = (state.tieBonus[cid] || 0) + 1;
+          playSuccess();
+          render();
+        });
+      });
+    }
+
+    activeCleanup = stopTimer;
+    render();
+  }
+
+  // ---------- Dispatcher ----------
+  function open(type, gameId) {
+    cleanup();
+    var api = getAPI();
+    if (!api) return;
+    var game = api.getGameById(gameId);
+    var titleEl = document.getElementById('tv-stage-title');
+    var subEl = document.getElementById('tv-stage-subtitle');
+    var bodyEl = document.getElementById('tv-stage-body');
+
+    titleEl.textContent = game ? game.title : 'Jogo na TV';
+    subEl.textContent = game && game.scoringNote ? game.scoringNote : 'Modo interativo para TV';
+
+    syncGame({
+      type: type || 'spectator',
+      gameId: gameId,
+      title: game ? game.title : 'Prova na TV'
+    });
+
+    if (type === 'ten-seconds') mountTenSeconds(bodyEl, gameId);
+    else if (type === 'taboo-tv') mountTaboo(bodyEl, gameId);
+    else if (type === 'emoji-quiz') mountEmojiQuiz(bodyEl, gameId);
+    else if (type === 'genius-tv') mountGenius(bodyEl, gameId);
+    else if (type === 'jeopardy-natal') mountJeopardy(bodyEl, gameId);
+    else if (type === 'wheel-tv') mountWheel(bodyEl, gameId);
+    else if (type === 'sintonia-tv') mountSintoniaTV(bodyEl, gameId);
+    else if (type === 'race-timer-tv') mountRaceTimer(bodyEl, gameId);
+    else if (type === 'uno-race-tv') mountUnoRace(bodyEl, gameId);
+    else if (type === 'bracket-tv') mountBracketMatches(bodyEl, gameId);
+    else if (type === 'mimica-tv') mountMimicaTV(bodyEl, gameId);
+    else if (type === 'attempts-tv') mountAttemptsGame(bodyEl, gameId);
+    else if (type === 'back-draw-tv') mountBackDrawTV(bodyEl, gameId);
+
+    api.openModal('modal-tv-stage');
+  }
+
+  window.TVGames = {
+    open: open,
+    cleanup: cleanup
+  };
+})();

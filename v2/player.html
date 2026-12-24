@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, viewport-fit=cover" />
+  <title>Natal em Família — Celular do Jogador</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Playfair+Display:ital,wght@0,600;0,700;1,500&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body class="player-body">
+  <div class="player-shell">
+    <header class="player-header">
+      <div>
+        <div class="player-brand">Natal <em>em Família</em></div>
+        <div class="player-sub" id="player-room-label">Sala: NATAL25</div>
+      </div>
+      <div class="player-header-right">
+        <span id="player-conn-pill" class="player-conn-pill"><span class="player-status-dot"></span> Conectando</span>
+        <button id="btn-switch-identity" class="btn btn-sm btn-ghost hidden" type="button">Trocar</button>
+      </div>
+    </header>
+
+    <main id="player-app" class="player-main">
+      <div class="player-card">
+        <p class="game-desc">Carregando sala em tempo real...</p>
+      </div>
+    </main>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
+  <script src="supabase-config.js"></script>
+  <script src="icons.js"></script>
+  <script src="player.js"></script>
+</body>
+</html>

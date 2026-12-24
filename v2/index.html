@@ -1,0 +1,336 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Natal em Família — Celebração do Nascimento de Cristo</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Playfair+Display:ital,wght@0,500;0,600;0,700;1,500&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <canvas id="snow-canvas"></canvas>
+  <canvas id="confetti-canvas"></canvas>
+  <div id="score-toast-container" class="score-toast-container" aria-live="polite"></div>
+
+  <div id="sticky-scoreboard" class="sticky-scoreboard hidden" aria-label="Placar Fixo"></div>
+
+  <div class="app-shell">
+    <header class="hero">
+      <svg class="hero-bethlehem-art" viewBox="0 0 560 220" fill="none" aria-hidden="true">
+        <g stroke="currentColor" stroke-width="1.2" stroke-opacity="0.35">
+          <path d="M455 18 L455 126" />
+          <path d="M401 72 L509 72" />
+          <path d="M424 41 L486 103" />
+          <path d="M486 41 L424 103" />
+          <circle cx="455" cy="72" r="22" stroke-dasharray="3 4" />
+          <path d="M40 198 C120 184 185 190 250 198 L250 176 L284 176 L284 192 L318 168 L352 192 L352 180 L388 180 L388 198 C445 186 500 184 550 198" />
+        </g>
+      </svg>
+
+      <div class="hero-content">
+        <div class="hero-badge">24 &amp; 25 DE DEZEMBRO · NASCIMENTO DE CRISTO · TV + CELULARES (V2)</div>
+        <h1>Natal <em>em Família</em></h1>
+        <p>“Hoje, na cidade de Davi, nasceu o Salvador” — Lucas 2:11</p>
+      </div>
+      <div class="hero-actions">
+        <button id="btn-live-room" class="btn btn-gold" type="button"><span class="ui-icon" style="width:15px;height:15px;"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="7" y="2" width="10" height="20" rx="2"/><line x1="12" y1="18" x2="12.01" y2="18"/></svg></span> Conectar Celulares <span id="live-count-badge" class="live-dot-badge">0</span></button>
+        <button id="btn-toggle-snow" class="btn btn-ghost" type="button"><span class="ui-icon" style="width:15px;height:15px;"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 3-1.9 5.8a2 2 0 0 1-1.3 1.3L3 12l5.8 1.9a2 2 0 0 1 1.3 1.3L12 21l1.9-5.8a2 2 0 0 1 1.3-1.3L21 12l-5.8-1.9a2 2 0 0 1-1.3-1.3Z"/></svg></span> Partículas: Off</button>
+        <button id="btn-toggle-theme" class="btn btn-ghost" type="button"><span class="ui-icon" style="width:15px;height:15px;"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg></span> Modo Escuro</button>
+        <button id="btn-tv-fullscreen" class="btn" type="button"><span class="ui-icon" style="width:15px;height:15px;"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="7" width="20" height="13" rx="2"/><polyline points="17 2 12 7 7 2"/></svg></span> Modo TV</button>
+        <button id="btn-edit-couples" class="btn" type="button"><span class="ui-icon" style="width:15px;height:15px;"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg></span> Casais</button>
+        <button id="btn-champion" class="btn btn-gold" type="button"><span class="ui-icon" style="width:15px;height:15px;"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"/><path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"/><path d="M4 22h16"/><path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22"/><path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22"/><path d="M18 2H6v7a6 6 0 0 0 12 0V2Z"/></svg></span> Pódio Final</button>
+      </div>
+    </header>
+
+    <section class="scoreboard-section" aria-label="Placar Geral">
+      <div class="scoreboard-top">
+        <h2>Placar Geral ao Vivo</h2>
+        <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
+          <div id="progress-summary" class="progress-pill">0 de 0 provas concluídas</div>
+          <button id="btn-reset-ranking" class="btn btn-sm btn-ghost" type="button" title="Zera todas as pontuações mantendo os casais e brincadeiras"><span class="ui-icon" style="width:14px;height:14px;"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg></span> Resetar Ranking</button>
+        </div>
+      </div>
+      <div id="scoreboard-grid" class="scoreboard-grid"></div>
+    </section>
+
+    <section class="controls-bar" aria-label="Controles e filtros">
+      <div class="tabs-group" role="tablist">
+        <button class="tab-btn active" type="button" data-tab="schedule">Cronograma</button>
+        <button class="tab-btn" type="button" data-tab="arcade">Jogos na TV</button>
+        <button class="tab-btn" type="button" data-tab="table">Placar</button>
+        <button class="tab-btn" type="button" data-tab="materials">Materiais</button>
+      </div>
+
+      <div class="filters-group">
+        <button class="filter-pill active" type="button" data-day="all">Todos os dias</button>
+        <button class="filter-pill" type="button" data-day="24">24/12 Noite</button>
+        <button class="filter-pill" type="button" data-day="25">25/12 Dia</button>
+        <span class="filter-divider" aria-hidden="true"></span>
+        <button class="filter-pill active" type="button" data-status="all">Todas</button>
+        <button class="filter-pill" type="button" data-status="pending">Pendentes</button>
+        <button class="filter-pill" type="button" data-status="done">Concluídas</button>
+        <button id="btn-add-game" class="btn btn-red btn-sm" type="button">+ Nova Brincadeira</button>
+      </div>
+    </section>
+
+    <main>
+      <div id="view-schedule"></div>
+      <div id="view-arcade" class="hidden"></div>
+      <div id="view-table" class="hidden"></div>
+      <div id="view-materials" class="hidden"></div>
+    </main>
+
+    <footer class="app-footer">
+      <span><span class="ui-icon" style="width:14px;height:14px;"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2Z"/><polyline points="17 21 17 13 7 13 7 21"/><polyline points="7 3 7 8 15 8"/></svg></span> Tudo é salvo automaticamente neste navegador.</span>
+      <div class="footer-actions">
+        <button id="btn-reset-scores" class="btn btn-sm btn-ghost" type="button">Zerar Pontuações</button>
+      </div>
+    </footer>
+  </div>
+
+  <!-- Modal: Regras & Materiais -->
+  <div id="modal-rules" class="modal-overlay" role="dialog" aria-modal="true" aria-labelledby="rules-title">
+    <div class="modal-card">
+      <div class="modal-head">
+        <div>
+          <h3 id="rules-title">Regras da Brincadeira</h3>
+          <p id="rules-meta" class="milestone-note"></p>
+        </div>
+        <button class="modal-close" type="button" data-close-modal aria-label="Fechar">✕</button>
+      </div>
+      <p id="rules-description" class="game-desc"></p>
+      <div class="rules-section-title">Pontuação</div>
+      <p id="rules-scoring" class="game-scoring-note"></p>
+      <div class="rules-section-title">Como Jogar</div>
+      <ol id="rules-list" class="rules-list"></ol>
+      <div class="rules-section-title">Materiais Necessários</div>
+      <div id="rules-materials" class="materials-tags"></div>
+      <div id="rules-link-wrap" class="modal-footer"></div>
+    </div>
+  </div>
+
+  <!-- Modal: Adicionar / Editar Brincadeira -->
+  <div id="modal-game-form" class="modal-overlay" role="dialog" aria-modal="true" aria-labelledby="game-form-title">
+    <div class="modal-card">
+      <div class="modal-head">
+        <h3 id="game-form-title">Nova Brincadeira</h3>
+        <button class="modal-close" type="button" data-close-modal aria-label="Fechar">✕</button>
+      </div>
+      <form id="game-form">
+        <input id="field-game-id" type="hidden" />
+        <div class="form-grid">
+          <div class="form-group full">
+            <label for="field-title">Nome da Brincadeira *</label>
+            <input id="field-title" class="form-control" type="text" required placeholder="Ex: Desafio do Copo com Balão" />
+          </div>
+          <div class="form-group">
+            <label for="field-day">Dia *</label>
+            <select id="field-day" class="form-control">
+              <option value="24">24/12 (Noite)</option>
+              <option value="25">25/12 (Dia)</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label for="field-time">Horário *</label>
+            <input id="field-time" class="form-control" type="time" required value="21:00" />
+          </div>
+          <div class="form-group">
+            <label for="field-duration">Duração estimada</label>
+            <input id="field-duration" class="form-control" type="text" placeholder="Ex: 20 min" value="20 min" />
+          </div>
+          <div class="form-group">
+            <label for="field-category">Categoria</label>
+            <input id="field-category" class="form-control" type="text" placeholder="Ex: Agilidade, Instagram, Sintonia" value="Diversão" />
+          </div>
+          <div class="form-group">
+            <label for="field-timer">Cronômetro padrão (segundos)</label>
+            <input id="field-timer" class="form-control" type="number" min="10" max="600" value="60" />
+          </div>
+          <div class="form-group">
+            <label>Pontos rápidos (1º / 2º / 3º)</label>
+            <div class="points-triple">
+              <input id="field-pts-1" class="form-control" type="number" min="0" value="30" title="1º lugar" />
+              <input id="field-pts-2" class="form-control" type="number" min="0" value="20" title="2º lugar" />
+              <input id="field-pts-3" class="form-control" type="number" min="0" value="10" title="3º lugar" />
+            </div>
+          </div>
+          <div class="form-group full">
+            <label for="field-scoring-note">Regra de pontuação</label>
+            <input id="field-scoring-note" class="form-control" type="text" placeholder="Ex: 30 / 20 / 10 pontos por colocação" />
+          </div>
+          <div class="form-group full">
+            <label for="field-description">Resumo da brincadeira</label>
+            <textarea id="field-description" class="form-control" rows="2" placeholder="Explique rapidinho como funciona..."></textarea>
+          </div>
+          <div class="form-group full">
+            <label for="field-rules">Passo a passo (1 regra por linha)</label>
+            <textarea id="field-rules" class="form-control" rows="3" placeholder="Cada casal joga por 60 segundos&#10;Não pode usar as mãos"></textarea>
+          </div>
+          <div class="form-group full">
+            <label for="field-materials">Materiais (separados por vírgula ou 1 por linha)</label>
+            <textarea id="field-materials" class="form-control" rows="2" placeholder="Copos descartáveis, Bexigas, Fita adesiva"></textarea>
+          </div>
+          <div class="form-group full">
+            <label for="field-reference-url">Link de referência (Instagram / Reels - opcional)</label>
+            <input id="field-reference-url" class="form-control" type="url" placeholder="https://www.instagram.com/reel/..." />
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button class="btn btn-ghost" type="button" data-close-modal>Cancelar</button>
+          <button class="btn btn-gold" type="submit">Salvar Brincadeira</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modal: Cronômetro -->
+  <div id="modal-timer" class="modal-overlay" role="dialog" aria-modal="true" aria-labelledby="timer-game-title">
+    <div class="modal-card">
+      <div class="modal-head">
+        <h3 id="timer-game-title">Cronômetro da Prova</h3>
+        <button class="modal-close" type="button" data-close-modal aria-label="Fechar">✕</button>
+      </div>
+      <div id="timer-display" class="timer-display">01:00</div>
+      <div id="timer-status" class="timer-status">Pronto para começar</div>
+      <div class="timer-presets">
+        <button class="btn btn-sm" type="button" data-timer-preset="30">30s</button>
+        <button class="btn btn-sm" type="button" data-timer-preset="60">1 min</button>
+        <button class="btn btn-sm" type="button" data-timer-preset="90">1m 30s</button>
+        <button class="btn btn-sm" type="button" data-timer-preset="120">2 min</button>
+        <button class="btn btn-sm" type="button" data-timer-preset="180">3 min</button>
+      </div>
+      <div class="timer-controls">
+        <button id="btn-timer-start" class="btn btn-gold" type="button"><span class="ui-icon" style="width:15px;height:15px;"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="6 4 20 12 6 20 6 4"/></svg></span> Iniciar</button>
+        <button id="btn-timer-reset" class="btn" type="button"><span class="ui-icon" style="width:15px;height:15px;"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg></span> Reiniciar</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal: Casal Campeão -->
+  <div id="modal-champion" class="modal-overlay" role="dialog" aria-modal="true" aria-labelledby="champion-modal-title">
+    <div class="modal-card">
+      <div class="modal-head">
+        <h3 id="champion-modal-title">Resultado da Gincana</h3>
+        <button class="modal-close" type="button" data-close-modal aria-label="Fechar">✕</button>
+      </div>
+      <div id="champion-banner" class="champion-banner"></div>
+      <div id="champion-tie-note" class="tie-note hidden"></div>
+      <div id="champion-podium" class="podium-grid"></div>
+      <p id="champion-stats" class="milestone-note" style="text-align: center;"></p>
+      <div class="modal-footer">
+        <button class="btn btn-gold" type="button" data-close-modal>Fechar Pódio</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal: Editar Casais -->
+  <div id="modal-couples" class="modal-overlay" role="dialog" aria-modal="true" aria-labelledby="couples-modal-title">
+    <div class="modal-card">
+      <div class="modal-head">
+        <h3 id="couples-modal-title">Personalizar os 3 Casais</h3>
+        <button class="modal-close" type="button" data-close-modal aria-label="Fechar">✕</button>
+      </div>
+      <form id="couples-form">
+        <div id="couples-fields"></div>
+        <div class="modal-footer">
+          <button class="btn btn-ghost" type="button" data-close-modal>Cancelar</button>
+          <button class="btn btn-gold" type="submit">Salvar Nomes</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modal: Jogo Digital — Memória dos Copos -->
+  <div id="modal-cup-memory" class="modal-overlay" role="dialog" aria-modal="true" aria-labelledby="cm-modal-title">
+    <div class="modal-card modal-wide">
+      <div class="modal-head">
+        <div>
+          <h3 id="cm-modal-title"><span class="ui-icon" style="width:18px;height:18px;"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 4h12l-1.5 15a2 2 0 0 1-2 1.8H9.5a2 2 0 0 1-2-1.8Z"/><path d="M5 4h14"/></svg></span> Memória dos Copos de Natal (Digital)</h3>
+          <p class="milestone-note">Memorize a pirâmide de copos antes do tempo acabar e reconstrua de memória!</p>
+        </div>
+        <button class="modal-close" type="button" data-close-modal aria-label="Fechar">✕</button>
+      </div>
+
+      <div class="cm-toolbar cm-toolbar-simple">
+        <div class="form-group">
+          <label for="cm-couple-select">Casal da vez</label>
+          <select id="cm-couple-select" class="form-control"></select>
+        </div>
+        <div class="cm-toolbar-actions">
+          <button id="cm-btn-start" class="btn btn-gold" type="button"><span class="ui-icon" style="width:15px;height:15px;"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg></span> Revelar e Iniciar Fase</button>
+          <button id="cm-btn-tv-mode" class="btn" type="button" title="Gera a pilha para usar com copos físicos na mesa"><span class="ui-icon" style="width:15px;height:15px;"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="7" width="20" height="13" rx="2"/><polyline points="17 2 12 7 7 2"/></svg></span> Modo Telão</button>
+        </div>
+      </div>
+
+      <div id="cm-stepper" class="cm-stepper"></div>
+
+      <div id="cm-turn-banner"></div>
+
+      <div id="cm-status-bar" class="cm-status-bar">
+        <div class="cm-status-row">
+          <span id="cm-phase-label" class="cm-phase-label">Escolha o casal e clique em Iniciar</span>
+          <span id="cm-timer-text" class="cm-timer-text">00.0s</span>
+        </div>
+        <div class="cm-progress-track">
+          <div id="cm-progress-fill" class="cm-progress-fill" style="width: 0%"></div>
+        </div>
+      </div>
+
+      <div id="cm-arena" class="cm-arena"></div>
+      <div id="cm-palette" class="cm-palette hidden"></div>
+      <div id="cm-stage-actions" class="cm-stage-actions"></div>
+
+      <div class="cm-round-wrap">
+        <div class="cm-round-head">
+          <h4>Placar desta Rodada</h4>
+          <div class="cm-round-btns">
+            <button id="cm-btn-clear-round" class="btn btn-sm btn-ghost" type="button"><span class="ui-icon" style="width:14px;height:14px;"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg></span> Nova Rodada</button>
+            <button id="cm-btn-apply-scores" class="btn btn-sm btn-gold" type="button"><span class="ui-icon" style="width:14px;height:14px;"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"/><path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"/><path d="M4 22h16"/><path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22"/><path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22"/><path d="M18 2H6v7a6 6 0 0 0 12 0V2Z"/></svg></span> Aplicar Pódio (30/20/10) no Placar Geral</button>
+          </div>
+        </div>
+        <div id="cm-round-board" class="cm-round-board"></div>
+        <div id="cm-apply-feedback" class="cm-apply-feedback hidden"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal: Palco de Jogos na TV -->
+  <div id="modal-tv-stage" class="modal-overlay" role="dialog" aria-modal="true" aria-labelledby="tv-stage-title">
+    <div class="modal-card modal-tv">
+      <div class="modal-head">
+        <div>
+          <h3 id="tv-stage-title">Jogo na TV</h3>
+          <p id="tv-stage-subtitle" class="milestone-note"></p>
+        </div>
+        <button class="modal-close" type="button" data-close-modal aria-label="Fechar">✕</button>
+      </div>
+      <div id="tv-stage-body"></div>
+    </div>
+  </div>
+
+  <!-- Modal: Conectar Celulares (Sala Tempo Real) -->
+  <div id="modal-live-room" class="modal-overlay" role="dialog" aria-modal="true" aria-labelledby="live-room-title">
+    <div class="modal-card modal-wide">
+      <div class="modal-head">
+        <div>
+          <h3 id="live-room-title">Conectar Celulares em Tempo Real</h3>
+          <p class="milestone-note">Os casais jogam direto do celular enquanto a TV exibe o palco e o placar ao vivo.</p>
+        </div>
+        <button class="modal-close" type="button" data-close-modal aria-label="Fechar">✕</button>
+      </div>
+      <div id="live-room-body"></div>
+    </div>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
+  <script src="supabase-config.js"></script>
+  <script src="icons.js"></script>
+  <script src="games-data.js"></script>
+  <script src="sync-host.js"></script>
+  <script src="app.js"></script>
+  <script src="cup-memory.js"></script>
+  <script src="tv-games.js"></script>
+</body>
+</html>

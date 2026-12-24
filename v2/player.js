@@ -1,0 +1,779 @@
+(function () {
+  'use strict';
+
+  var cfg = window.NATAL_SUPABASE_CONFIG || {};
+  var STORAGE_KEY = 'natal_v2_player_identity';
+  var sb = null;
+  var channel = null;
+
+  var state = {
+    roomCode: getInitialRoomCode(),
+    connStatus: 'connecting', // 'connecting' | 'online' | 'error'
+    couples: [],
+    standings: [],
+    activeGame: { type: 'lobby' },
+    identity: loadIdentity(), // { coupleId, memberIdx, memberName, coupleName }
+    sentByRound: {}, // { roundKey: { value, at } }
+    draftText: '',
+    cupSelectedColor: 'red'
+  };
+
+  function getInitialRoomCode() {
+    try {
+      var sp = new URLSearchParams(window.location.search);
+      var q = sp.get('sala');
+      if (q && q.trim().length >= 3) return normalizeCode(q);
+    } catch (e) {}
+    return normalizeCode(cfg.defaultRoom || 'NATAL25');
+  }
+
+  function normalizeCode(val) {
+    var cleaned = String(val || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 16);
+    return cleaned.length >= 3 ? cleaned : 'NATAL25';
+  }
+
+  function loadIdentity() {
+    try {
+      var raw = localStorage.getItem(STORAGE_KEY);
+      if (!raw) return null;
+      var parsed = JSON.parse(raw);
+      if (parsed && parsed.coupleId) return parsed;
+    } catch (e) {}
+    return null;
+  }
+
+  function saveIdentity(idObj) {
+    state.identity = idObj;
+    try {
+      if (idObj) localStorage.setItem(STORAGE_KEY, JSON.stringify(idObj));
+      else localStorage.removeItem(STORAGE_KEY);
+    } catch (e) {}
+  }
+
+  function escapeHtml(str) {
+    return String(str == null ? '' : str)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;');
+  }
+
+  function ic(name, size) {
+    return window.NatalIcons ? window.NatalIcons.svg(name, size || 16) : '';
+  }
+
+  function coupleEmblem(c, size) {
+    var val = c && c.emoji ? c.emoji : 'star';
+    return window.NatalIcons ? window.NatalIcons.couple(val, size || 'md') : escapeHtml(val);
+  }
+
+  function medalBadge(rank) {
+    return window.NatalIcons ? window.NatalIcons.medal(rank, true) : String(rank) + 'º';
+  }
+
+  function getCoupleMembers(couple) {
+    var name = String((couple && couple.name) || 'Casal').trim();
+    var parts = name.split(/\s*(?:&|\/|\be\b|\+)\s*/i).map(function (s) { return s.trim(); }).filter(Boolean);
+    if (parts.length >= 2) return [parts[0], parts[1]];
+    return [name + ' (Pessoa 1)', name + ' (Pessoa 2)'];
+  }
+
+  function setConnBadge(status) {
+    state.connStatus = status;
+    var pill = document.getElementById('player-conn-pill');
+    if (!pill) return;
+    if (status === 'online') {
+      pill.innerHTML = '<span class="player-status-dot online"></span> Ao vivo';
+    } else if (status === 'error') {
+      pill.innerHTML = '<span class="player-status-dot err"></span> Sem sinal';
+    } else {
+      pill.innerHTML = '<span class="player-status-dot"></span> Conectando';
+    }
+  }
+
+  function applyRoomRow(row) {
+    if (!row) return;
+    if (Array.isArray(row.couples)) state.couples = row.couples;
+    if (Array.isArray(row.standings)) state.standings = row.standings;
+    if (row.active_game && typeof row.active_game === 'object') {
+      state.activeGame = row.active_game;
+    }
+    // Atualiza nome do integrante caso o host tenha renomeado os casais
+    if (state.identity && state.couples.length) {
+      var found = state.couples.find(function (c) { return c.id === state.identity.coupleId; });
+      if (found) {
+        var members = getCoupleMembers(found);
+        state.identity.coupleName = found.name;
+        state.identity.memberName = members[state.identity.memberIdx] || state.identity.memberName;
+      }
+    }
+    render();
+  }
+
+  function fetchRoomState() {
+    if (!sb) return;
+    sb.from('party_rooms')
+      .select('room_code, couples, standings, active_game')
+      .eq('room_code', state.roomCode)
+      .maybeSingle()
+      .then(function (res) {
+        if (res && res.data) {
+          applyRoomRow(res.data);
+        } else {
+          render();
+        }
+      });
+  }
+
+  function trackPresence() {
+    if (!channel || !state.identity) return;
+    try {
+      channel.track({
+        role: 'player',
+        coupleId: state.identity.coupleId,
+        memberIdx: state.identity.memberIdx,
+        memberName: state.identity.memberName,
+        coupleName: state.identity.coupleName,
+        at: Date.now()
+      });
+    } catch (e) {}
+  }
+
+  function connectRoom() {
+    if (!sb) return;
+    if (channel) {
+      try { sb.removeChannel(channel); } catch (e) {}
+      channel = null;
+    }
+    setConnBadge('connecting');
+    var label = document.getElementById('player-room-label');
+    if (label) label.textContent = 'Sala: ' + state.roomCode;
+
+    channel = sb.channel('room:' + state.roomCode);
+    channel
+      .on('broadcast', { event: 'state_sync' }, function (msg) {
+        if (msg && msg.payload) applyRoomRow(msg.payload);
+      })
+      .on('postgres_changes', {
+        event: '*',
+        schema: 'public',
+        table: 'party_rooms',
+        filter: 'room_code=eq.' + state.roomCode
+      }, function (payload) {
+        if (payload && payload.new) applyRoomRow(payload.new);
+      })
+      .subscribe(function (status) {
+        if (status === 'SUBSCRIBED') {
+          setConnBadge('online');
+          trackPresence();
+          fetchRoomState();
+        } else if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT') {
+          setConnBadge('error');
+        }
+      });
+  }
+
+  function sendAction(actionType, payload, roundKey, localValue) {
+    if (!sb || !state.identity) return;
+    var msgId = 'm-' + Date.now() + '-' + Math.random().toString(36).slice(2, 7);
+    var fullPayload = Object.assign({}, payload || {}, { _msgId: msgId });
+
+    if (roundKey && localValue !== undefined) {
+      state.sentByRound[roundKey] = { value: localValue, at: Date.now() };
+    }
+
+    if (channel) {
+      try {
+        channel.send({
+          type: 'broadcast',
+          event: 'player_action',
+          payload: {
+            coupleId: state.identity.coupleId,
+            memberIdx: state.identity.memberIdx,
+            memberName: state.identity.memberName,
+            actionType: actionType,
+            payload: fullPayload,
+            roundKey: roundKey || '',
+            clientMsgId: msgId
+          }
+        });
+      } catch (e) {}
+    }
+
+    sb.from('player_actions')
+      .insert({
+        room_code: state.roomCode,
+        couple_id: state.identity.coupleId,
+        member_idx: state.identity.memberIdx,
+        member_name: state.identity.memberName,
+        action_type: actionType,
+        payload: fullPayload,
+        round_key: roundKey || ''
+      })
+      .then(function (res) {
+        if (res && res.error) console.warn('Erro ao enviar ação:', res.error.message);
+      });
+
+    render();
+  }
+
+  function renderIdentityScreen(app) {
+    var roomBox = (
+      '<div class="player-card">' +
+        '<div class="turn-spotlight-eyebrow">Entrar na Sala</div>' +
+        '<div class="player-input-row" style="margin-bottom:8px;">' +
+          '<input id="p-room-input" class="form-control" type="text" value="' + escapeHtml(state.roomCode) + '" maxlength="16" style="text-transform:uppercase;" />' +
+          '<button id="p-room-join" class="btn btn-gold" type="button">Conectar</button>' +
+        '</div>' +
+        '<div class="milestone-note">Digite o código mostrado na TV (padrão: NATAL25).</div>' +
+      '</div>'
+    );
+
+    var couplesHtml = '';
+    if (!state.couples.length) {
+      couplesHtml = (
+        '<div class="player-card">' +
+          '<p class="game-desc">Aguardando a TV abrir a sala <strong>' + escapeHtml(state.roomCode) + '</strong>... Assim que o painel da TV carregar, os 3 casais aparecem aqui!</p>' +
+          '<button id="p-refresh-room" class="btn" type="button" style="margin-top:10px;">' + ic('rotate-ccw', 14) + ' Atualizar</button>' +
+        '</div>'
+      );
+    } else {
+      couplesHtml = '<div class="player-card"><div class="turn-spotlight-eyebrow" style="margin-bottom:10px;">Quem é você? Toque no seu nome</div>' +
+        state.couples.map(function (c) {
+          var members = getCoupleMembers(c);
+          return (
+            '<div class="player-couple-group">' +
+              '<div class="player-couple-head">' + coupleEmblem(c, 'sm') + ' <strong>' + escapeHtml(c.name) + '</strong></div>' +
+              '<div class="player-vote-grid">' +
+                members.map(function (mName, mIdx) {
+                  return (
+                    '<button class="btn player-pick-btn" type="button" data-pick-couple="' + escapeHtml(c.id) + '" data-pick-idx="' + mIdx + '" data-pick-name="' + escapeHtml(mName) + '" data-pick-cname="' + escapeHtml(c.name) + '">' +
+                      ic('user', 15) + ' ' + escapeHtml(mName) +
+                    '</button>'
+                  );
+                }).join('') +
+              '</div>' +
+            '</div>'
+          );
+        }).join('') +
+      '</div>';
+    }
+
+    app.innerHTML = roomBox + couplesHtml;
+
+    document.getElementById('p-room-join').addEventListener('click', function () {
+      var code = document.getElementById('p-room-input').value;
+      state.roomCode = normalizeCode(code);
+      connectRoom();
+    });
+
+    var refBtn = document.getElementById('p-refresh-room');
+    if (refBtn) refBtn.addEventListener('click', fetchRoomState);
+
+    app.querySelectorAll('[data-pick-couple]').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        saveIdentity({
+          coupleId: this.getAttribute('data-pick-couple'),
+          memberIdx: Number(this.getAttribute('data-pick-idx')) || 0,
+          memberName: this.getAttribute('data-pick-name'),
+          coupleName: this.getAttribute('data-pick-cname')
+        });
+        trackPresence();
+        render();
+      });
+    });
+  }
+
+  function renderStandingsCard() {
+    if (!state.standings || !state.standings.length) return '';
+    return (
+      '<div class="player-card">' +
+        '<div class="turn-spotlight-eyebrow" style="margin-bottom:10px;">' + ic('trophy', 13) + ' Placar ao Vivo</div>' +
+        '<div class="player-standings-list">' +
+          state.standings.map(function (item) {
+            var isMe = state.identity && item.couple && item.couple.id === state.identity.coupleId;
+            return (
+              '<div class="player-standing-row ' + (isMe ? 'is-me' : '') + '">' +
+                '<div style="display:flex;align-items:center;gap:8px;">' +
+                  medalBadge(item.rank) +
+                  coupleEmblem(item.couple, 'sm') +
+                  '<strong>' + escapeHtml(item.couple ? item.couple.name : 'Casal') + '</strong>' +
+                '</div>' +
+                '<span class="player-pts-tag">' + (item.total || 0) + ' pts</span>' +
+              '</div>'
+            );
+          }).join('') +
+        '</div>' +
+      '</div>'
+    );
+  }
+
+  function renderIdentityStrip() {
+    var c = state.couples.find(function (x) { return x.id === state.identity.coupleId; }) || { emoji: 'star', name: state.identity.coupleName };
+    return (
+      '<div class="player-me-strip">' +
+        coupleEmblem(c, 'sm') +
+        '<div><strong>' + escapeHtml(state.identity.memberName) + '</strong> <span class="milestone-note">(' + escapeHtml(c.name) + ')</span></div>' +
+      '</div>'
+    );
+  }
+
+  function renderActiveGameCard(g) {
+    var me = state.identity;
+    var type = g && g.type ? g.type : 'lobby';
+
+    // 1. LOBBY
+    if (type === 'lobby') {
+      return (
+        '<div class="player-card" style="text-align:center;">' +
+          '<div class="turn-spotlight-eyebrow">Aguardando a TV</div>' +
+          '<div class="sintonia-question" style="font-size:1.25rem;margin-bottom:6px;">Tudo pronto!</div>' +
+          '<p class="game-desc">Quando a TV abrir uma brincadeira, seus controles aparecem aqui automaticamente.</p>' +
+        '</div>'
+      );
+    }
+
+    // 2. GRANDE FINAL: SHOW DO NATAL
+    if (type === 'jeopardy-natal') {
+      var rKey = g.roundKey || ('jp-' + g.qIdx);
+      var sent = state.sentByRound[rKey];
+      if (g.phase === 'ready') {
+        return (
+          '<div class="player-card" style="text-align:center;">' +
+            '<div class="turn-spotlight-eyebrow">Grande Final • Pergunta ' + g.num + ' de ' + g.totalQ + '</div>' +
+            '<div class="sintonia-question" style="font-size:1.2rem;">' + ic('eye-off', 18) + ' Pergunta oculta</div>' +
+            '<p class="game-desc">Olhe para a TV! A pergunta será exibida em instantes.</p>' +
+          '</div>'
+        );
+      }
+      if (g.phase === 'reading' || g.phase === 'writing') {
+        return (
+          '<div class="player-card">' +
+            '<div class="turn-spotlight-eyebrow">Grande Final • Pergunta ' + g.num + ' de ' + g.totalQ + ' • ' + escapeHtml(g.level || '') + '</div>' +
+            '<div class="sintonia-question" style="font-size:1.15rem;text-align:left;margin-bottom:12px;">' + escapeHtml(g.q || '') + '</div>' +
+            (g.phase === 'reading'
+              ? '<div class="milestone-note" style="text-align:center;">' + ic('clock', 14) + ' Aguarde o cronômetro iniciar na TV (você já pode ir digitando)...</div>'
+              : '<div class="cm-timer-text" style="text-align:center;margin-bottom:10px;">' + ic('timer', 18) + ' Tempo rolando na TV!</div>') +
+            '<div class="player-input-row" style="margin-top:10px;">' +
+              '<input id="p-final-input" class="form-control" type="text" placeholder="Digite a resposta do seu casal..." value="' + escapeHtml(state.draftText || (sent ? sent.value : '')) + '" />' +
+              '<button id="p-final-send" class="btn btn-gold" type="button">' + ic('check', 15) + ' Enviar</button>' +
+            '</div>' +
+            (sent ? '<div class="tv-feedback" style="margin-top:10px;">Resposta enviada: <strong>' + escapeHtml(sent.value) + '</strong></div>' : '') +
+          '</div>'
+        );
+      }
+      if (g.phase === 'scoring') {
+        return (
+          '<div class="player-card" style="text-align:center;">' +
+            '<div class="turn-spotlight-eyebrow">Tempo Esgotado!</div>' +
+            '<div class="sintonia-question" style="font-size:1.15rem;">' + escapeHtml(g.q || '') + '</div>' +
+            (sent ? '<div class="emoji-answer-box" style="margin-bottom:10px;">Sua resposta: ' + escapeHtml(sent.value) + '</div>' : '<p class="game-desc">Nenhuma resposta enviada pelo celular.</p>') +
+            (g.answer ? '<div class="tv-feedback">Resposta correta: <strong>' + escapeHtml(g.answer) + '</strong></div>' : '') +
+          '</div>'
+        );
+      }
+      return (
+        '<div class="player-card" style="text-align:center;">' +
+          '<div class="turn-spotlight-eyebrow">Grande Final</div>' +
+          '<p class="game-desc">Confira o resultado final na TV!</p>' +
+        '</div>'
+      );
+    }
+
+    // 3. SINTONIA DE CASAL
+    if (type === 'sintonia-tv') {
+      if (g.coupleId !== me.coupleId) {
+        return (
+          '<div class="player-card" style="text-align:center;">' +
+            '<div class="turn-spotlight-eyebrow">Sintonia de Casal</div>' +
+            '<div class="sintonia-question" style="font-size:1.2rem;">Vez de: ' + escapeHtml(g.coupleName || 'Outro casal') + '</div>' +
+            '<p class="game-desc">Acompanhe pela TV! Quando chegar a vez do seu casal, seus botões de voto aparecem aqui.</p>' +
+          '</div>'
+        );
+      }
+      if (g.done) {
+        return (
+          '<div class="player-card" style="text-align:center;">' +
+            '<div class="turn-spotlight-eyebrow">Sintonia de Casal</div>' +
+            '<div class="sintonia-question" style="font-size:1.25rem;">Turno concluído!</div>' +
+            '<p class="game-desc">Veja a pontuação do casal na TV.</p>' +
+          '</div>'
+        );
+      }
+      if (!g.revealed) {
+        return (
+          '<div class="player-card" style="text-align:center;">' +
+            '<div class="turn-spotlight-eyebrow">Sua Vez • Pergunta ' + ((g.qStep || 0) + 1) + ' de ' + (g.totalQ || 7) + '</div>' +
+            '<div class="sintonia-question" style="font-size:1.2rem;">' + ic('eye-off', 18) + ' Pergunta oculta</div>' +
+            '<p class="game-desc">Fiquem posicionados! A pergunta vai aparecer na TV já já.</p>' +
+          '</div>'
+        );
+      }
+      var sKey = g.roundKey || ('st-' + g.coupleId + '-' + g.qStep);
+      var myVote = state.sentByRound[sKey];
+      var members = g.members || ['Pessoa 1', 'Pessoa 2'];
+      return (
+        '<div class="player-card">' +
+          '<div class="turn-spotlight-eyebrow">Voto Secreto • Pergunta ' + ((g.qStep || 0) + 1) + ' de ' + (g.totalQ || 7) + '</div>' +
+          '<div class="sintonia-question" style="font-size:1.15rem;margin-bottom:12px;">“' + escapeHtml(g.q || '') + '”</div>' +
+          '<div class="player-vote-grid">' +
+            members.map(function (mName, mIdx) {
+              var picked = myVote && myVote.value === mIdx;
+              return (
+                '<button class="btn player-big-btn ' + (picked ? 'btn-gold' : '') + '" type="button" data-st-vote="' + mIdx + '">' +
+                  ic('user', 18) + ' ' + escapeHtml(mName) +
+                '</button>'
+              );
+            }).join('') +
+          '</div>' +
+          (myVote ? '<div class="tv-feedback" style="margin-top:12px;">Voto secreto enviado: <strong>' + escapeHtml(members[myVote.value]) + '</strong></div>' : '') +
+        '</div>'
+      );
+    }
+
+    // 4. CRAVE OS 10 SEGUNDOS
+    if (type === 'ten-seconds') {
+      var isMyCouple = g.coupleId === me.coupleId;
+      var isMyTurn = isMyCouple && (g.mode === 'couple' || g.memberIdx === me.memberIdx);
+      if (!isMyTurn || g.phase !== 'turn') {
+        return (
+          '<div class="player-card" style="text-align:center;">' +
+            '<div class="turn-spotlight-eyebrow">Crave os ' + (g.targetSec || 10) + ' Segundos</div>' +
+            '<div class="sintonia-question" style="font-size:1.2rem;">Vez de: ' + escapeHtml(g.memberName || 'Outro jogador') + '</div>' +
+            '<p class="game-desc">Acompanhe pela TV! Quando for sua vez, o botão de controle aparece aqui.</p>' +
+          '</div>'
+        );
+      }
+      return (
+        '<div class="player-card" style="text-align:center;">' +
+          '<div class="turn-spotlight-eyebrow">Sua Vez! Meta: ' + (g.targetSec || 10) + ' segundos</div>' +
+          (g.hasResult
+            ? '<div class="emoji-answer-box" style="margin-bottom:10px;">Tempo cravado: ' + Number(g.resultTime || 0).toFixed(2) + 's</div>' +
+              '<p class="game-desc">Aguarde o próximo turno na TV.</p>'
+            : '<button id="p-ts-toggle" class="btn player-giant-btn ' + (g.running ? 'btn-red' : 'btn-gold') + '" type="button">' +
+                (g.running ? ic('stop', 24) + ' PARAR AGORA!' : ic('play', 24) + ' INICIAR CRONÔMETRO') +
+              '</button>' +
+              '<p class="milestone-note" style="margin-top:10px;">O visor na TV some após 3 segundos!</p>') +
+        '</div>'
+      );
+    }
+
+    // 5. CARTAS SECRETAS (TABU / MÍMICA / DESENHO NAS COSTAS)
+    if (type === 'taboo-tv' || type === 'mimica-tv' || type === 'back-draw-tv') {
+      var st = g.secretTarget || {};
+      var isSecretHolder = st.coupleId === me.coupleId && st.memberIdx === me.memberIdx;
+      var isMyCoupleCard = st.coupleId === me.coupleId;
+
+      if (!isMyCoupleCard) {
+        return (
+          '<div class="player-card" style="text-align:center;">' +
+            '<div class="turn-spotlight-eyebrow">' + escapeHtml(g.title || 'Jogo na TV') + '</div>' +
+            '<div class="sintonia-question" style="font-size:1.2rem;">Vez de: ' + escapeHtml(g.activeCoupleName || 'Outro casal') + '</div>' +
+            '<p class="game-desc">Acompanhe pela TV até chegar a vez do seu casal!</p>' +
+          '</div>'
+        );
+      }
+
+      if (!isSecretHolder) {
+        return (
+          '<div class="player-card" style="text-align:center;">' +
+            '<div class="turn-spotlight-eyebrow">' + escapeHtml(g.title || 'Sua Vez') + '</div>' +
+            '<div class="sintonia-question" style="font-size:1.25rem;">' + ic('eye-off', 20) + ' Você vai adivinhar!</div>' +
+            '<p class="game-desc">Não olhe para o celular do seu par! Preste atenção nas dicas.</p>' +
+          '</div>'
+        );
+      }
+
+      if (type === 'taboo-tv') {
+        if (g.phase !== 'running') {
+          return (
+            '<div class="player-card" style="text-align:center;">' +
+              '<div class="turn-spotlight-eyebrow">Tabu • Você dá as dicas!</div>' +
+              '<p class="game-desc">Quando seu par estiver pronto, clique em Valendo na TV (ou aguarde).</p>' +
+            '</div>'
+          );
+        }
+        return (
+          '<div class="player-card" style="text-align:center;">' +
+            '<div class="turn-spotlight-eyebrow">Carta Secreta • Só você vê!</div>' +
+            '<div class="player-secret-box">' +
+              '<div class="taboo-word" style="font-size:1.8rem;">' + escapeHtml(g.word || '') + '</div>' +
+              '<div class="milestone-note" style="margin:6px 0;">PROIBIDO FALAR:</div>' +
+              '<div class="taboo-forbid-list">' +
+                (g.forbid || []).map(function (f) { return '<span class="taboo-forbid">' + ic('ban', 12) + ' ' + escapeHtml(f) + '</span>'; }).join('') +
+              '</div>' +
+            '</div>' +
+            '<div class="player-vote-grid" style="margin-top:12px;">' +
+              '<button class="btn btn-gold player-big-btn" type="button" data-tb-act="ok">' + ic('check', 16) + ' Acertou (+1)</button>' +
+              '<button class="btn player-big-btn" type="button" data-tb-act="pass">' + ic('skip-forward', 16) + ' Passar</button>' +
+            '</div>' +
+          '</div>'
+        );
+      }
+
+      if (type === 'mimica-tv') {
+        if (g.phase !== 'running') {
+          return (
+            '<div class="player-card" style="text-align:center;">' +
+              '<div class="turn-spotlight-eyebrow">Mímica • Você faz a mímica!</div>' +
+              '<p class="game-desc">Quando seu par estiver pronto, clique em Valendo na TV!</p>' +
+            '</div>'
+          );
+        }
+        return (
+          '<div class="player-card" style="text-align:center;">' +
+            '<div class="turn-spotlight-eyebrow">Mímica Secreta • Só você vê!</div>' +
+            '<div class="player-secret-box">' +
+              '<div class="milestone-note">' + escapeHtml(g.tag || '') + '</div>' +
+              '<div class="taboo-word" style="font-size:1.85rem;margin-top:6px;">' + escapeHtml(g.text || '') + '</div>' +
+            '</div>' +
+            '<div class="player-vote-grid" style="margin-top:12px;">' +
+              '<button class="btn btn-gold player-big-btn" type="button" data-mm-act="ok">' + ic('check', 16) + ' Acertou (+1)</button>' +
+              '<button class="btn player-big-btn" type="button" data-mm-act="pass">' + ic('skip-forward', 16) + ' Passar</button>' +
+            '</div>' +
+          '</div>'
+        );
+      }
+
+      // back-draw-tv
+      if (!g.revealed) {
+        return (
+          '<div class="player-card" style="text-align:center;">' +
+            '<div class="turn-spotlight-eyebrow">Desenho nas Costas • Sua Vez!</div>' +
+            '<p class="game-desc">Quando seu par estiver com papel e caneta pronto, revele na TV para ver o desenho aqui.</p>' +
+          '</div>'
+        );
+      }
+      return (
+        '<div class="player-card" style="text-align:center;">' +
+          '<div class="turn-spotlight-eyebrow">' + escapeHtml(g.tierLabel || 'Desenho Secreto') + '</div>' +
+          '<div class="player-secret-box">' +
+            (window.NatalIcons && g.sketch ? window.NatalIcons.sketch(g.sketch) : '') +
+            '<div class="taboo-word" style="font-size:1.7rem;">' + escapeHtml(g.name || '') + '</div>' +
+            '<div class="milestone-note">Dica: ' + escapeHtml(g.tip || '') + '</div>' +
+          '</div>' +
+        '</div>'
+      );
+    }
+
+    // 6. GENIUS MUSICAL
+    if (type === 'genius-tv') {
+      var isMyGeniusTurn = g.coupleId === me.coupleId && g.memberIdx === me.memberIdx;
+      if (!isMyGeniusTurn) {
+        return (
+          '<div class="player-card" style="text-align:center;">' +
+            '<div class="turn-spotlight-eyebrow">Genius Musical</div>' +
+            '<div class="sintonia-question" style="font-size:1.2rem;">Vez de: ' + escapeHtml(g.memberName || 'Outro jogador') + '</div>' +
+            '<p class="game-desc">Acompanhe pela TV!</p>' +
+          '</div>'
+        );
+      }
+      var PADS = [
+        { id: 0, icon: 'angel', cls: 'pad-gold' },
+        { id: 1, icon: 'star', cls: 'pad-blue' },
+        { id: 2, icon: 'dove', cls: 'pad-red' },
+        { id: 3, icon: 'crown', cls: 'pad-green' }
+      ];
+      return (
+        '<div class="player-card" style="text-align:center;">' +
+          '<div class="turn-spotlight-eyebrow">Genius Musical • Sua Vez!</div>' +
+          '<div class="cm-phase-label" style="margin-bottom:10px;">' +
+            (g.phase === 'showing' ? 'Observe a sequência na TV...' : (g.phase === 'input' ? 'Repita os ' + (g.seqLen || 1) + ' passos aqui!' : 'Aguardando início na TV...')) +
+          '</div>' +
+          '<div class="player-pad-grid">' +
+            PADS.map(function (p) {
+              return '<button class="genius-pad ' + p.cls + '" type="button" data-p-gpad="' + p.id + '" ' + (g.phase !== 'input' ? 'disabled style="opacity:0.45;"' : '') + '>' + ic(p.icon, 36) + '</button>';
+            }).join('') +
+          '</div>' +
+        '</div>'
+      );
+    }
+
+    // 7. MEMÓRIA DOS COPOS
+    if (type === 'cup-memory') {
+      if (g.coupleId !== me.coupleId || g.phase !== 'build') {
+        return (
+          '<div class="player-card" style="text-align:center;">' +
+            '<div class="turn-spotlight-eyebrow">Memória dos Copos • Fase ' + (g.stageLevel || 1) + '</div>' +
+            '<div class="sintonia-question" style="font-size:1.2rem;">Vez de: ' + escapeHtml(g.coupleName || 'Casal') + '</div>' +
+            '<p class="game-desc">' + (g.phase === 'memorize' ? 'Memorize a pirâmide na TV!' : 'Quando chegar a fase de montar do seu casal, os copos aparecem aqui.') + '</p>' +
+          '</div>'
+        );
+      }
+      var COLOR_META = {
+        red: { label: 'Vermelho', hex: '#ef4444' },
+        green: { label: 'Verde', hex: '#22c55e' },
+        white: { label: 'Branco', hex: '#f8fafc' },
+        gold: { label: 'Dourado', hex: '#facc15' }
+      };
+      var colors = g.colors || ['red', 'green', 'white'];
+      if (colors.indexOf(state.cupSelectedColor) === -1) state.cupSelectedColor = colors[0];
+      var guess = g.guess || [];
+      var pyrHtml = guess.map(function (row, rIdx) {
+        return '<div class="cm-row">' + row.map(function (col, cIdx) {
+          var cls = col ? 'cup-' + col : 'cup-empty';
+          return '<button class="cup-slot is-interactive ' + cls + '" type="button" data-p-cup="' + rIdx + '-' + cIdx + '"><span class="cup-body">' + (col ? '' : '+') + '</span></button>';
+        }).join('') + '</div>';
+      }).join('');
+
+      return (
+        '<div class="player-card" style="text-align:center;">' +
+          '<div class="turn-spotlight-eyebrow">Reconstrua a Pirâmide!</div>' +
+          '<div class="cm-palette" style="margin:6px 0 12px;">' +
+            colors.map(function (col) {
+              var meta = COLOR_META[col] || { label: col, hex: '#ccc' };
+              return '<button class="cm-swatch ' + (state.cupSelectedColor === col ? 'active' : '') + '" type="button" data-p-ccol="' + col + '"><span class="cm-swatch-dot" style="background:' + meta.hex + '"></span>' + meta.label + '</button>';
+            }).join('') +
+          '</div>' +
+          '<div class="cm-pyramid">' + pyrHtml + '</div>' +
+          '<div class="player-vote-grid" style="margin-top:12px;">' +
+            '<button id="p-cup-clear" class="btn btn-ghost" type="button">' + ic('eraser', 14) + ' Limpar</button>' +
+            '<button id="p-cup-submit" class="btn btn-gold" type="button">' + ic('check', 15) + ' Conferir!</button>' +
+          '</div>' +
+        '</div>'
+      );
+    }
+
+    // 8. OUTROS JOGOS (ESPECTADOR AO VIVO)
+    return (
+      '<div class="player-card" style="text-align:center;">' +
+        '<div class="turn-spotlight-eyebrow">Jogando agora na TV</div>' +
+        '<div class="sintonia-question" style="font-size:1.25rem;margin-bottom:6px;">' + escapeHtml(g.title || 'Prova em andamento') + '</div>' +
+        (g.activePersonName ? '<p class="game-desc">Na vez: <strong>' + escapeHtml(g.activePersonName) + '</strong></p>' : '<p class="game-desc">Acompanhe pela televisão!</p>') +
+      '</div>'
+    );
+  }
+
+  function bindActiveGameEvents(app) {
+    var finalSend = document.getElementById('p-final-send');
+    var finalInput = document.getElementById('p-final-input');
+    if (finalInput) {
+      finalInput.addEventListener('input', function () { state.draftText = this.value; });
+    }
+    if (finalSend && finalInput) {
+      finalSend.addEventListener('click', function () {
+        var txt = finalInput.value.trim();
+        if (!txt) return;
+        var g = state.activeGame;
+        var rKey = g.roundKey || ('jp-' + g.qIdx);
+        state.draftText = txt;
+        sendAction('final_answer', { text: txt }, rKey, txt);
+      });
+    }
+
+    app.querySelectorAll('[data-st-vote]').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        var g = state.activeGame;
+        var sKey = g.roundKey || ('st-' + g.coupleId + '-' + g.qStep);
+        var idx = Number(this.getAttribute('data-st-vote'));
+        sendAction('sintonia_vote', { choiceIdx: idx }, sKey, idx);
+      });
+    });
+
+    var tsBtn = document.getElementById('p-ts-toggle');
+    if (tsBtn) {
+      tsBtn.addEventListener('click', function () {
+        var g = state.activeGame;
+        sendAction('ten_seconds_toggle', {}, g.roundKey || 'ts', Date.now());
+      });
+    }
+
+    app.querySelectorAll('[data-tb-act]').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        sendAction('taboo_action', { act: this.getAttribute('data-tb-act') }, state.activeGame.roundKey || 'tb');
+      });
+    });
+
+    app.querySelectorAll('[data-mm-act]').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        sendAction('mimica_action', { act: this.getAttribute('data-mm-act') }, state.activeGame.roundKey || 'mm');
+      });
+    });
+
+    app.querySelectorAll('[data-p-gpad]').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        sendAction('genius_pad', { padIdx: Number(this.getAttribute('data-p-gpad')) }, state.activeGame.roundKey || 'gn');
+      });
+    });
+
+    app.querySelectorAll('[data-p-ccol]').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        state.cupSelectedColor = this.getAttribute('data-p-ccol');
+        render();
+      });
+    });
+
+    app.querySelectorAll('[data-p-cup]').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        var parts = this.getAttribute('data-p-cup').split('-');
+        sendAction('cup_tap', {
+          r: Number(parts[0]),
+          c: Number(parts[1]),
+          color: state.cupSelectedColor
+        }, state.activeGame.roundKey || 'cm');
+      });
+    });
+
+    var cupClr = document.getElementById('p-cup-clear');
+    if (cupClr) cupClr.addEventListener('click', function () { sendAction('cup_clear', {}, state.activeGame.roundKey || 'cm'); });
+    var cupSub = document.getElementById('p-cup-submit');
+    if (cupSub) cupSub.addEventListener('click', function () { sendAction('cup_submit', {}, state.activeGame.roundKey || 'cm'); });
+  }
+
+  function render() {
+    var app = document.getElementById('player-app');
+    var switchBtn = document.getElementById('btn-switch-identity');
+    if (!app) return;
+
+    if (!state.identity) {
+      if (switchBtn) switchBtn.classList.add('hidden');
+      renderIdentityScreen(app);
+      return;
+    }
+
+    if (switchBtn) switchBtn.classList.remove('hidden');
+
+    // Preserva o foco no input da Grande Final enquanto o timer atualiza
+    var activeEl = document.activeElement;
+    var wasTypingFinal = activeEl && activeEl.id === 'p-final-input';
+
+    app.innerHTML = renderIdentityStrip() + renderActiveGameCard(state.activeGame) + renderStandingsCard();
+    bindActiveGameEvents(app);
+
+    if (wasTypingFinal) {
+      var inp = document.getElementById('p-final-input');
+      if (inp) {
+        inp.focus();
+        inp.setSelectionRange(inp.value.length, inp.value.length);
+      }
+    }
+  }
+
+  function init() {
+    var switchBtn = document.getElementById('btn-switch-identity');
+    if (switchBtn) {
+      switchBtn.addEventListener('click', function () {
+        saveIdentity(null);
+        render();
+      });
+    }
+
+    document.addEventListener('visibilitychange', function () {
+      if (document.visibilityState === 'visible') {
+        fetchRoomState();
+        trackPresence();
+      }
+    });
+
+    if (!cfg.url || !cfg.key || !window.supabase || !window.supabase.createClient) {
+      setConnBadge('error');
+      render();
+      return;
+    }
+    sb = window.supabase.createClient(cfg.url, cfg.key);
+    connectRoom();
+    render();
+  }
+
+  init();
+})();
