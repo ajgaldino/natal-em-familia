@@ -531,18 +531,18 @@ window.NATAL_DEFAULTS = {
       title: 'Super Jogo da Velha com UNO (9 Tabuleiros)',
       category: 'Instagram + TV',
       pointsPreset: [30, 20, 10],
-      scoringNote: 'Chaveamento na TV! 3 confrontos (Casal 1×2, 2×3 e 1×3) com contagem de Jogos Fechados como critério de desempate + Desempate Duplo/Triplo (Semifinal + Final ou Carta Maior UNO) e pódio (30 / 20 / 10)!',
-      description: 'Inspirado no Reels (@davidshowshorts): 9 jogos da velha numerados de 1 a 9 na mesma folha — a carta de UNO sorteada decide em qual tabuleiro você é obrigado a jogar!',
+      scoringNote: 'Chaveamento na TV! 6 confrontos individuais (3 Homens × Homens + 3 Mulheres × Mulheres) somando no casal, com contagem de Jogos Fechados como desempate + Desempate Duplo/Triplo e pódio (30 / 20 / 10)!',
+      description: 'Inspirado no Reels (@davidshowshorts): 9 jogos da velha numerados de 1 a 9 na mesma folha — a carta de UNO sorteada decide em qual tabuleiro você é obrigado a jogar! Disputado em 6 confrontos individuais (Homens × Homens e Mulheres × Mulheres) somando os pontos para o casal.',
       rules: [
-        'Desenhe 9 jogos da velha (#) numerados de 1 a 9 (3×3) em uma folha branca.',
+        'Imprima ou desenhe 6 folhas com 9 jogos da velha (#) numerados de 1 a 9 (3×3).',
         'Separe as cartas de 1 a 9 do baralho de UNO (e, se quiserem apimentar, incluam Bloqueio para pular a vez do rival e Coringa para escolher qualquer tabuleiro!).',
-        'Na vez do casal, vire a carta do topo: o número indica em qual dos 9 tabuleiros vocês devem marcar X ou O.',
+        'Na vez do jogador, vire a carta do topo: o número indica em qual dos 9 tabuleiros ele deve marcar X ou O.',
         'Se sair o número de um tabuleiro já fechado/empatado, passa a vez (ou compra outra carta, conforme combinarem antes).',
-        'Joguem 3 partidas rápidas (Casal 1×2, Casal 2×3 e Casal 1×3): vence cada partida quem fechar a primeira velha (modo rápido) ou mais tabuleiros em 3 minutos!'
+        'São 6 partidas individuais de 3 minutos (3 duelos Homens × Homens + 3 duelos Mulheres × Mulheres) somando vitórias, empates e jogos fechados para o placar do casal!'
       ],
       materials: [
         '1 baralho de UNO',
-        '3 folhas brancas com 9 jogos da velha numerados (1 a 9)',
+        '6 folhas brancas com 9 jogos da velha numerados (1 a 9)',
         'Canetas/canetinhas em 2 cores'
       ],
       referenceUrl: ''

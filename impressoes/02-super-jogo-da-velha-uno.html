@@ -171,7 +171,7 @@
   <div class="no-print">
     <div class="no-print-left">
       <a href="00-guia-e-checklist-impressoes.html">&larr; Voltar ao Guia</a>
-      <span class="no-print-tip">Imprima 1 cópia (já contém as 3 partidas) • Papel A4</span>
+      <span class="no-print-tip">Imprima 1 cópia (já contém as 6 partidas: Homens e Mulheres) • Papel A4</span>
     </div>
     <button class="btn-print" type="button" onclick="window.print()">Imprimir / Salvar PDF</button>
   </div>
@@ -180,9 +180,12 @@
 
   <script>
     var MATCHES = [
-      { page: 1, title: 'Partida 1 — Casal 1 × Casal 2', xLabel: 'Casal 1', oLabel: 'Casal 2' },
-      { page: 2, title: 'Partida 2 — Casal 2 × Casal 3', xLabel: 'Casal 2', oLabel: 'Casal 3' },
-      { page: 3, title: 'Partida 3 — Casal 1 × Casal 3', xLabel: 'Casal 1', oLabel: 'Casal 3' }
+      { page: 1, title: 'Partida 1 (Homens) — Casal 1 × Casal 2', xLabel: 'Casal 1', oLabel: 'Casal 2' },
+      { page: 2, title: 'Partida 2 (Homens) — Casal 2 × Casal 3', xLabel: 'Casal 2', oLabel: 'Casal 3' },
+      { page: 3, title: 'Partida 3 (Homens) — Casal 1 × Casal 3', xLabel: 'Casal 1', oLabel: 'Casal 3' },
+      { page: 4, title: 'Partida 4 (Mulheres) — Casal 1 × Casal 2', xLabel: 'Casal 1', oLabel: 'Casal 2' },
+      { page: 5, title: 'Partida 5 (Mulheres) — Casal 2 × Casal 3', xLabel: 'Casal 2', oLabel: 'Casal 3' },
+      { page: 6, title: 'Partida 6 (Mulheres) — Casal 1 × Casal 3', xLabel: 'Casal 1', oLabel: 'Casal 3' }
     ];
 
     var root = document.getElementById('sheets-root');
@@ -206,12 +209,12 @@
                 '<div class="eyebrow">Super Jogo da Velha com UNO • 9 Tabuleiros</div>' +
                 '<h1>' + m.title + '</h1>' +
               '</div>' +
-              '<span class="badge">Folha ' + m.page + ' de 3</span>' +
+              '<span class="badge">Folha ' + m.page + ' de 6</span>' +
             '</div>' +
             '<div class="match-meta">' +
               '<div><strong>X:</strong> ' + m.xLabel + ' (_________)</div>' +
               '<div><strong>O:</strong> ' + m.oLabel + ' (_________)</div>' +
-              '<div>Vencedor: ________________</div>' +
+              '<div>Jogos fechados: ____ × ____</div>' +
             '</div>' +
           '</div>' +
           '<div class="boards-grid">' + boards + '</div>' +

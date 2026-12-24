@@ -3869,7 +3869,14 @@
     var api = getAPI();
     var couples = api.getCouples();
     var game = api.getGameById(gameId);
-    var storageKey = 'natal_v2_couple_bracket_' + gameId;
+    var storageKey = 'natal_v2_couple_bracket_v2_' + gameId;
+    var MATCH_IDS = ['m-0', 'm-1', 'm-2', 'w-0', 'w-1', 'w-2'];
+
+    function getMemberName(couple, groupIdx) {
+      var members = getCoupleMembers(couple);
+      var idx = state.swapped[couple.id] ? (groupIdx === 0 ? 1 : 0) : groupIdx;
+      return members[idx];
+    }
 
     function defaultTiebreak() {
       return {
@@ -3905,25 +3912,28 @@
         if (raw) {
           var parsed = JSON.parse(raw);
           if (parsed && typeof parsed === 'object') {
+            var validSteps = MATCH_IDS.concat(['tiebreak', 'podium']);
             return {
               results: parsed.results || {},
               boards: parsed.boards || {},
+              swapped: parsed.swapped || {},
               tiebreak: normalizeTiebreak(parsed.tiebreak),
-              activeStep: parsed.activeStep || ''
+              activeStep: validSteps.indexOf(parsed.activeStep) !== -1 ? parsed.activeStep : ''
             };
           }
         }
       } catch (e) {}
-      return { results: {}, boards: {}, tiebreak: defaultTiebreak(), activeStep: 'p-0' };
+      return { results: {}, boards: {}, swapped: {}, tiebreak: defaultTiebreak(), activeStep: 'm-0' };
     }
 
     var persisted = loadBracketState();
-    var firstOpenMatch = ['p-0', 'p-1', 'p-2'].find(function (id) { return !persisted.results[id]; });
+    var firstOpenMatch = MATCH_IDS.find(function (id) { return !persisted.results[id]; });
     var state = {
-      results: persisted.results, // { 'p-0': coupleId | 'draw' }
-      boards: persisted.boards, // { 'p-0': { a: number, b: number } }
+      results: persisted.results, // { 'm-0': coupleId | 'draw' }
+      boards: persisted.boards, // { 'm-0': { a: number, b: number } }
+      swapped: persisted.swapped, // { coupleId: boolean }
       tiebreak: persisted.tiebreak,
-      activeStep: persisted.activeStep || firstOpenMatch || 'p-0', // 'p-0' | 'p-1' | 'p-2' | 'tiebreak' | 'podium'
+      activeStep: persisted.activeStep || firstOpenMatch || 'm-0', // 'm-0'..'w-2' | 'tiebreak' | 'podium'
       tbStage: persisted.tiebreak.semiWinner ? 'final' : 'semi',
       timerSec: 180,
       timerRunning: false,
@@ -3935,6 +3945,7 @@
         localStorage.setItem(storageKey, JSON.stringify({
           results: state.results,
           boards: state.boards,
+          swapped: state.swapped,
           tiebreak: state.tiebreak,
           activeStep: state.activeStep
         }));
@@ -3970,14 +3981,30 @@
     ];
 
     function buildMatches() {
-      return pairs.map(function (p, i) {
-        return {
-          id: 'p-' + i,
+      var list = [];
+      pairs.forEach(function (p, i) {
+        list.push({
+          id: 'm-' + i,
+          shortLabel: 'H' + (i + 1),
           label: 'Partida ' + (i + 1),
+          groupIdx: 0,
+          groupLabel: 'Homens × Homens',
           a: couples[p[0]],
           b: couples[p[1]]
-        };
+        });
       });
+      pairs.forEach(function (p, i) {
+        list.push({
+          id: 'w-' + i,
+          shortLabel: 'M' + (i + 1),
+          label: 'Partida ' + (i + 4),
+          groupIdx: 1,
+          groupLabel: 'Mulheres × Mulheres',
+          a: couples[p[0]],
+          b: couples[p[1]]
+        });
+      });
+      return list;
     }
 
     function getCoupleById(id) {
@@ -3990,6 +4017,8 @@
         map[c.id] = {
           couple: c,
           wins: 0,
+          menWins: 0,
+          womenWins: 0,
           draws: 0,
           losses: 0,
           pts: 0,
@@ -4010,10 +4039,12 @@
           map[m.b.id].pts += 1;
         } else if (res === m.a.id) {
           map[m.a.id].wins += 1;
+          if (m.groupIdx === 0) map[m.a.id].menWins += 1; else map[m.a.id].womenWins += 1;
           map[m.b.id].losses += 1;
           map[m.a.id].pts += 3;
         } else if (res === m.b.id) {
           map[m.b.id].wins += 1;
+          if (m.groupIdx === 0) map[m.b.id].menWins += 1; else map[m.b.id].womenWins += 1;
           map[m.a.id].losses += 1;
           map[m.b.id].pts += 3;
         }
@@ -4193,7 +4224,7 @@
                 '</div>' +
               '</div>' +
               '<div class="cb-stage-nav">' +
-                '<button class="btn btn-sm btn-ghost" type="button" data-cb-step="p-2">' + ic('arrow-left', 13) + ' Voltar à Partida 3</button>' +
+                '<button class="btn btn-sm btn-ghost" type="button" data-cb-step="w-2">' + ic('arrow-left', 13) + ' Voltar à Partida 6</button>' +
                 '<button id="cb-to-final" class="btn btn-sm btn-gold" type="button" ' + (!tb.semiWinner ? 'disabled' : '') + '>' + ic('arrow-right', 13) + ' Avançar para a Final</button>' +
               '</div>'
             );
@@ -4242,7 +4273,7 @@
               }).join('') +
             '</div>' +
             '<div class="cb-stage-nav">' +
-              '<button class="btn btn-sm btn-ghost" type="button" data-cb-step="p-2">' + ic('arrow-left', 13) + ' Voltar à Partida 3</button>' +
+              '<button class="btn btn-sm btn-ghost" type="button" data-cb-step="w-2">' + ic('arrow-left', 13) + ' Voltar à Partida 6</button>' +
               '<button class="btn btn-sm btn-gold" type="button" data-cb-step="podium" ' + (tb.quickOrder.length < 3 ? 'disabled' : '') + '>' + ic('trophy', 13) + ' Ver Pódio Final</button>' +
             '</div>'
           );
@@ -4265,7 +4296,7 @@
             '</div>' +
           '</div>' +
           '<div class="cb-stage-nav">' +
-            '<button class="btn btn-sm btn-ghost" type="button" data-cb-step="p-2">' + ic('arrow-left', 13) + ' Voltar à Partida 3</button>' +
+            '<button class="btn btn-sm btn-ghost" type="button" data-cb-step="w-2">' + ic('arrow-left', 13) + ' Voltar à Partida 6</button>' +
             '<button class="btn btn-sm btn-gold" type="button" data-cb-step="podium" ' + (!tb.doubleWinner ? 'disabled' : '') + '>' + ic('trophy', 13) + ' Ver Pódio Final</button>' +
           '</div>'
         );
@@ -4280,8 +4311,16 @@
     }
 
     function getNextStepInfo(matches, calc) {
-      if (state.activeStep === 'p-0') return { step: 'p-1', label: 'Próximo: Partida 2 (' + matches[1].a.name + ' × ' + matches[1].b.name + ')' };
-      if (state.activeStep === 'p-1') return { step: 'p-2', label: 'Próximo: Partida 3 (' + matches[2].a.name + ' × ' + matches[2].b.name + ')' };
+      var idx = MATCH_IDS.indexOf(state.activeStep);
+      if (idx >= 0 && idx < matches.length - 1) {
+        var nextM = matches[idx + 1];
+        var nextNameA = getMemberName(nextM.a, nextM.groupIdx);
+        var nextNameB = getMemberName(nextM.b, nextM.groupIdx);
+        return {
+          step: nextM.id,
+          label: 'Próximo: ' + nextM.shortLabel + ' (' + nextNameA + ' × ' + nextNameB + ')'
+        };
+      }
       if (calc.tieInfo.type !== 'none' && calc.hasUnresolvedTie) return { step: 'tiebreak', label: 'Ir para Desempate!' };
       return { step: 'podium', label: 'Ver Pódio Final!' };
     }
@@ -4296,24 +4335,25 @@
       var allDone = doneCount === matches.length;
 
       if (state.activeStep === 'tiebreak' && (!allDone || tieInfo.type === 'none')) {
-        state.activeStep = 'p-0';
+        state.activeStep = 'm-0';
       }
 
       var hasTiePill = allDone && tieInfo.type !== 'none';
-      var stepperCols = hasTiePill ? 5 : 4;
-      var stepperHtml = '<div class="cm-stepper" style="grid-template-columns:repeat(' + stepperCols + ',minmax(0,1fr));margin-bottom:12px;">';
-      matches.forEach(function (m, idx) {
+      var stepperHtml = '<div class="cm-stepper" style="grid-template-columns:repeat(4,minmax(0,1fr));margin-bottom:12px;">';
+      matches.forEach(function (m) {
         var res = state.results[m.id];
         var bInfo = state.boards[m.id] || { a: 0, b: 0 };
         var cls = '';
         if (state.activeStep === m.id) cls = res ? 'cleared current' : 'current';
         else if (res) cls = 'cleared';
+        var nA = getMemberName(m.a, m.groupIdx);
+        var nB = getMemberName(m.b, m.groupIdx);
         var sub = res
           ? ((bInfo.a || bInfo.b) ? (bInfo.a + '×' + bInfo.b + ' ✓') : 'Definida ✓')
-          : (m.a.name.split(' ')[0] + ' × ' + m.b.name.split(' ')[0]);
+          : (nA + ' × ' + nB);
         stepperHtml += (
           '<button class="cm-step-pill ' + cls + '" type="button" data-cb-step="' + m.id + '" style="cursor:pointer;">' +
-            '<strong>Partida ' + (idx + 1) + '</strong>' +
+            '<strong>' + escapeHtml(m.shortLabel) + ' • ' + (m.groupIdx === 0 ? 'Homens' : 'Mulheres') + '</strong>' +
             escapeHtml(sub) +
           '</button>'
         );
@@ -4330,10 +4370,23 @@
       stepperHtml += (
         '<button class="cm-step-pill ' + (state.activeStep === 'podium' ? 'current' : '') + '" type="button" data-cb-step="podium" style="cursor:pointer;">' +
           '<strong>Pódio</strong>' +
-          (allDone && !hasUnresolvedTie ? 'Final ✓' : 'Ranking') +
+          (allDone && !hasUnresolvedTie ? 'Final ✓' : 'Soma Casal') +
         '</button>'
       );
       stepperHtml += '</div>';
+
+      var swapStrip = (
+        '<div class="bracket-swap-strip">' +
+          '<span><strong>Integrantes nas chaves:</strong></span>' +
+          couples.map(function (c) {
+            return (
+              '<button class="btn btn-sm btn-ghost" type="button" data-cb-swap="' + escapeHtml(c.id) + '" title="Inverter Homem/Mulher deste casal">' +
+                coupleEmblem(c, 'sm') + ' ' + ic('male', 13) + ' ' + escapeHtml(getMemberName(c, 0)) + ' / ' + ic('female', 13) + ' ' + escapeHtml(getMemberName(c, 1)) + ' ⇄' +
+              '</button>'
+            );
+          }).join('') +
+        '</div>'
+      );
 
       var preset = [30, 20, 10];
       var podiumHtml = ranked.map(function (item, idx) {
@@ -4345,44 +4398,47 @@
             '<div class="podium-medal">' + medalBadge(item.rank) + '</div>' +
             '<div class="podium-name" style="display:flex;align-items:center;justify-content:center;gap:6px;">' + coupleEmblem(item.couple, 'sm') + ' <span>' + escapeHtml(item.couple.name) + '</span></div>' +
             '<div class="podium-pts">' + item.pts + (item.pts === 1 ? ' pt' : ' pts') + '</div>' +
-            '<div class="couple-wins">' + item.wins + 'V ' + item.draws + 'E ' + item.losses + 'D' + boardsNote + escapeHtml(tbExtra) + '<br /><strong>+' + pts + ' pts no Geral</strong></div>' +
+            '<div class="couple-wins">' + item.menWins + 'H + ' + item.womenWins + 'M (' + item.wins + 'V ' + item.draws + 'E ' + item.losses + 'D)' + boardsNote + escapeHtml(tbExtra) + '<br /><strong>+' + pts + ' pts no Geral</strong></div>' +
           '</div>'
         );
       }).join('');
 
       var stageHtml = '';
-      var curMatchIdx = ['p-0', 'p-1', 'p-2'].indexOf(state.activeStep);
+      var curMatchIdx = MATCH_IDS.indexOf(state.activeStep);
       var syncStatus = '';
 
       if (curMatchIdx !== -1) {
         var curMatch = matches[curMatchIdx];
         var res = state.results[curMatch.id];
         var bInfo = state.boards[curMatch.id] || { a: 0, b: 0 };
+        var nameA = getMemberName(curMatch.a, curMatch.groupIdx);
+        var nameB = getMemberName(curMatch.b, curMatch.groupIdx);
         var restingCouple = couples.find(function (c) { return c.id !== curMatch.a.id && c.id !== curMatch.b.id; });
+        var restingName = restingCouple ? getMemberName(restingCouple, curMatch.groupIdx) : '';
         var nextInfo = getNextStepInfo(matches, calc);
-        syncStatus = curMatch.label + ': ' + curMatch.a.name + ' × ' + curMatch.b.name;
+        syncStatus = curMatch.groupLabel + ': ' + nameA + ' × ' + nameB;
 
         stageHtml = (
           '<div class="tv-stage-box">' +
             '<div class="cb-match-spotlight">' +
-              '<div class="turn-spotlight-eyebrow">Confronto ' + (curMatchIdx + 1) + ' de 3 • Na Vez Agora</div>' +
+              '<div class="turn-spotlight-eyebrow">' + (curMatch.groupIdx === 0 ? ic('male', 13) : ic('female', 13)) + ' ' + escapeHtml(curMatch.groupLabel) + ' • Confronto ' + (curMatchIdx + 1) + ' de 6</div>' +
               '<div class="cb-match-vs">' +
-                '<div class="cb-match-team">' + coupleEmblem(curMatch.a, 'md') + ' <strong>' + escapeHtml(curMatch.a.name) + '</strong></div>' +
+                '<div class="cb-match-team">' + coupleEmblem(curMatch.a, 'md') + ' <div><strong>' + escapeHtml(nameA) + '</strong> <span class="bracket-couple-tag">(' + escapeHtml(curMatch.a.name) + ')</span></div></div>' +
                 '<span class="bracket-vs-badge">VS</span>' +
-                '<div class="cb-match-team">' + coupleEmblem(curMatch.b, 'md') + ' <strong>' + escapeHtml(curMatch.b.name) + '</strong></div>' +
+                '<div class="cb-match-team">' + coupleEmblem(curMatch.b, 'md') + ' <div><strong>' + escapeHtml(nameB) + '</strong> <span class="bracket-couple-tag">(' + escapeHtml(curMatch.b.name) + ')</span></div></div>' +
               '</div>' +
-              (restingCouple ? '<div class="cb-resting-note">Descansa nesta partida: <strong>' + escapeHtml(restingCouple.name) + '</strong></div>' : '') +
+              (restingCouple ? '<div class="cb-resting-note">Descansa nesta partida: <strong>' + escapeHtml(restingName) + '</strong> (' + escapeHtml(restingCouple.name) + ')</div>' : '') +
             '</div>' +
             '<div class="cb-boards-row" style="justify-content:center;border-top:none;margin-top:4px;padding-top:0;">' +
               '<span class="cb-boards-label">Jogos fechados (define vencedor e desempate):</span>' +
               '<div class="cb-mini-counter">' +
-                '<span>' + escapeHtml(curMatch.a.name) + '</span>' +
+                '<span>' + escapeHtml(nameA) + '</span>' +
                 '<button class="btn btn-sm btn-ghost" type="button" data-cb-board="' + curMatch.id + '" data-cb-side="a" data-cb-delta="-1">−</button>' +
                 '<strong>' + (bInfo.a || 0) + '</strong>' +
                 '<button class="btn btn-sm btn-ghost" type="button" data-cb-board="' + curMatch.id + '" data-cb-side="a" data-cb-delta="1">+</button>' +
               '</div>' +
               '<div class="cb-mini-counter">' +
-                '<span>' + escapeHtml(curMatch.b.name) + '</span>' +
+                '<span>' + escapeHtml(nameB) + '</span>' +
                 '<button class="btn btn-sm btn-ghost" type="button" data-cb-board="' + curMatch.id + '" data-cb-side="b" data-cb-delta="-1">−</button>' +
                 '<strong>' + (bInfo.b || 0) + '</strong>' +
                 '<button class="btn btn-sm btn-ghost" type="button" data-cb-board="' + curMatch.id + '" data-cb-side="b" data-cb-delta="1">+</button>' +
@@ -4390,11 +4446,13 @@
             '</div>' +
             '<div class="bracket-vs-row" style="max-width:560px;margin:12px auto 0;">' +
               '<button class="bracket-pick-btn ' + (res === curMatch.a.id ? 'picked' : '') + '" type="button" data-cb-pick="' + curMatch.id + '" data-cb-res="' + escapeHtml(curMatch.a.id) + '">' +
-                '<strong style="display:inline-flex;align-items:center;gap:6px;">' + coupleEmblem(curMatch.a, 'sm') + ' ' + escapeHtml(curMatch.a.name) + (res === curMatch.a.id ? ' ' + ic('trophy', 14) : '') + '</strong>' +
+                '<strong style="display:inline-flex;align-items:center;gap:6px;">' + coupleEmblem(curMatch.a, 'sm') + ' ' + escapeHtml(nameA) + (res === curMatch.a.id ? ' ' + ic('trophy', 14) : '') + '</strong>' +
+                '<span class="bracket-couple-tag">Casal: ' + escapeHtml(curMatch.a.name) + '</span>' +
               '</button>' +
               '<button class="bracket-draw-btn ' + (res === 'draw' ? 'picked' : '') + '" type="button" data-cb-pick="' + curMatch.id + '" data-cb-res="draw" title="Marcar empate (1 pt para cada)">Empate</button>' +
               '<button class="bracket-pick-btn ' + (res === curMatch.b.id ? 'picked' : '') + '" type="button" data-cb-pick="' + curMatch.id + '" data-cb-res="' + escapeHtml(curMatch.b.id) + '">' +
-                '<strong style="display:inline-flex;align-items:center;gap:6px;">' + coupleEmblem(curMatch.b, 'sm') + ' ' + escapeHtml(curMatch.b.name) + (res === curMatch.b.id ? ' ' + ic('trophy', 14) : '') + '</strong>' +
+                '<strong style="display:inline-flex;align-items:center;gap:6px;">' + coupleEmblem(curMatch.b, 'sm') + ' ' + escapeHtml(nameB) + (res === curMatch.b.id ? ' ' + ic('trophy', 14) : '') + '</strong>' +
+                '<span class="bracket-couple-tag">Casal: ' + escapeHtml(curMatch.b.name) + '</span>' +
               '</button>' +
             '</div>' +
             '<div class="cb-stage-nav">' +
@@ -4415,7 +4473,7 @@
         stageHtml = (
           '<div class="tv-stage-box">' +
             '<div class="tv-round-bar-head" style="margin-bottom:10px;">' +
-              '<div><h4>Pódio Final (30 / 20 / 10)</h4>' +
+              '<div><h4>Pódio Final — Soma dos Casais (30 / 20 / 10)</h4>' +
               (allDone && hasUnresolvedTie ? '<div class="milestone-note" style="color:var(--red);">Empate pendente! Resolva o desempate para definir 1º, 2º e 3º.</div>' : '') +
               '</div>' +
               '<div class="cm-round-btns">' +
@@ -4434,9 +4492,9 @@
           '<table class="cb-standings-table">' +
             '<thead><tr>' +
               '<th>#</th>' +
-              '<th>Casal</th>' +
+              '<th>Casal (Soma H + M)</th>' +
               '<th>Pts</th>' +
-              '<th>V-E-D</th>' +
+              '<th>V-E-D (H+M)</th>' +
               '<th>Jogos Fechados</th>' +
               '<th>Saldo</th>' +
             '</tr></thead>' +
@@ -4448,7 +4506,7 @@
                     '<td><strong>' + item.rank + 'º</strong></td>' +
                     '<td><span style="display:inline-flex;align-items:center;gap:6px;">' + coupleEmblem(item.couple, 'sm') + ' ' + escapeHtml(item.couple.name) + '</span></td>' +
                     '<td><strong>' + item.pts + '</strong></td>' +
-                    '<td>' + item.wins + '-' + item.draws + '-' + item.losses + '</td>' +
+                    '<td>' + item.wins + '-' + item.draws + '-' + item.losses + ' <span style="color:var(--text-muted);font-size:0.74rem;">(' + item.menWins + 'H+' + item.womenWins + 'M)</span></td>' +
                     '<td><strong>' + item.boardsWon + '</strong></td>' +
                     '<td>' + saldoStr + '</td>' +
                   '</tr>'
@@ -4462,7 +4520,7 @@
 
       body.innerHTML = (
         '<div class="tv-toolbar">' +
-          '<div class="milestone-note">Confrontos: <strong>' + doneCount + ' de 3</strong> (Vitória = 3 pts • Empate = 1 pt)</div>' +
+          '<div class="milestone-note">Confrontos: <strong>' + doneCount + ' de 6</strong> (3 Homens + 3 Mulheres • Vitória = 3 pts • Empate = 1 pt)</div>' +
           '<div class="tv-toolbar-left cb-timer-group">' +
             '<span id="cb-clock" class="cb-clock">' + formatMinSec(state.timerSec) + '</span>' +
             '<button id="cb-timer-toggle" class="btn btn-sm" type="button">' + (state.timerRunning ? ic('pause', 14) + ' Pausar' : ic('play', 14) + ' 3:00') + '</button>' +
@@ -4470,13 +4528,23 @@
             '<button id="cb-reset" class="btn btn-sm btn-ghost" type="button">' + ic('trash', 14) + ' Zerar Confrontos</button>' +
           '</div>' +
         '</div>' +
+        swapStrip +
         stepperHtml +
         stageHtml +
         '<div class="tv-round-bar">' +
-          '<div class="tv-round-bar-head"><h4>Tabela ao Vivo</h4></div>' +
+          '<div class="tv-round-bar-head"><h4>Tabela ao Vivo (Soma do Casal)</h4></div>' +
           tableHtml +
         '</div>'
       );
+
+      body.querySelectorAll('[data-cb-swap]').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          var cid = this.getAttribute('data-cb-swap');
+          state.swapped[cid] = !state.swapped[cid];
+          saveBracketState();
+          render();
+        });
+      });
 
       document.getElementById('cb-timer-toggle').addEventListener('click', function () {
         if (state.timerRunning) {
@@ -4706,9 +4774,9 @@
         state.results = {};
         state.boards = {};
         state.tiebreak = defaultTiebreak();
-        state.activeStep = 'p-0';
+        state.activeStep = 'm-0';
         state.tbStage = 'semi';
-        try { localStorage.removeItem(storageKey); } catch (e) {}
+        saveBracketState();
         render();
       });
 
