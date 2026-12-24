@@ -1,0 +1,198 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>03 — Cartões Numerados de 1 a 10 (Desafio dos Quiques)</title>
+  <style>
+    @page { size: A4 portrait; margin: 10mm; }
+    * { -webkit-print-color-adjust: exact; print-color-adjust: exact; box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: #f4f0e8;
+      color: #1f1b16;
+    }
+    .no-print {
+      position: sticky;
+      top: 0;
+      z-index: 20;
+      background: #1f1b16;
+      color: #f8f5ef;
+      padding: 10px 18px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      border-bottom: 2px solid #b47b21;
+    }
+    .no-print-left { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+    .no-print a { color: #f5c451; text-decoration: none; font-weight: 700; font-size: 13px; }
+    .no-print-tip { font-size: 13px; color: #e2d8c5; }
+    .btn-print {
+      background: #d49a35;
+      color: #1f1b16;
+      border: none;
+      border-radius: 6px;
+      padding: 8px 14px;
+      font-weight: 700;
+      font-size: 13px;
+      cursor: pointer;
+    }
+    .sheet {
+      width: 190mm;
+      min-height: 274mm;
+      margin: 18px auto;
+      background: #ffffff;
+      padding: 8mm;
+      box-shadow: 0 8px 28px rgba(0, 0, 0, 0.08);
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+    }
+    .sheet-header {
+      border-bottom: 2px solid #b47b21;
+      padding-bottom: 5px;
+      margin-bottom: 8px;
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-end;
+    }
+    .eyebrow {
+      font-size: 10px;
+      text-transform: uppercase;
+      letter-spacing: 0.1em;
+      color: #9a6b20;
+      font-weight: 700;
+    }
+    h1 {
+      margin: 2px 0 0;
+      font-family: Georgia, "Times New Roman", serif;
+      font-size: 19px;
+    }
+    .badge {
+      background: #f7efe0;
+      border: 1px solid #d4b071;
+      color: #7c5313;
+      font-size: 11px;
+      font-weight: 700;
+      padding: 3px 9px;
+      border-radius: 999px;
+    }
+    .cards-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 6mm;
+      flex: 1;
+      align-content: center;
+    }
+    .bounce-card {
+      border: 1.5px dashed #8c7e6a;
+      border-radius: 8px;
+      height: 41mm;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      background: #fffdf9;
+    }
+    .tape-strip {
+      background: #f7efe0;
+      border-bottom: 1px dashed #c8b698;
+      text-align: center;
+      font-size: 9.5px;
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      color: #7c5313;
+      padding: 4px;
+      text-transform: uppercase;
+    }
+    .card-body {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+    }
+    .card-num {
+      font-family: Georgia, "Times New Roman", serif;
+      font-size: 54px;
+      font-weight: 800;
+      line-height: 1;
+      color: #1f1b16;
+    }
+    .card-sub {
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.14em;
+      color: #9a6b20;
+      margin-top: 3px;
+    }
+    .sheet-footer {
+      border-top: 1px solid #e5ddd0;
+      padding-top: 6px;
+      margin-top: 8px;
+      font-size: 10.5px;
+      color: #574e42;
+      display: flex;
+      justify-content: space-between;
+    }
+    @media print {
+      .no-print { display: none !important; }
+      body { background: #fff; margin: 0; }
+      .sheet {
+        width: 100%;
+        height: 274mm;
+        min-height: 274mm;
+        max-height: 274mm;
+        margin: 0;
+        box-shadow: none;
+        padding: 6mm;
+        overflow: hidden;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="no-print">
+    <div class="no-print-left">
+      <a href="00-guia-e-checklist-impressoes.html">&larr; Voltar ao Guia</a>
+      <span class="no-print-tip">Imprima 1 cópia • Recorte e cole na borda da mesa</span>
+    </div>
+    <button class="btn-print" type="button" onclick="window.print()">Imprimir / Salvar PDF</button>
+  </div>
+
+  <section class="sheet">
+    <div class="sheet-header">
+      <div>
+        <div class="eyebrow">Prova Física • Desafio dos Quiques (1 a 10)</div>
+        <h1>Cartões Numerados de 1 a 10 (Recortar)</h1>
+      </div>
+      <span class="badge">1 Página</span>
+    </div>
+
+    <div class="cards-grid" id="cards-root"></div>
+
+    <div class="sheet-footer">
+      <span>Dica: cole lado a lado na borda da mesa. Ao acertar N quiques na mesa, o casal recolhe o cartão #N!</span>
+      <span>Natal em Família</span>
+    </div>
+  </section>
+
+  <script>
+    var html = '';
+    for (var n = 1; n <= 10; n++) {
+      html += (
+        '<div class="bounce-card">' +
+          '<div class="tape-strip">Cole a fita aqui (borda da mesa)</div>' +
+          '<div class="card-body">' +
+            '<div class="card-num">' + n + '</div>' +
+            '<div class="card-sub">' + (n === 1 ? 'QUIQUE' : 'QUIQUES') + '</div>' +
+          '</div>' +
+        '</div>'
+      );
+    }
+    document.getElementById('cards-root').innerHTML = html;
+  </script>
+</body>
+</html>

@@ -1,0 +1,220 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>06 — Cartão de Mesa com QR Code (Celulares v2)</title>
+  <style>
+    @page { size: A4 portrait; margin: 10mm; }
+    * { -webkit-print-color-adjust: exact; print-color-adjust: exact; box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: #f4f0e8;
+      color: #1f1b16;
+    }
+    .no-print {
+      position: sticky;
+      top: 0;
+      z-index: 20;
+      background: #1f1b16;
+      color: #f8f5ef;
+      padding: 10px 18px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      border-bottom: 2px solid #b47b21;
+    }
+    .no-print-left { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+    .no-print a { color: #f5c451; text-decoration: none; font-weight: 700; font-size: 13px; }
+    .room-input {
+      background: #2f2820;
+      color: #fff;
+      border: 1px solid #8c6b32;
+      border-radius: 6px;
+      padding: 5px 10px;
+      font-weight: 700;
+      font-size: 13px;
+      width: 130px;
+      text-transform: uppercase;
+    }
+    .btn-print {
+      background: #d49a35;
+      color: #1f1b16;
+      border: none;
+      border-radius: 6px;
+      padding: 8px 14px;
+      font-weight: 700;
+      font-size: 13px;
+      cursor: pointer;
+    }
+    .sheet {
+      width: 190mm;
+      min-height: 274mm;
+      margin: 18px auto;
+      background: #ffffff;
+      padding: 12mm;
+      box-shadow: 0 8px 28px rgba(0, 0, 0, 0.08);
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      align-items: center;
+      text-align: center;
+    }
+    .poster-frame {
+      width: 100%;
+      flex: 1;
+      border: 2.5px solid #b47b21;
+      border-radius: 16px;
+      padding: 14mm 10mm;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: space-between;
+      background: #fffdf9;
+    }
+    .eyebrow {
+      font-size: 12px;
+      text-transform: uppercase;
+      letter-spacing: 0.14em;
+      color: #9a6b20;
+      font-weight: 700;
+    }
+    h1 {
+      margin: 6px 0 8px;
+      font-family: Georgia, "Times New Roman", serif;
+      font-size: 32px;
+      color: #1f1b16;
+    }
+    .subtitle {
+      font-size: 15px;
+      color: #574e42;
+      max-width: 440px;
+      margin: 0 auto;
+    }
+    .qr-box {
+      padding: 14px;
+      background: #ffffff;
+      border: 2px solid #dfd6c7;
+      border-radius: 16px;
+      display: inline-block;
+    }
+    .qr-box img {
+      display: block;
+      width: 78mm;
+      height: 78mm;
+    }
+    .room-pill {
+      display: inline-block;
+      background: #f7efe0;
+      border: 2px solid #b47b21;
+      color: #5e3e0b;
+      font-family: Georgia, "Times New Roman", serif;
+      font-size: 28px;
+      font-weight: 800;
+      letter-spacing: 0.1em;
+      padding: 8px 26px;
+      border-radius: 999px;
+      margin-bottom: 8px;
+    }
+    .url-line {
+      font-size: 12px;
+      color: #6b6154;
+      word-break: break-all;
+    }
+    .steps {
+      width: 100%;
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 10px;
+      margin-top: 8px;
+    }
+    .step-box {
+      border: 1px solid #dfd6c7;
+      border-radius: 10px;
+      padding: 10px;
+      background: #ffffff;
+    }
+    .step-num {
+      font-weight: 800;
+      color: #9a6b20;
+      font-size: 13px;
+      margin-bottom: 3px;
+    }
+    .step-txt { font-size: 12px; color: #3a332a; }
+    @media print {
+      .no-print { display: none !important; }
+      body { background: #fff; margin: 0; }
+      .sheet {
+        width: 100%;
+        height: 274mm;
+        min-height: 274mm;
+        max-height: 274mm;
+        margin: 0;
+        box-shadow: none;
+        padding: 6mm;
+        overflow: hidden;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="no-print">
+    <div class="no-print-left">
+      <a href="00-guia-e-checklist-impressoes.html">&larr; Voltar ao Guia</a>
+      <label style="font-size:13px;">Código da sala:
+        <input id="room-code-input" class="room-input" type="text" value="NATAL25" maxlength="16" />
+      </label>
+    </div>
+    <button class="btn-print" type="button" onclick="window.print()">Imprimir / Salvar PDF</button>
+  </div>
+
+  <section class="sheet">
+    <div class="poster-frame">
+      <div>
+        <div class="eyebrow">Natal em Família • Gincana ao Vivo</div>
+        <h1>Jogue pelo Celular com a TV!</h1>
+        <p class="subtitle">Aponte a câmera do seu celular para o QR Code abaixo para entrar na sala e responder, votar e jogar em tempo real.</p>
+      </div>
+
+      <div class="qr-box">
+        <img id="qr-img" src="https://api.qrserver.com/v1/create-qr-code/?size=420x420&data=https%3A%2F%2Fajgaldino.github.io%2Fnatal-em-familia%2Fv2%2Fplayer.html%3Fsala%3DNATAL25" alt="QR Code da Sala" />
+      </div>
+
+      <div>
+        <div style="font-size:12px;font-weight:700;color:#7c5313;text-transform:uppercase;letter-spacing:0.08em;margin-bottom:4px;">Código da Sala</div>
+        <div id="room-pill" class="room-pill">NATAL25</div>
+        <div id="room-url" class="url-line">https://ajgaldino.github.io/natal-em-familia/v2/player.html?sala=NATAL25</div>
+      </div>
+
+      <div class="steps">
+        <div class="step-box">
+          <div class="step-num">1. Aponte a câmera</div>
+          <div class="step-txt">Abra o link do QR Code no navegador do celular.</div>
+        </div>
+        <div class="step-box">
+          <div class="step-num">2. Escolha seu nome</div>
+          <div class="step-txt">Toque no seu casal e no seu nome na lista.</div>
+        </div>
+        <div class="step-box">
+          <div class="step-num">3. Jogue ao vivo</div>
+          <div class="step-txt">Os botões de cada prova aparecem na hora!</div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <script>
+    var inp = document.getElementById('room-code-input');
+    inp.addEventListener('input', function () {
+      var code = String(this.value || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 16) || 'NATAL25';
+      var url = 'https://ajgaldino.github.io/natal-em-familia/v2/player.html?sala=' + encodeURIComponent(code);
+      document.getElementById('room-pill').textContent = code;
+      document.getElementById('room-url').textContent = url;
+      document.getElementById('qr-img').src = 'https://api.qrserver.com/v1/create-qr-code/?size=420x420&data=' + encodeURIComponent(url);
+    });
+  </script>
+</body>
+</html>
