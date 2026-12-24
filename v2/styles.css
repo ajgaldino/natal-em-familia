@@ -1907,6 +1907,22 @@ body.tv-mode .game-title {
 .genius-pad.pad-green { background: linear-gradient(145deg, #15803d, #14532d); }
 .genius-pad.pad-gold { background: linear-gradient(145deg, #eab308, #a16207); }
 .genius-pad.pad-blue { background: linear-gradient(145deg, #0284c7, #1e3a8a); }
+.genius-pad.pad-purple { background: linear-gradient(145deg, #9333ea, #581c87); }
+.genius-pad.pad-orange { background: linear-gradient(145deg, #ea580c, #9a3412); }
+
+.genius-grid.pads-5,
+.genius-grid.pads-6 {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  max-width: 560px;
+}
+
+.genius-grid.pads-5 .genius-pad,
+.genius-grid.pads-6 .genius-pad {
+  width: 170px;
+  height: 118px;
+}
 
 /* Jeopardy */
 .jeopardy-grid {
@@ -2875,6 +2891,21 @@ body.tv-mode .turn-spotlight-person {
   gap: 12px;
   max-width: 300px;
   margin: 0 auto;
+}
+
+.player-pad-grid.pads-5,
+.player-pad-grid.pads-6 {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  max-width: 340px;
+  gap: 10px;
+}
+
+.player-pad-grid.pads-5 .genius-pad,
+.player-pad-grid.pads-6 .genius-pad {
+  width: calc((100% - 20px) / 3);
+  height: 96px;
 }
 
 .player-secret-box {

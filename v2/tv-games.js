@@ -1359,11 +1359,14 @@
       { id: 0, icon: 'angel', cls: 'pad-gold', freq: 261.63 },
       { id: 1, icon: 'star', cls: 'pad-blue', freq: 329.63 },
       { id: 2, icon: 'dove', cls: 'pad-red', freq: 392.00 },
-      { id: 3, icon: 'crown', cls: 'pad-green', freq: 523.25 }
+      { id: 3, icon: 'crown', cls: 'pad-green', freq: 523.25 },
+      { id: 4, icon: 'candle', cls: 'pad-purple', freq: 587.33 },
+      { id: 5, icon: 'bell', cls: 'pad-orange', freq: 659.25 }
     ];
+    var ROUND_PAD_COUNTS = [4, 5, 6];
 
     var state = {
-      roundsPerPerson: 1,
+      roundsPerPerson: ROUND_PAD_COUNTS.length,
       turnIdx: 0,
       phase: 'idle', // idle | showing | input | turn-done | podium
       sequence: [],
@@ -1371,6 +1374,12 @@
       results: {}, // { 'coupleId:memberIdx:roundIdx': achievedLevel }
       timeouts: []
     };
+
+    function getCurrentPadCount() {
+      var turns = getTurns();
+      var curTurn = turns[state.turnIdx] || turns[0];
+      return ROUND_PAD_COUNTS[curTurn ? curTurn.roundIdx : 0] || 4;
+    }
 
     function getTurns() {
       var list = [];
@@ -1500,17 +1509,18 @@
 
     function startNew() {
       clearTimeouts();
-      state.sequence = [Math.floor(Math.random() * 4)];
+      state.sequence = [Math.floor(Math.random() * getCurrentPadCount())];
       playSequence();
     }
 
     function handlePadClick(padIdx) {
-      if (state.phase !== 'input') return;
+      var padCount = getCurrentPadCount();
+      if (state.phase !== 'input' || padIdx < 0 || padIdx >= padCount) return;
       flashPad(padIdx);
       if (padIdx === state.sequence[state.userIdx]) {
         state.userIdx += 1;
         if (state.userIdx >= state.sequence.length) {
-          state.sequence.push(Math.floor(Math.random() * 4));
+          state.sequence.push(Math.floor(Math.random() * padCount));
           state.phase = 'showing';
           state.timeouts.push(setTimeout(playSequence, 700));
         }
@@ -1529,11 +1539,13 @@
       var turns = getTurns();
       if (state.turnIdx >= turns.length) state.turnIdx = 0;
       var curTurn = turns[state.turnIdx];
+      var padCount = ROUND_PAD_COUNTS[curTurn.roundIdx] || 4;
+      var activePads = PADS.slice(0, padCount);
       var doneCount = turns.filter(function (t) { return state.results[t.key] !== undefined; }).length;
       var nextIdx = getNextPendingTurnIdx(turns);
       var allDone = doneCount === turns.length;
 
-      var stepperCols = turns.length <= 6 ? 3 : 4;
+      var stepperCols = Math.min(6, turns.length);
       var stepperHtml = '<div class="cm-stepper" style="grid-template-columns:repeat(' + stepperCols + ',minmax(0,1fr));">';
       turns.forEach(function (t, idx) {
         var r = state.results[t.key];
@@ -1633,14 +1645,14 @@
         stageHtml = (
           '<div class="tv-stage-box">' +
             renderTurnBanner({
-              eyebrow: 'Rodada ' + (curTurn.roundIdx + 1) + ' de ' + state.roundsPerPerson + ' • Turno ' + (state.turnIdx + 1) + ' de ' + turns.length,
+              eyebrow: 'Rodada ' + (curTurn.roundIdx + 1) + ' de ' + state.roundsPerPerson + ' (' + padCount + ' cores) • Turno ' + (state.turnIdx + 1) + ' de ' + turns.length,
               personName: curTurn.memberName,
               couple: curTurn.couple,
               compact: true
             }) +
             '<div class="cm-phase-label" style="margin-bottom:8px;">' + escapeHtml(msg) + '</div>' +
-            '<div class="genius-grid">' +
-              PADS.map(function (p) {
+            '<div class="genius-grid pads-' + padCount + '">' +
+              activePads.map(function (p) {
                 return '<button class="genius-pad ' + p.cls + '" type="button" data-gpad="' + p.id + '">' + ic(p.icon, 42) + '</button>';
               }).join('') +
             '</div>' +
@@ -1652,12 +1664,7 @@
       body.innerHTML = (
         '<div class="tv-toolbar">' +
           '<div class="tv-toolbar-left">' +
-            '<div class="form-group"><label>Rodadas por pessoa</label><select id="gn-rounds" class="form-control">' +
-              '<option value="1" ' + (state.roundsPerPerson === 1 ? 'selected' : '') + '>1 rodada/pessoa (6 turnos)</option>' +
-              '<option value="2" ' + (state.roundsPerPerson === 2 ? 'selected' : '') + '>2 rodadas/pessoa (12 turnos)</option>' +
-              '<option value="3" ' + (state.roundsPerPerson === 3 ? 'selected' : '') + '>3 rodadas/pessoa (18 turnos)</option>' +
-            '</select></div>' +
-            '<div class="milestone-note">Progresso: <strong>' + doneCount + ' de ' + turns.length + '</strong></div>' +
+            '<div class="milestone-note">' + ic('sparkles', 14) + ' <strong>3 Rodadas:</strong> R1 (4 cores) → R2 (5 cores) → R3 (6 cores) • Progresso: <strong>' + doneCount + ' de ' + turns.length + '</strong></div>' +
           '</div>' +
           '<div class="tv-toolbar-left">' +
             '<button id="gn-podium-btn" class="btn btn-sm ' + (allDone ? 'btn-gold' : '') + '" type="button">' + ic('trophy', 14) + ' ' + (state.phase === 'podium' ? 'Voltar aos Turnos' : 'Ver Pódio') + '</button>' +
@@ -1671,12 +1678,6 @@
           '<div class="tv-couple-pills">' + pills + '</div>' +
         '</div>'
       );
-
-      document.getElementById('gn-rounds').addEventListener('change', function () {
-        state.roundsPerPerson = Number(this.value) || 1;
-        resetAll();
-        render();
-      });
 
       body.querySelectorAll('[data-gn-goto]').forEach(function (btn) {
         btn.addEventListener('click', function () {
@@ -1772,6 +1773,9 @@
         memberName: curTurn.memberName,
         seqLen: state.sequence.length,
         userIdx: state.userIdx,
+        padCount: padCount,
+        roundNum: curTurn.roundIdx + 1,
+        totalRounds: state.roundsPerPerson,
         roundKey: 'gn-' + curTurn.key
       });
     }

@@ -319,13 +319,13 @@ window.NATAL_DEFAULTS = {
       title: 'Sequência Genius Natalina (Memória Musical)',
       category: 'Jogo na TV',
       pointsPreset: [30, 20, 10],
-      scoringNote: '1 integrante por vez na TV! A soma dos níveis dos dois integrantes de cada casal define o pódio (30 / 20 / 10).',
-      description: 'Os 4 símbolos cristãos (Anjo, Estrela de Belém, Pomba da Paz e Coroa do Rei) acendem e tocam notas musicais na TV. Cada integrante joga sua vez e os pontos se somam no placar do casal!',
+      scoringNote: '3 rodadas progressivas (4, 5 e 6 cores), 1 integrante por vez! A soma dos níveis dos dois integrantes de cada casal nas 3 rodadas define o pódio (30 / 20 / 10).',
+      description: 'Os símbolos cristãos acendem e tocam notas musicais na TV e no celular em 3 rodadas progressivas: Rodada 1 com 4 cores, Rodada 2 com 5 cores e Rodada 3 com 6 cores. Cada integrante joga sua vez e os níveis se somam no placar do casal!',
       rules: [
+        'São 3 rodadas progressivas por integrante: Rodada 1 com 4 cores, Rodada 2 com 5 cores e Rodada 3 com 6 cores.',
         'Clique em "Jogar na TV" — o painel conduz automaticamente cada integrante por vez (alternando entre os casais).',
-        'A TV mostra uma sequência luminosa e sonora que aumenta 1 passo a cada acerto.',
-        'Quando o participante errar, o nível alcançado fica registrado para ele e já chama o próximo jogador.',
-        'Ao final, o painel soma os níveis dos dois integrantes de cada casal e exibe o Pódio Final!'
+        'A sequência luminosa e sonora aumenta 1 passo a cada acerto até o participante errar.',
+        'Ao final das 3 rodadas, o painel soma os níveis dos dois integrantes de cada casal e exibe o Pódio Final!'
       ],
       materials: [
         'Apenas este painel na TV com som ligado'

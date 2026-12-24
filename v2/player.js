@@ -564,11 +564,13 @@
 
     // 6. GENIUS MUSICAL
     if (type === 'genius-tv') {
+      var padCount = Math.min(6, Math.max(4, Number(g.padCount) || 4));
+      var roundLabel = 'Rodada ' + (g.roundNum || 1) + '/' + (g.totalRounds || 3) + ' (' + padCount + ' cores)';
       var isMyGeniusTurn = g.coupleId === me.coupleId && g.memberIdx === me.memberIdx;
       if (!isMyGeniusTurn) {
         return (
           '<div class="player-card" style="text-align:center;">' +
-            '<div class="turn-spotlight-eyebrow">Genius Musical</div>' +
+            '<div class="turn-spotlight-eyebrow">Genius Musical • ' + roundLabel + '</div>' +
             '<div class="sintonia-question" style="font-size:1.2rem;">Vez de: ' + escapeHtml(g.memberName || 'Outro jogador') + '</div>' +
             '<p class="game-desc">Acompanhe pela TV!</p>' +
           '</div>'
@@ -578,16 +580,19 @@
         { id: 0, icon: 'angel', cls: 'pad-gold' },
         { id: 1, icon: 'star', cls: 'pad-blue' },
         { id: 2, icon: 'dove', cls: 'pad-red' },
-        { id: 3, icon: 'crown', cls: 'pad-green' }
+        { id: 3, icon: 'crown', cls: 'pad-green' },
+        { id: 4, icon: 'candle', cls: 'pad-purple' },
+        { id: 5, icon: 'bell', cls: 'pad-orange' }
       ];
+      var activePads = PADS.slice(0, padCount);
       return (
         '<div class="player-card" style="text-align:center;">' +
-          '<div class="turn-spotlight-eyebrow">Genius Musical • Sua Vez!</div>' +
+          '<div class="turn-spotlight-eyebrow">Genius Musical • ' + roundLabel + ' • Sua Vez!</div>' +
           '<div class="cm-phase-label" style="margin-bottom:10px;">' +
             (g.phase === 'showing' ? 'Observe a sequência na TV...' : (g.phase === 'input' ? 'Repita os ' + (g.seqLen || 1) + ' passos aqui!' : 'Aguardando início na TV...')) +
           '</div>' +
-          '<div class="player-pad-grid">' +
-            PADS.map(function (p) {
+          '<div class="player-pad-grid pads-' + padCount + '">' +
+            activePads.map(function (p) {
               return '<button class="genius-pad ' + p.cls + '" type="button" data-p-gpad="' + p.id + '" ' + (g.phase !== 'input' ? 'disabled style="opacity:0.45;"' : '') + '>' + ic(p.icon, 36) + '</button>';
             }).join('') +
           '</div>' +
