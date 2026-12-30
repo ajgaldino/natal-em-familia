@@ -588,9 +588,219 @@
   }
 
   // =========================================================
-  // 2. SENHA / TABU EM FAMÍLIA
+  // FILA PERSISTENTE COM PRIORIDADE PARA NOVAS PALAVRAS
   // =========================================================
-  var TABOO_DECK = [
+  function createPriorityDeckQueue(storageKey, priorityItems, classicItems, getItemId) {
+    var byId = {};
+    var priorityIds = [];
+    var classicIds = [];
+
+    function normKey(item) {
+      return String(getItemId(item) || '').trim().toLowerCase();
+    }
+
+    priorityItems.forEach(function (item) {
+      var id = normKey(item);
+      if (id && !byId[id]) {
+        byId[id] = item;
+        priorityIds.push(id);
+      }
+    });
+    classicItems.forEach(function (item) {
+      var id = normKey(item);
+      if (id && !byId[id]) {
+        byId[id] = item;
+        classicIds.push(id);
+      }
+    });
+
+    var allIds = priorityIds.concat(classicIds);
+
+    function buildFreshOrder() {
+      return shuffle(priorityIds).concat(shuffle(classicIds));
+    }
+
+    function load() {
+      var queue = buildFreshOrder();
+      var cursor = 0;
+      try {
+        var raw = localStorage.getItem(storageKey);
+        if (raw) {
+          var parsed = JSON.parse(raw);
+          if (parsed && Array.isArray(parsed.queue)) {
+            var seen = {};
+            var valid = [];
+            parsed.queue.forEach(function (id) {
+              if (byId[id] && !seen[id]) {
+                seen[id] = true;
+                valid.push(id);
+              }
+            });
+            var cur = Math.max(0, Math.min(Number(parsed.cursor) || 0, valid.length));
+            var missingPrio = shuffle(priorityIds.filter(function (id) { return !seen[id]; }));
+            var missingClassic = shuffle(classicIds.filter(function (id) { return !seen[id]; }));
+            if (missingPrio.length) {
+              valid = valid.slice(0, cur).concat(missingPrio).concat(valid.slice(cur));
+            }
+            if (missingClassic.length) {
+              valid = valid.concat(missingClassic);
+            }
+            queue = valid;
+            cursor = cur;
+          }
+        }
+      } catch (e) {}
+      return { queue: queue, cursor: cursor };
+    }
+
+    var state = load();
+
+    function save() {
+      try {
+        localStorage.setItem(storageKey, JSON.stringify(state));
+      } catch (e) {}
+    }
+
+    function drawNext() {
+      if (!state.queue.length || state.cursor >= state.queue.length) {
+        state.queue = shuffle(allIds);
+        state.cursor = 0;
+      }
+      var id = state.queue[state.cursor];
+      state.cursor += 1;
+      save();
+      return byId[id] || priorityItems[0] || classicItems[0];
+    }
+
+    function getStats() {
+      return { used: state.cursor, total: state.queue.length };
+    }
+
+    function resetQueue() {
+      state.queue = buildFreshOrder();
+      state.cursor = 0;
+      save();
+    }
+
+    return {
+      drawNext: drawNext,
+      getStats: getStats,
+      resetQueue: resetQueue
+    };
+  }
+
+  // =========================================================
+  // 2. SENHA / TABU EM FAMÍLIA (+100 NOVAS PRIORITÁRIAS)
+  // =========================================================
+  var TABOO_PRIORITY_DECK = [
+    // Comidas & Bebidas (20)
+    { word: 'AÇAÍ', forbid: ['Roxo', 'Tigela', 'Gelado'] },
+    { word: 'FEIJOADA', forbid: ['Preto', 'Sábado', 'Porco'] },
+    { word: 'PÃO DE QUEIJO', forbid: ['Minas', 'Forno', 'Polvilho'] },
+    { word: 'COXINHA', forbid: ['Frango', 'Frito', 'Catupiry'] },
+    { word: 'LASANHA', forbid: ['Camada', 'Massa', 'Forno'] },
+    { word: 'SUSHI', forbid: ['Japão', 'Peixe', 'Arroz'] },
+    { word: 'PASTEL', forbid: ['Feira', 'Caldo de cana', 'Frito'] },
+    { word: 'TAPIOCA', forbid: ['Frigideira', 'Goma', 'Nordeste'] },
+    { word: 'CUSCUZ', forbid: ['Milho', 'Amarelo', 'Manteiga'] },
+    { word: 'PUDIM', forbid: ['Calda', 'Leite condensado', 'Sobremesa'] },
+    { word: 'GUARANÁ', forbid: ['Refrigerante', 'Lata', 'Brasil'] },
+    { word: 'MELANCIA', forbid: ['Vermelha', 'Semente', 'Fruta'] },
+    { word: 'ABACAXI', forbid: ['Coroa', 'Amarelo', 'Ácido'] },
+    { word: 'MORANGO', forbid: ['Vermelho', 'Chantilly', 'Fruta'] },
+    { word: 'MILHO VERDE', forbid: ['Espiga', 'Pamonha', 'Junina'] },
+    { word: 'BOLO DE CENOURA', forbid: ['Cobertura', 'Laranja', 'Chocolate'] },
+    { word: 'PANETONE', forbid: ['Fruta', 'Natal', 'Caixa'] },
+    { word: 'STROGONOFF', forbid: ['Batata palha', 'Creme de leite', 'Arroz'] },
+    { word: 'EMPADA', forbid: ['Massa podre', 'Frango', 'Forminha'] },
+    { word: 'MILKSHAKE', forbid: ['Sorvete', 'Canudo', 'Gelado'] },
+    // Lugares & Passeios (20)
+    { word: 'AEROPORTO', forbid: ['Avião', 'Mala', 'Voo'] },
+    { word: 'PADARIA', forbid: ['Pão', 'Café', 'Manhã'] },
+    { word: 'FARMÁCIA', forbid: ['Remédio', 'Receita', 'Dor'] },
+    { word: 'SHOPPING', forbid: ['Loja', 'Praça de alimentação', 'Escada rolante'] },
+    { word: 'ESTÁDIO', forbid: ['Futebol', 'Torcida', 'Campo'] },
+    { word: 'FAZENDA', forbid: ['Vaca', 'Roça', 'Cavalo'] },
+    { word: 'CACHOEIRA', forbid: ['Água', 'Pedra', 'Queda'] },
+    { word: 'PARQUE DE DIVERSÕES', forbid: ['Roda-gigante', 'Montanha-russa', 'Ingresso'] },
+    { word: 'ZOOLÓGICO', forbid: ['Animal', 'Jaula', 'Macaco'] },
+    { word: 'MUSEU', forbid: ['Quadro', 'Antigo', 'Arte'] },
+    { word: 'TEATRO', forbid: ['Palco', 'Peça', 'Ator'] },
+    { word: 'CIRCO', forbid: ['Palhaço', 'Lona', 'Malabarista'] },
+    { word: 'RODOVIÁRIA', forbid: ['Ônibus', 'Viagem', 'Passagem'] },
+    { word: 'POSTO DE GASOLINA', forbid: ['Carro', 'Combustível', 'Bomba'] },
+    { word: 'BARBEARIA', forbid: ['Cabelo', 'Navalha', 'Tesoura'] },
+    { word: 'SALÃO DE BELEZA', forbid: ['Unha', 'Secador', 'Escova'] },
+    { word: 'HOTEL', forbid: ['Quarto', 'Recepção', 'Hóspede'] },
+    { word: 'ACAMPAMENTO', forbid: ['Barraca', 'Fogueira', 'Mato'] },
+    { word: 'FEIRA LIVRE', forbid: ['Barraca', 'Fruta', 'Pastel'] },
+    { word: 'IGREJA', forbid: ['Culto', 'Altar', 'Banco'] },
+    // Objetos & Casa (20)
+    { word: 'VASSOURA', forbid: ['Varrer', 'Chão', 'Poeira'] },
+    { word: 'LIQUIDIFICADOR', forbid: ['Bater', 'Suco', 'Copo'] },
+    { word: 'AIR FRYER', forbid: ['Fritar', 'Óleo', 'Batata'] },
+    { word: 'CAFETEIRA', forbid: ['Pó', 'Passar', 'Xícara'] },
+    { word: 'TORRADEIRA', forbid: ['Pão', 'Quente', 'Fatia'] },
+    { word: 'FERRO DE PASSAR', forbid: ['Roupa', 'Amassado', 'Quente'] },
+    { word: 'ASPIRADOR DE PÓ', forbid: ['Chão', 'Sugar', 'Tapete'] },
+    { word: 'CHUVEIRO', forbid: ['Banho', 'Água', 'Quente'] },
+    { word: 'TOALHA', forbid: ['Secar', 'Banho', 'Pano'] },
+    { word: 'COBERTOR', forbid: ['Frio', 'Cama', 'Dormir'] },
+    { word: 'REDE DE DORMIR', forbid: ['Balançar', 'Varanda', 'Gancho'] },
+    { word: 'CADERNO', forbid: ['Folha', 'Escrever', 'Espiral'] },
+    { word: 'CANETA', forbid: ['Tinta', 'Escrever', 'Papel'] },
+    { word: 'BORRACHA', forbid: ['Apagar', 'Lápis', 'Erro'] },
+    { word: 'GRAMPEADOR', forbid: ['Papel', 'Juntar', 'Escritório'] },
+    { word: 'MARTELO', forbid: ['Prego', 'Bater', 'Ferramenta'] },
+    { word: 'VELA', forbid: ['Fogo', 'Cera', 'Escuro'] },
+    { word: 'MALA DE VIAGEM', forbid: ['Rodinha', 'Roupa', 'Aeroporto'] },
+    { word: 'CADEADO', forbid: ['Chave', 'Trancar', 'Portão'] },
+    { word: 'EXTINTOR', forbid: ['Fogo', 'Incêndio', 'Vermelho'] },
+    // Tecnologia, Cultura & Música (20)
+    { word: 'WI-FI', forbid: ['Internet', 'Senha', 'Roteador'] },
+    { word: 'PIX', forbid: ['Banco', 'Transferir', 'Chave'] },
+    { word: 'SELFIE', forbid: ['Foto', 'Celular', 'Frente'] },
+    { word: 'MEME', forbid: ['Engraçado', 'Internet', 'Figurinha'] },
+    { word: 'PODCAST', forbid: ['Áudio', 'Conversa', 'Episódio'] },
+    { word: 'VIDEOGAME', forbid: ['Controle', 'Jogar', 'Console'] },
+    { word: 'STREAMING', forbid: ['Série', 'Filme', 'Assinatura'] },
+    { word: 'GPS', forbid: ['Mapa', 'Caminho', 'Waze'] },
+    { word: 'BLUETOOTH', forbid: ['Sem fio', 'Conectar', 'Parear'] },
+    { word: 'DRONE', forbid: ['Voar', 'Câmera', 'Hélice'] },
+    { word: 'NOVELA', forbid: ['Capítulo', 'Televisão', 'Atriz'] },
+    { word: 'DESENHO ANIMADO', forbid: ['Criança', 'Personagem', 'TV'] },
+    { word: 'GIBI', forbid: ['Turma da Mônica', 'Quadrinho', 'Ler'] },
+    { word: 'SHOW DE MÚSICA', forbid: ['Palco', 'Cantor', 'Ingresso'] },
+    { word: 'BATERIA MUSICAL', forbid: ['Baqueta', 'Prato', 'Ritmo'] },
+    { word: 'PIANO', forbid: ['Tecla', 'Branco', 'Preto'] },
+    { word: 'SAXOFONE', forbid: ['Sopro', 'Jazz', 'Dourado'] },
+    { word: 'MICROFONE', forbid: ['Voz', 'Cantar', 'Alto'] },
+    { word: 'IMPRESSORA', forbid: ['Papel', 'Tinta', 'Folha'] },
+    { word: 'PEN DRIVE', forbid: ['Arquivo', 'USB', 'Computador'] },
+    // Natureza, Esportes & Profissões (20)
+    { word: 'ARCO-ÍRIS', forbid: ['Cores', 'Chuva', 'Sol'] },
+    { word: 'RELÂMPAGO', forbid: ['Raio', 'Trovão', 'Tempestade'] },
+    { word: 'TERREMOTO', forbid: ['Tremer', 'Chão', 'Abalo'] },
+    { word: 'VULCÃO', forbid: ['Lava', 'Cratera', 'Erupção'] },
+    { word: 'DESERTO', forbid: ['Areia', 'Calor', 'Camelo'] },
+    { word: 'FLORESTA', forbid: ['Árvore', 'Verde', 'Mata'] },
+    { word: 'PINGUIM', forbid: ['Gelo', 'Ave', 'Frio'] },
+    { word: 'GOLFINHO', forbid: ['Mar', 'Saltar', 'Inteligente'] },
+    { word: 'BORBOLETA', forbid: ['Asa', 'Lagarta', 'Flor'] },
+    { word: 'ELEFANTE', forbid: ['Tromba', 'Orelha', 'Grande'] },
+    { word: 'VÔLEI', forbid: ['Rede', 'Saque', 'Praia'] },
+    { word: 'BASQUETE', forbid: ['Cesta', 'Quicar', 'Altura'] },
+    { word: 'NATAÇÃO', forbid: ['Piscina', 'Braçada', 'Touca'] },
+    { word: 'CORRIDA', forbid: ['Tênis', 'Maratona', 'Rápido'] },
+    { word: 'SURF', forbid: ['Prancha', 'Onda', 'Mar'] },
+    { word: 'BOMBEIRO', forbid: ['Fogo', 'Mangueira', 'Resgate'] },
+    { word: 'COZINHEIRO', forbid: ['Panela', 'Tempero', 'Chef'] },
+    { word: 'FOTÓGRAFO', forbid: ['Câmera', 'Lente', 'Flash'] },
+    { word: 'PILOTO DE AVIÃO', forbid: ['Cabine', 'Voar', 'Comandante'] },
+    { word: 'ASTRONAUTA', forbid: ['Espaço', 'Foguete', 'Lua'] }
+  ];
+
+  var TABOO_CLASSIC_DECK = [
     { word: 'FOGOS DE ARTIFÍCIO', forbid: ['Céu', 'Barulho', 'Brilho'] },
     { word: 'CONTAGEM REGRESSIVA', forbid: ['Dez', 'Meia-noite', 'Relógio'] },
     { word: 'MEIA-NOITE', forbid: ['Relógio', 'Doze', 'Abraço'] },
@@ -667,9 +877,14 @@
     { word: 'MEDALHA', forbid: ['Ouro', 'Pescoço', 'Pódio'] }
   ];
 
+  var TABOO_DECK = TABOO_PRIORITY_DECK.concat(TABOO_CLASSIC_DECK);
+
   function mountTaboo(body, gameId) {
     var api = getAPI();
     var couples = api.getCouples();
+    var deckQueue = createPriorityDeckQueue('natal_v2_taboo_queue_v2', TABOO_PRIORITY_DECK, TABOO_CLASSIC_DECK, function (item) {
+      return item.word;
+    });
     var state = {
       roundsPerCouple: 2,
       turnIdx: 0,
@@ -678,8 +893,7 @@
       phase: 'idle', // idle | running | turn-done | podium
       privateTv: false,
       timerId: null,
-      deck: shuffle(TABOO_DECK),
-      cardIdx: 0,
+      currentCard: null,
       turnScore: 0,
       results: {} // { 'coupleId:roundIdx': score }
     };
@@ -705,8 +919,7 @@
     }
 
     function nextCard() {
-      state.cardIdx = (state.cardIdx + 1) % state.deck.length;
-      if (state.cardIdx === 0) state.deck = shuffle(TABOO_DECK);
+      state.currentCard = deckQueue.drawNext();
     }
 
     function stopTimer() {
@@ -766,7 +979,8 @@
       var turns = getTurns();
       if (state.turnIdx >= turns.length) state.turnIdx = 0;
       var cur = turns[state.turnIdx];
-      var card = state.deck[state.cardIdx];
+      var card = state.currentCard || TABOO_DECK[0];
+      var qStats = deckQueue.getStats();
       var doneCount = turns.filter(function (t) { return state.results[t.key] !== undefined; }).length;
       var nextIdx = getNextPendingTurnIdx(turns);
       var allDone = doneCount === turns.length;
@@ -901,6 +1115,8 @@
             '</select></div>' +
             '<button id="tb-podium-btn" class="btn btn-sm ' + (allDone ? 'btn-gold' : '') + '" type="button">' + ic('trophy', 14) + ' ' + (state.phase === 'podium' ? 'Voltar' : 'Ver Pódio') + '</button>' +
             '<label class="btn btn-sm btn-ghost" style="cursor:pointer;"><input id="tb-priv" type="checkbox" ' + (state.privateTv ? 'checked' : '') + ' /> Carta só no celular</label>' +
+            '<span class="milestone-note">Fila: ' + qStats.used + '/' + qStats.total + '</span>' +
+            '<button id="tb-reset-queue" class="btn btn-sm btn-ghost" type="button" title="Reiniciar fila colocando novas palavras no início">' + ic('rotate-ccw', 13) + ' Fila</button>' +
           '</div>' +
           '<div class="cm-timer-text" id="tb-clock">' + (state.phase === 'running' ? state.remaining + 's • Pontos: ' + state.turnScore : doneCount + '/' + turns.length + ' turnos') + '</div>' +
         '</div>' +
@@ -911,11 +1127,16 @@
         '</div>'
       );
 
+      document.getElementById('tb-reset-queue').addEventListener('click', function () {
+        if (state.phase === 'running') return;
+        deckQueue.resetQueue();
+        state.currentCard = null;
+        render();
+      });
+
       document.getElementById('tb-rounds').addEventListener('change', function () {
         if (state.phase === 'running') return;
         state.roundsPerCouple = Number(this.value) || 2;
-        state.deck = shuffle(TABOO_DECK);
-        state.cardIdx = 0;
         state.results = {};
         state.turnIdx = 0;
         state.phase = 'idle';
@@ -1018,8 +1239,6 @@
         var resetAllBtn = document.getElementById('tb-reset-all');
         if (resetAllBtn) {
           resetAllBtn.addEventListener('click', function () {
-            state.deck = shuffle(TABOO_DECK);
-            state.cardIdx = 0;
             state.results = {};
             state.turnIdx = 0;
             state.phase = 'idle';
@@ -1085,9 +1304,84 @@
   }
 
   // =========================================================
-  // 3. ADIVINHE PELO EMOJI (FILMES & SÉRIES — 1 CASAL POR VEZ)
+  // 3. ADIVINHE PELO EMOJI (FILMES & SÉRIES +70 PRIORITÁRIOS)
   // =========================================================
-  var EMOJI_DECK = [
+  var EMOJI_PRIORITY_DECK = [
+    // Filmes Populares (45)
+    { type: 'Filme', emojis: '💖 👠 🚗 👱‍♀️', answer: 'Barbie', hint: 'Boneca famosa no mundo cor-de-rosa' },
+    { type: 'Filme', emojis: '💥 🧪 🎩 🕰️', answer: 'Oppenheimer', hint: 'Cientista criador da bomba atômica' },
+    { type: 'Filme', emojis: '💊 🔴 🔵 🕶️', answer: 'Matrix', hint: 'Neo escolhe a pílula vermelha ou azul' },
+    { type: 'Filme', emojis: '⚡ 🚗 🕰️ 👨‍🔬', answer: 'De Volta para o Futuro', hint: 'DeLorean viajando no tempo' },
+    { type: 'Filme', emojis: '🏃‍♂️ 🍫 🪶 🪑', answer: 'Forrest Gump', hint: 'A vida é como uma caixa de chocolates' },
+    { type: 'Filme', emojis: '⚔️ 🏛️ 🛡️ 🦁', answer: 'Gladiador', hint: 'General romano na arena do Coliseu' },
+    { type: 'Filme', emojis: '❄️ 🐿️ 🌰 🦣', answer: 'A Era do Gelo', hint: 'Mamute, preguiça e o esquilo atrás da noz' },
+    { type: 'Filme', emojis: '🦁 🦓 🦒 🐧', answer: 'Madagascar', hint: 'Animais do zoológico que vão para a ilha' },
+    { type: 'Filme', emojis: '🐼 🥟 🥋 🐉', answer: 'Kung Fu Panda', hint: 'Urso gordinho que vira o Dragão Guerreiro' },
+    { type: 'Filme', emojis: '💛 👓 🍌 😈', answer: 'Meu Malvado Favorito', hint: 'Gru e os Minions' },
+    { type: 'Filme', emojis: '👁️ 🚪 😱 🔵', answer: 'Monstros S.A.', hint: 'Sulley e Mike coletando sustos e risadas' },
+    { type: 'Filme', emojis: '🦸‍♂️ 🦸‍♀️ 👶 🔥', answer: 'Os Incríveis', hint: 'Família de super-heróis de uniforme vermelho' },
+    { type: 'Filme', emojis: '🏎️ ⚡ 🏆 🛣️', answer: 'Carros', hint: 'Relâmpago McQueen na Copa Pistão' },
+    { type: 'Filme', emojis: '🏹 🐻 🔴 🏰', answer: 'Valente', hint: 'Princesa arqueira ruiva da Escócia' },
+    { type: 'Filme', emojis: '🌊 ⛵ 🐓 🌺', answer: 'Moana', hint: 'Garota que cruza o oceano com Maui' },
+    { type: 'Filme', emojis: '🦋 🏠 🕯️ 🌺', answer: 'Encanto', hint: 'Família Madrigal e não falamos do Bruno' },
+    { type: 'Filme', emojis: '🎸 💀 🌼 🇲🇽', answer: 'Viva — A Vida é uma Festa', hint: 'Garoto músico no Dia dos Mortos' },
+    { type: 'Filme', emojis: '🤖 🌱 🚀 🗑️', answer: 'WALL-E', hint: 'Robô solitário limpando a Terra' },
+    { type: 'Filme', emojis: '⚔️ 🐉 🏮 🌸', answer: 'Mulan', hint: 'Guerreira chinesa disfarçada de soldado' },
+    { type: 'Filme', emojis: '👠 🎃 🕛 👑', answer: 'Cinderela', hint: 'Sapatinho de cristal perdido à meia-noite' },
+    { type: 'Filme', emojis: '🍎 🪞 👸 ⛏️', answer: 'Branca de Neve', hint: 'Maçã envenenada e sete anões' },
+    { type: 'Filme', emojis: '🤥 🪵 🐋 🧚', answer: 'Pinóquio', hint: 'Boneco de madeira cujo nariz cresce' },
+    { type: 'Filme', emojis: '🧚 ✨ 🐊 🏴‍☠️', answer: 'Peter Pan', hint: 'Terra do Nunca e Capitão Gancho' },
+    { type: 'Filme', emojis: '🌴 🦍 🧗‍♂️ 🌿', answer: 'Tarzan', hint: 'Menino criado por gorilas na selva' },
+    { type: 'Filme', emojis: '💪 ⚡ 🏛️ 🔥', answer: 'Hércules', hint: 'Semideus forte da mitologia grega' },
+    { type: 'Filme', emojis: '🧜‍♀️ 🦀 🐠 🐚', answer: 'A Pequena Sereia', hint: 'Ariel e o caranguejo Sebastião' },
+    { type: 'Filme', emojis: '🌪️ 👠 🧠 ❤️', answer: 'O Mágico de Oz', hint: 'Estrada de tijolos amarelos' },
+    { type: 'Filme', emojis: '🍫 🏭 🎫 🎩', answer: 'A Fantástica Fábrica de Chocolate', hint: 'Bilhete dourado de Willy Wonka' },
+    { type: 'Filme', emojis: '🎲 🌴 🦏 🥁', answer: 'Jumanji', hint: 'Jogo de tabuleiro que vira realidade' },
+    { type: 'Filme', emojis: '💚 🎭 🌪️ 🐶', answer: 'O Máskara', hint: 'Sujeito tímido vira figura verde maluca' },
+    { type: 'Filme', emojis: '👯‍♀️ 💼 💄 🚓', answer: 'As Branquelas', hint: 'Dois agentes do FBI disfarçados de patricinhas' },
+    { type: 'Filme', emojis: '👩 🧹 😂 ❤️', answer: 'Minha Mãe é uma Peça', hint: 'Dona Hermínia e seus filhos' },
+    { type: 'Filme', emojis: '💀 🚔 🔫 🇧🇷', answer: 'Tropa de Elite', hint: 'Capitão Nascimento no BOPE' },
+    { type: 'Filme', emojis: '📸 🔫 ⚽ 🇧🇷', answer: 'Cidade de Deus', hint: 'Buscapé fotografando a favela carioca' },
+    { type: 'Filme', emojis: '🤠 🥖 🐶 ⛪', answer: 'O Auto da Compadecida', hint: 'João Grilo e Chicó no sertão' },
+    { type: 'Filme', emojis: '💍 🌋 🧙‍♂️ 🧝', answer: 'O Senhor dos Anéis', hint: 'Meu precioso rumo à Montanha da Perdição' },
+    { type: 'Filme', emojis: '🌌 ⚔️ 🤖 ⭐', answer: 'Star Wars', hint: 'Que a Força esteja com você' },
+    { type: 'Filme', emojis: '🤠 🐍 💎 🏛️', answer: 'Indiana Jones', hint: 'Arqueólogo de chapéu e chicote' },
+    { type: 'Filme', emojis: '🥊 🏃‍♂️ 🏆 🇺🇸', answer: 'Rocky', hint: 'Lutador subindo as escadas na Filadélfia' },
+    { type: 'Filme', emojis: '🃏 🤡 🕺 🌆', answer: 'Coringa', hint: 'Vilão palhaço dançando na escadaria' },
+    { type: 'Filme', emojis: '🐾 💜 👑 🛡️', answer: 'Pantera Negra', hint: 'Wakanda para sempre!' },
+    { type: 'Filme', emojis: '🤖 🔴 💛 🚀', answer: 'Homem de Ferro', hint: 'Armadura tecnológica de Tony Stark' },
+    { type: 'Filme', emojis: '🧙‍♂️ 🌀 ⏰ 🧤', answer: 'Doutor Estranho', hint: 'Mago que abre portais no multiverso' },
+    { type: 'Filme', emojis: '🚀 🦝 🌳 🎧', answer: 'Guardiões da Galáxia', hint: 'Senhor das Estrelas, Rocket e Groot' },
+    { type: 'Filme', emojis: '🚀 🕳️ ⏰ 🌌', answer: 'Interestelar', hint: 'Viagem espacial perto de um buraco negro' },
+    // Séries Populares (25)
+    { type: 'Série', emojis: '📄 👔 ☕ 😂', answer: 'The Office', hint: 'Escritório de papel de Michael Scott' },
+    { type: 'Série', emojis: '🚔 😂 🍩 🕵️', answer: 'Brooklyn Nine-Nine', hint: 'Delegacia divertida de Jake Peralta' },
+    { type: 'Série', emojis: '🚲 💵 👦🏽 📚', answer: 'Todo Mundo Odeia o Chris', hint: 'Carinha que mora logo ali' },
+    { type: 'Série', emojis: '👨‍👩‍👧‍👦 🛋️ 😂 🏠', answer: 'Eu, a Patroa e as Crianças', hint: 'Michael Kyle e sua família' },
+    { type: 'Série', emojis: '👑 🎧 🏀 🌴', answer: 'Um Maluco no Pedaço', hint: 'Will Smith na mansão de Bel-Air' },
+    { type: 'Série', emojis: '☂️ 💛 🍺 🎺', answer: 'How I Met Your Mother', hint: 'Ted contando como conheceu a mãe' },
+    { type: 'Série', emojis: '🧪 🤓 ⚛️ 🛋️', answer: 'The Big Bang Theory', hint: 'Sheldon Cooper e Bazinga!' },
+    { type: 'Série', emojis: '👨‍👩‍👧‍👦 🎥 😂 🏡', answer: 'Modern Family', hint: 'Três famílias ligadas em formato documentário' },
+    { type: 'Série', emojis: '🎩 🚬 🐎 🥃', answer: 'Peaky Blinders', hint: 'Família Shelby em Birmingham' },
+    { type: 'Série', emojis: '🪓 🛡️ ⛵ ❄️', answer: 'Vikings', hint: 'Guerreiros nórdicos liderados por Ragnar' },
+    { type: 'Série', emojis: '🍄 🎸 🧟‍♂️ 👧', answer: 'The Last of Us', hint: 'Joel e Ellie atravessando os EUA' },
+    { type: 'Série', emojis: '🪖 🚀 💚 👶', answer: 'The Mandalorian', hint: 'Caçador de recompensas e Baby Yoda' },
+    { type: 'Série', emojis: '🦸‍♂️ 💥 😈 🇺🇸', answer: 'The Boys', hint: 'Super-heróis corruptos enfrentados por Bruto' },
+    { type: 'Série', emojis: '🕰️ 🕳️ 🌧️ 🇩🇪', answer: 'Dark', hint: 'Viagem no tempo em 33 anos na Alemanha' },
+    { type: 'Série', emojis: '📱 🖤 👁️ 🤖', answer: 'Black Mirror', hint: 'Tecnologia e futuro sombrio em cada episódio' },
+    { type: 'Série', emojis: '🔍 🎻 🎩 🇬🇧', answer: 'Sherlock', hint: 'Detetive brilhante da Baker Street' },
+    { type: 'Série', emojis: '⛓️ 🗺️ 🏃‍♂️ 🏢', answer: 'Prison Break', hint: 'Plano tatuado no corpo para fugir da prisão' },
+    { type: 'Série', emojis: '✈️ 🏝️ 🐻‍❄️ ❓', answer: 'Lost', hint: 'Sobreviventes de voo em ilha misteriosa' },
+    { type: 'Série', emojis: '🏥 💊 🦯 😠', answer: 'House', hint: 'Médico genioso de bengala e sarcasmo' },
+    { type: 'Série', emojis: '🥋 🐍 🏆 🔥', answer: 'Cobra Kai', hint: 'Continuação da rivalidade de Karatê' },
+    { type: 'Série', emojis: '🎩 💎 🗼 🕵️‍♂️', answer: 'Lupin', hint: 'Ladrão cavalheiro em Paris' },
+    { type: 'Série', emojis: '💵 🇨🇴 🚔 ✈️', answer: 'Narcos', hint: 'Cartéis na Colômbia nos anos 80' },
+    { type: 'Série', emojis: '🍩 💛 🛋️ 📺', answer: 'Os Simpsons', hint: 'Família amarela de Springfield' },
+    { type: 'Série', emojis: '🧽 🍍 🦀 🌊', answer: 'Bob Esponja', hint: 'Calça Quadrada na Fenda do Bikini' },
+    { type: 'Série', emojis: '❤️ 🔨 🐜 🦸‍♂️', answer: 'Chapolin Colorado', hint: 'Não contavam com minha astúcia!' }
+  ];
+
+  var EMOJI_CLASSIC_DECK = [
     { type: 'Filme', emojis: '🏠 😱 👦 ✨', answer: 'Esqueceram de Mim', hint: 'Garoto sozinho em casa defendendo de ladrões' },
     { type: 'Filme', emojis: '🦁 👑 🌅 🐒', answer: 'O Rei Leão', hint: 'Hakuna Matata' },
     { type: 'Filme', emojis: '🧙‍♂️ ⚡ 🦉 🏰', answer: 'Harry Potter', hint: 'Bruxo de óculos na escola de magia' },
@@ -1126,10 +1420,14 @@
     { type: 'Série', emojis: '♟️ 👧 💊 🏆', answer: 'O Gambito da Rainha', hint: 'Prodígio do xadrez' }
   ];
 
+  var EMOJI_DECK = EMOJI_PRIORITY_DECK.concat(EMOJI_CLASSIC_DECK);
+
   function mountEmojiQuiz(body, gameId) {
     var api = getAPI();
     var couples = api.getCouples();
-    var shuffledPool = shuffle(EMOJI_DECK);
+    var deckQueue = createPriorityDeckQueue('natal_v2_emoji_queue_v2', EMOJI_PRIORITY_DECK, EMOJI_CLASSIC_DECK, function (item) {
+      return item.answer;
+    });
 
     var state = {
       coupleIdx: 0,
@@ -1137,13 +1435,19 @@
       step: 0,
       hintShown: false,
       answerShown: false,
+      dealt: {}, // { coupleId: [puzzle...] }
       // { coupleId: { scores: [10|5|0|...], done: false } }
       turns: {}
     };
 
     function getCouplePuzzles(cIdx) {
-      var start = cIdx * state.perCouple;
-      return shuffledPool.slice(start, start + state.perCouple);
+      var cp = couples[cIdx];
+      if (!cp) return [];
+      if (!state.dealt[cp.id]) state.dealt[cp.id] = [];
+      while (state.dealt[cp.id].length < state.perCouple) {
+        state.dealt[cp.id].push(deckQueue.drawNext());
+      }
+      return state.dealt[cp.id].slice(0, state.perCouple);
     }
 
     function getTurn(coupleId) {
@@ -1173,231 +1477,7 @@
       return -1;
     }
 
-    function renderMajority() {
-      var qText = shuffledPool[state.majStep % shuffledPool.length] || '';
-      var votesObj = state.majVotes[state.majStep] || {};
-      var revInfo = state.majPhase === 'revealed' ? computeSintoniaMajorityResult(allPlayers, votesObj) : null;
-
-      var stageHtml = '';
-      if (state.majPhase === 'done') {
-        stageHtml = (
-          '<div class="tv-stage-box">' +
-            '<div class="emoji-answer-box">' + ic('trophy', 16) + ' Rodada Individual Concluída!</div>' +
-            '<div class="sintonia-question">Todas as ' + state.majTotal + ' perguntas foram respondidas!</div>' +
-            '<div class="taboo-controls" style="margin-top:14px;">' +
-              '<button id="st-maj-restart" class="btn btn-gold" type="button">' + ic('rotate-ccw', 14) + ' Nova Rodada</button>' +
-            '</div>' +
-          '</div>'
-        );
-      } else if (state.majPhase === 'hidden') {
-        stageHtml = (
-          '<div class="tv-stage-box">' +
-            '<div class="turn-spotlight-eyebrow">Maioria da Turma • Pergunta ' + (state.majStep + 1) + ' de ' + state.majTotal + '</div>' +
-            '<div class="sintonia-question" style="font-size:1.35rem;">' + ic('eye-off', 20) + ' Pergunta oculta</div>' +
-            '<p class="game-desc" style="margin-bottom:14px;">Todos votam no celular em quem da sala combina mais com a frase. Quem acertar a maioria ganha <strong>+5 pts</strong>!</p>' +
-            '<button id="st-maj-reveal" class="btn btn-gold" type="button" style="font-size:1.05rem;padding:12px 24px;">' + ic('eye', 16) + ' Revelar Pergunta &amp; Abrir Votação!</button>' +
-          '</div>'
-        );
-      } else if (state.majPhase === 'voting') {
-        var votedCount = Object.keys(votesObj).length;
-        var statusPills = allPlayers.map(function (p) {
-          var v = votesObj[p.key];
-          return '<span class="live-vote-pill ' + (v !== undefined ? 'voted' : '') + '">' + coupleEmblem(p.couple, 'sm') + ' ' + escapeHtml(p.name) + ': ' + (v !== undefined ? 'Votou ✓' : 'Aguardando...') + '</span>';
-        }).join('');
-        stageHtml = (
-          '<div class="tv-stage-box">' +
-            '<div class="turn-spotlight-eyebrow">Maioria da Turma • Pergunta ' + (state.majStep + 1) + ' de ' + state.majTotal + ' (' + votedCount + '/' + allPlayers.length + ' votos)</div>' +
-            '<div class="sintonia-question">“' + escapeHtml(qText) + '”</div>' +
-            '<div class="live-votes-strip" style="margin:12px 0;">' + statusPills + '</div>' +
-            '<div class="taboo-controls" style="margin-top:14px;">' +
-              '<button id="st-maj-score" class="btn btn-gold" type="button">' + ic('check', 15) + ' Revelar Votos &amp; Pontuar Maioria!</button>' +
-              '<button id="st-maj-skip" class="btn btn-ghost" type="button">' + ic('skip-forward', 14) + ' Pular</button>' +
-            '</div>' +
-          '</div>'
-        );
-      } else {
-        var winText = revInfo && revInfo.winningLabels.length
-          ? revInfo.winningLabels.join(' & ') + ' (' + revInfo.maxVotes + (revInfo.maxVotes === 1 ? ' voto)' : ' votos)')
-          : 'Nenhum voto recebido';
-        var breakdownPills = allPlayers.map(function (p) {
-          var v = votesObj[p.key];
-          var choiceLabel = v === undefined ? 'Não votou' : (v === allPlayers.length ? 'Ninguém' : (allPlayers[v] ? allPlayers[v].name : '—'));
-          var hit = revInfo && revInfo.matchedVoterKeys.indexOf(p.key) !== -1;
-          return '<span class="live-vote-pill ' + (hit ? 'voted' : '') + '">' + escapeHtml(p.name) + ' → <strong>' + escapeHtml(choiceLabel) + '</strong>' + (hit ? ' (+5)' : '') + '</span>';
-        }).join('');
-        stageHtml = (
-          '<div class="tv-stage-box">' +
-            '<div class="turn-spotlight-eyebrow">Resultado • Pergunta ' + (state.majStep + 1) + ' de ' + state.majTotal + '</div>' +
-            '<div class="sintonia-question" style="font-size:1.15rem;margin-bottom:8px;">“' + escapeHtml(qText) + '”</div>' +
-            '<div class="emoji-answer-box" style="margin-bottom:12px;">' + ic('trophy', 16) + ' MAIS VOTADO(A): ' + escapeHtml(winText) + '</div>' +
-            '<div class="live-votes-strip" style="margin:10px 0;">' + breakdownPills + '</div>' +
-            '<div class="taboo-controls" style="margin-top:14px;">' +
-              '<button id="st-maj-next" class="btn btn-gold" type="button">' + ic('arrow-right', 15) + (state.majStep + 1 >= state.majTotal ? ' Finalizar Rodada' : ' Próxima Pergunta') + '</button>' +
-              '<button id="st-maj-redo" class="btn btn-ghost" type="button">' + ic('rotate-ccw', 14) + ' Refazer Votação</button>' +
-            '</div>' +
-          '</div>'
-        );
-      }
-
-      syncGame({
-        type: 'sintonia-tv',
-        playMode: 'majority',
-        gameId: gameId,
-        phase: state.majPhase,
-        qStep: state.majStep,
-        totalQ: state.majTotal,
-        q: (state.majPhase === 'voting' || state.majPhase === 'revealed') ? qText : '',
-        options: allPlayers.map(function (p) { return p.name; }),
-        roundKey: 'st-maj-' + state.majStep,
-        winningLabels: revInfo ? revInfo.winningLabels : [],
-        winnerIdxs: revInfo ? revInfo.winnerIdxs : []
-      });
-
-      var ranked = couples.map(function (c) {
-        var s = state.majScores[c.id] || 0;
-        return { couple: c, score: s, tieKey: String(s) };
-      }).sort(function (a, b) { return b.score - a.score; });
-
-      var pills = ranked.map(function (item, idx) {
-        return '<div class="tv-couple-pill">' + medalBadge(idx + 1) + ' ' + coupleEmblem(item.couple, 'sm') + ' <strong>' + escapeHtml(item.couple.name) + '</strong><br />' + item.score + ' pts</div>';
-      }).join('');
-
-      body.innerHTML = (
-        '<div class="tv-toolbar">' +
-          '<div class="tv-toolbar-left">' +
-            '<div class="form-group"><label>Modo</label><select id="st-play-mode" class="form-control">' +
-              '<option value="couple">Equipe / Casal (Clássico)</option>' +
-              '<option value="majority" selected>Individual (Maioria da Turma)</option>' +
-            '</select></div>' +
-            '<div class="form-group"><label>Perguntas</label><select id="st-maj-total" class="form-control">' +
-              [7, 10, 15].map(function (n) {
-                return '<option value="' + n + '"' + (state.majTotal === n ? ' selected' : '') + '>' + n + ' perguntas</option>';
-              }).join('') +
-            '</select></div>' +
-          '</div>' +
-          '<div class="tv-toolbar-left">' +
-            '<button id="st-maj-shuffle" class="btn btn-sm btn-ghost" type="button">' + ic('shuffle', 14) + ' Embaralhar</button>' +
-          '</div>' +
-        '</div>' +
-        stageHtml +
-        '<div class="tv-round-bar">' +
-          '<div class="tv-round-bar-head"><h4>Placar da Maioria (+5 pts por acerto)</h4><div class="cm-round-btns"><button id="st-maj-apply-exact" class="btn btn-sm" type="button">' + ic('plus', 14) + ' Lançar Pontos Exatos</button><button id="st-maj-apply-podium" class="btn btn-sm btn-gold" type="button">' + ic('trophy', 14) + ' Aplicar Pódio (30/20/10)</button></div></div>' +
-          '<div class="tv-couple-pills">' + pills + '</div>' +
-          '<div id="st-fb" class="tv-feedback hidden"></div>' +
-        '</div>'
-      );
-
-      document.getElementById('st-play-mode').addEventListener('change', function () {
-        state.playMode = this.value === 'majority' ? 'majority' : 'couple';
-        render();
-      });
-      document.getElementById('st-maj-total').addEventListener('change', function () {
-        state.majTotal = Number(this.value) || 10;
-        state.majStep = 0;
-        state.majPhase = 'hidden';
-        render();
-      });
-      document.getElementById('st-maj-shuffle').addEventListener('click', function () {
-        shuffledPool = shuffle(SINTONIA_QUESTIONS);
-        state.majStep = 0;
-        state.majPhase = 'hidden';
-        state.majVotes = {};
-        state.majAwarded = {};
-        couples.forEach(function (c) { state.majScores[c.id] = 0; });
-        playTick();
-        render();
-      });
-
-      var revBtn = document.getElementById('st-maj-reveal');
-      if (revBtn) revBtn.addEventListener('click', function () {
-        state.majPhase = 'voting';
-        playTick();
-        render();
-      });
-
-      var scoreBtn = document.getElementById('st-maj-score');
-      if (scoreBtn) scoreBtn.addEventListener('click', function () {
-        var res = computeSintoniaMajorityResult(allPlayers, state.majVotes[state.majStep] || {});
-        if (!state.majAwarded[state.majStep]) {
-          var awarded = {};
-          res.matchedVoterKeys.forEach(function (vk) {
-            var p = allPlayers.find(function (pl) { return pl.key === vk; });
-            if (p) {
-              awarded[p.couple.id] = (awarded[p.couple.id] || 0) + 5;
-              state.majScores[p.couple.id] = (state.majScores[p.couple.id] || 0) + 5;
-            }
-          });
-          state.majAwarded[state.majStep] = awarded;
-        }
-        state.majPhase = 'revealed';
-        playSuccess();
-        render();
-      });
-
-      var skipBtn = document.getElementById('st-maj-skip');
-      if (skipBtn) skipBtn.addEventListener('click', function () {
-        if (state.majStep + 1 >= state.majTotal) state.majPhase = 'done';
-        else { state.majStep += 1; state.majPhase = 'hidden'; }
-        render();
-      });
-
-      var nextBtn = document.getElementById('st-maj-next');
-      if (nextBtn) nextBtn.addEventListener('click', function () {
-        if (state.majStep + 1 >= state.majTotal) {
-          state.majPhase = 'done';
-          playFanfare();
-        } else {
-          state.majStep += 1;
-          state.majPhase = 'hidden';
-        }
-        render();
-      });
-
-      var redoBtn = document.getElementById('st-maj-redo');
-      if (redoBtn) redoBtn.addEventListener('click', function () {
-        var prev = state.majAwarded[state.majStep];
-        if (prev) {
-          Object.keys(prev).forEach(function (cid) {
-            state.majScores[cid] = Math.max(0, (state.majScores[cid] || 0) - prev[cid]);
-          });
-          delete state.majAwarded[state.majStep];
-        }
-        delete state.majVotes[state.majStep];
-        state.majPhase = 'voting';
-        render();
-      });
-
-      var restartBtn = document.getElementById('st-maj-restart');
-      if (restartBtn) restartBtn.addEventListener('click', function () {
-        shuffledPool = shuffle(SINTONIA_QUESTIONS);
-        state.majStep = 0;
-        state.majPhase = 'hidden';
-        state.majVotes = {};
-        state.majAwarded = {};
-        couples.forEach(function (c) { state.majScores[c.id] = 0; });
-        render();
-      });
-
-      document.getElementById('st-maj-apply-exact').addEventListener('click', function () {
-        api.applyGameScores(gameId, state.majScores, true);
-        var fb = document.getElementById('st-fb');
-        fb.textContent = 'Pontos exatos lançados no Placar Geral!';
-        fb.classList.remove('hidden');
-      });
-
-      document.getElementById('st-maj-apply-podium').addEventListener('click', function () {
-        applyRankedPodium(gameId, ranked);
-        var fb = document.getElementById('st-fb');
-        fb.textContent = 'Pódio 30/20/10 aplicado no Placar Geral!';
-        fb.classList.remove('hidden');
-      });
-    }
-
     function render() {
-      if (state.playMode === 'majority') {
-        renderMajority();
-        return;
-      }
       var currentCouple = couples[state.coupleIdx];
       var turn = getTurn(currentCouple.id);
       var list = getCouplePuzzles(state.coupleIdx);
@@ -1462,6 +1542,7 @@
         return '<div class="tv-couple-pill ' + (t && t.done ? 'has-val' : '') + '"><div style="display:inline-flex;align-items:center;gap:6px;">' + coupleEmblem(c, 'sm') + ' <strong>' + escapeHtml(c.name) + '</strong></div><br />' + label + '</div>';
       }).join('');
 
+      var qStats = deckQueue.getStats();
       body.innerHTML = (
         '<div class="tv-toolbar">' +
           '<div class="tv-toolbar-left">' +
@@ -1472,7 +1553,11 @@
               '<option value="7" ' + (state.perCouple === 7 ? 'selected' : '') + '>7 enigmas</option>' +
             '</select></div>' +
           '</div>' +
-          '<button id="eq-shuffle" class="btn btn-sm btn-ghost" type="button">' + ic('shuffle', 14) + ' Embaralhar</button>' +
+          '<div class="tv-toolbar-left">' +
+            '<span class="milestone-note">Fila: ' + qStats.used + '/' + qStats.total + '</span>' +
+            '<button id="eq-shuffle" class="btn btn-sm btn-ghost" type="button">' + ic('shuffle', 14) + ' Novos Enigmas</button>' +
+            '<button id="eq-reset-queue" class="btn btn-sm btn-ghost" type="button" title="Reiniciar fila colocando novos enigmas no início">' + ic('rotate-ccw', 13) + ' Fila</button>' +
+          '</div>' +
         '</div>' +
         stageHtml +
         '<div class="tv-round-bar">' +
@@ -1481,6 +1566,16 @@
           '<div id="eq-fb" class="tv-feedback hidden"></div>' +
         '</div>'
       );
+
+      document.getElementById('eq-reset-queue').addEventListener('click', function () {
+        deckQueue.resetQueue();
+        state.dealt = {};
+        state.turns = {};
+        state.step = 0;
+        state.hintShown = false;
+        state.answerShown = false;
+        render();
+      });
 
       document.getElementById('eq-couple').addEventListener('change', function () {
         state.coupleIdx = Number(this.value) || 0;
@@ -1493,7 +1588,7 @@
 
       document.getElementById('eq-count-opt').addEventListener('change', function () {
         state.perCouple = Number(this.value) || 5;
-        shuffledPool = shuffle(EMOJI_DECK);
+        state.dealt = {};
         state.turns = {};
         state.step = 0;
         state.hintShown = false;
@@ -1502,7 +1597,7 @@
       });
 
       document.getElementById('eq-shuffle').addEventListener('click', function () {
-        shuffledPool = shuffle(EMOJI_DECK);
+        state.dealt = {};
         state.turns = {};
         state.step = 0;
         state.hintShown = false;
@@ -5464,9 +5559,116 @@
   }
 
   // =========================================================
-  // 11. MÍMICA NATALINA CONTRA O RELÓGIO (NA TV)
+  // 11. MÍMICA CONTRA O RELÓGIO (+100 NOVAS PRIORITÁRIAS)
   // =========================================================
-  var MIMICA_DECK = [
+  var MIMICA_PRIORITY_DECK = [
+    // Animais (25)
+    { tag: 'Animal', text: 'Tigre' },
+    { tag: 'Animal', text: 'Urso' },
+    { tag: 'Animal', text: 'Camelo' },
+    { tag: 'Animal', text: 'Flamingo' },
+    { tag: 'Animal', text: 'Tartaruga' },
+    { tag: 'Animal', text: 'Polvo' },
+    { tag: 'Animal', text: 'Caranguejo' },
+    { tag: 'Animal', text: 'Coruja' },
+    { tag: 'Animal', text: 'Águia' },
+    { tag: 'Animal', text: 'Pato' },
+    { tag: 'Animal', text: 'Peru' },
+    { tag: 'Animal', text: 'Pavão' },
+    { tag: 'Animal', text: 'Zebra' },
+    { tag: 'Animal', text: 'Hipopótamo' },
+    { tag: 'Animal', text: 'Rinoceronte' },
+    { tag: 'Animal', text: 'Gorila' },
+    { tag: 'Animal', text: 'Preguiça' },
+    { tag: 'Animal', text: 'Esquilo' },
+    { tag: 'Animal', text: 'Rato' },
+    { tag: 'Animal', text: 'Morcego' },
+    { tag: 'Animal', text: 'Mosquito' },
+    { tag: 'Animal', text: 'Aranha' },
+    { tag: 'Animal', text: 'Formiga' },
+    { tag: 'Animal', text: 'Golfinho' },
+    { tag: 'Animal', text: 'Baleia' },
+    // Objetos (25)
+    { tag: 'Objeto', text: 'Microfone' },
+    { tag: 'Objeto', text: 'Binóculo' },
+    { tag: 'Objeto', text: 'Bateria musical' },
+    { tag: 'Objeto', text: 'Saxofone' },
+    { tag: 'Objeto', text: 'Flauta' },
+    { tag: 'Objeto', text: 'Secador de cabelo' },
+    { tag: 'Objeto', text: 'Ferro de passar' },
+    { tag: 'Objeto', text: 'Aspirador de pó' },
+    { tag: 'Objeto', text: 'Liquidificador' },
+    { tag: 'Objeto', text: 'Guarda-sol' },
+    { tag: 'Objeto', text: 'Bóia de piscina' },
+    { tag: 'Objeto', text: 'Skate' },
+    { tag: 'Objeto', text: 'Patins' },
+    { tag: 'Objeto', text: 'Prancha de surf' },
+    { tag: 'Objeto', text: 'Raquete de tênis' },
+    { tag: 'Objeto', text: 'Arco e flecha' },
+    { tag: 'Objeto', text: 'Espada' },
+    { tag: 'Objeto', text: 'Escudo' },
+    { tag: 'Objeto', text: 'Coroa' },
+    { tag: 'Objeto', text: 'Mochila' },
+    { tag: 'Objeto', text: 'Mala de rodinha' },
+    { tag: 'Objeto', text: 'Lanterna' },
+    { tag: 'Objeto', text: 'Apito' },
+    { tag: 'Objeto', text: 'Megafone' },
+    { tag: 'Objeto', text: 'Lupa' },
+    // Ações Simples (30)
+    { tag: 'Ação Simples', text: 'Escovando os dentes' },
+    { tag: 'Ação Simples', text: 'Passando roupa' },
+    { tag: 'Ação Simples', text: 'Lavando louça' },
+    { tag: 'Ação Simples', text: 'Fazendo café' },
+    { tag: 'Ação Simples', text: 'Comendo melancia' },
+    { tag: 'Ação Simples', text: 'Descascando banana' },
+    { tag: 'Ação Simples', text: 'Comendo milho na espiga' },
+    { tag: 'Ação Simples', text: 'Assoprando vela de bolo' },
+    { tag: 'Ação Simples', text: 'Abrindo presente' },
+    { tag: 'Ação Simples', text: 'Enchendo bexiga' },
+    { tag: 'Ação Simples', text: 'Tirando foto' },
+    { tag: 'Ação Simples', text: 'Pintando um quadro' },
+    { tag: 'Ação Simples', text: 'Costurando' },
+    { tag: 'Ação Simples', text: 'Regando plantas' },
+    { tag: 'Ação Simples', text: 'Cortando cabelo' },
+    { tag: 'Ação Simples', text: 'Maquiando-se' },
+    { tag: 'Ação Simples', text: 'Amarrando o tênis' },
+    { tag: 'Ação Simples', text: 'Subindo escada' },
+    { tag: 'Ação Simples', text: 'Andando na corda bamba' },
+    { tag: 'Ação Simples', text: 'Remando um barco' },
+    { tag: 'Ação Simples', text: 'Esquiando' },
+    { tag: 'Ação Simples', text: 'Andando de montanha-russa' },
+    { tag: 'Ação Simples', text: 'Fugindo de abelha' },
+    { tag: 'Ação Simples', text: 'Matando mosquito' },
+    { tag: 'Ação Simples', text: 'Tropeçando' },
+    { tag: 'Ação Simples', text: 'Bocejando de sono' },
+    { tag: 'Ação Simples', text: 'Espirrando' },
+    { tag: 'Ação Simples', text: 'Tossindo' },
+    { tag: 'Ação Simples', text: 'Jogando videogame' },
+    { tag: 'Ação Simples', text: 'Digitando no computador' },
+    // Esportes & Profissões (20)
+    { tag: 'Esporte', text: 'Boxe' },
+    { tag: 'Esporte', text: 'Basquete' },
+    { tag: 'Esporte', text: 'Vôlei' },
+    { tag: 'Esporte', text: 'Tênis' },
+    { tag: 'Esporte', text: 'Boliche' },
+    { tag: 'Esporte', text: 'Golfe' },
+    { tag: 'Esporte', text: 'Levantamento de peso' },
+    { tag: 'Esporte', text: 'Capoeira' },
+    { tag: 'Esporte', text: 'Balé' },
+    { tag: 'Esporte', text: 'Surfar' },
+    { tag: 'Profissão', text: 'Bombeiro' },
+    { tag: 'Profissão', text: 'Médico' },
+    { tag: 'Profissão', text: 'Dentista' },
+    { tag: 'Profissão', text: 'Cozinheiro' },
+    { tag: 'Profissão', text: 'Garçom' },
+    { tag: 'Profissão', text: 'Fotógrafo' },
+    { tag: 'Profissão', text: 'Maestro' },
+    { tag: 'Profissão', text: 'Palhaço' },
+    { tag: 'Profissão', text: 'Mágico' },
+    { tag: 'Profissão', text: 'Astronauta' }
+  ];
+
+  var MIMICA_CLASSIC_DECK = [
     // Animais (22)
     { tag: 'Animal', text: 'Cachorro' },
     { tag: 'Animal', text: 'Gato' },
@@ -5526,9 +5728,14 @@
     { tag: 'Ação Simples', text: 'Tocando piano' }
   ];
 
+  var MIMICA_DECK = MIMICA_PRIORITY_DECK.concat(MIMICA_CLASSIC_DECK);
+
   function mountMimicaTV(body, gameId) {
     var api = getAPI();
     var couples = api.getCouples();
+    var deckQueue = createPriorityDeckQueue('natal_v2_mimica_queue_v2', MIMICA_PRIORITY_DECK, MIMICA_CLASSIC_DECK, function (item) {
+      return item.text;
+    });
     var state = {
       roundsPerCouple: 2,
       turnIdx: 0,
@@ -5537,8 +5744,7 @@
       phase: 'idle', // idle | running | turn-done | podium
       privateTv: false,
       timerId: null,
-      deck: shuffle(MIMICA_DECK),
-      cardIdx: 0,
+      currentCard: null,
       turnScore: 0,
       results: {} // { 'coupleId:roundIdx': score }
     };
@@ -5582,8 +5788,7 @@
     }
 
     function nextCard() {
-      state.cardIdx = (state.cardIdx + 1) % state.deck.length;
-      if (state.cardIdx === 0) state.deck = shuffle(MIMICA_DECK);
+      state.currentCard = deckQueue.drawNext();
     }
 
     function stopTimer() {
@@ -5643,7 +5848,8 @@
       var turns = getTurns();
       if (state.turnIdx >= turns.length) state.turnIdx = 0;
       var cur = turns[state.turnIdx];
-      var card = state.deck[state.cardIdx];
+      var card = state.currentCard || MIMICA_DECK[0];
+      var qStats = deckQueue.getStats();
       var doneCount = turns.filter(function (t) { return state.results[t.key] !== undefined; }).length;
       var nextIdx = getNextPendingTurnIdx(turns);
       var allDone = doneCount === turns.length;
@@ -5776,6 +5982,8 @@
             '</select></div>' +
             '<button id="mm-podium-btn" class="btn btn-sm ' + (allDone ? 'btn-gold' : '') + '" type="button">' + ic('trophy', 14) + ' ' + (state.phase === 'podium' ? 'Voltar' : 'Ver Pódio') + '</button>' +
             '<label class="btn btn-sm btn-ghost" style="cursor:pointer;"><input id="mm-priv" type="checkbox" ' + (state.privateTv ? 'checked' : '') + ' /> Carta só no celular</label>' +
+            '<span class="milestone-note">Fila: ' + qStats.used + '/' + qStats.total + '</span>' +
+            '<button id="mm-reset-queue" class="btn btn-sm btn-ghost" type="button" title="Reiniciar fila colocando novas mímicas no início">' + ic('rotate-ccw', 13) + ' Fila</button>' +
           '</div>' +
           '<div class="cm-timer-text" id="mm-clock">' + (state.phase === 'running' ? state.remaining + 's • Acertos: ' + state.turnScore : doneCount + '/' + turns.length + ' turnos') + '</div>' +
         '</div>' +
@@ -5785,6 +5993,13 @@
           '<div class="tv-couple-pills">' + pills + '</div>' +
         '</div>'
       );
+
+      document.getElementById('mm-reset-queue').addEventListener('click', function () {
+        if (state.phase === 'running') return;
+        deckQueue.resetQueue();
+        state.currentCard = null;
+        render();
+      });
 
       var mmPriv = document.getElementById('mm-priv');
       if (mmPriv) mmPriv.addEventListener('change', function () { state.privateTv = this.checked; render(); });
@@ -5804,8 +6019,6 @@
       document.getElementById('mm-rounds').addEventListener('change', function () {
         if (state.phase === 'running') return;
         state.roundsPerCouple = Number(this.value) || 2;
-        state.deck = shuffle(MIMICA_DECK);
-        state.cardIdx = 0;
         state.results = {};
         state.turnIdx = 0;
         state.phase = 'idle';
@@ -5887,8 +6100,6 @@
         var resetAllBtn = document.getElementById('mm-reset-all');
         if (resetAllBtn) {
           resetAllBtn.addEventListener('click', function () {
-            state.deck = shuffle(TABOO_DECK);
-            state.cardIdx = 0;
             state.results = {};
             state.turnIdx = 0;
             state.phase = 'idle';
