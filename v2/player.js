@@ -19,6 +19,7 @@
     stopDrafts: {}, // { roundKey: [10 strings] }
     stopAutoSent: {}, // { roundKey: true }
     impostorPeek: {}, // { roundKey: true }
+    unoPickBoard: {}, // { roundKey: boardIdx }
     stopClockTimer: null
   };
 
@@ -913,7 +914,94 @@
       );
     }
 
-    // 12. OUTROS JOGOS (ESPECTADOR AO VIVO)
+    // 12. SUPER JOGO DA VELHA UNO (9 TABULEIROS ONLINE)
+    if (type === 'uno-ttt-tv') {
+      var pA = g.playerA || {};
+      var pB = g.playerB || {};
+      var isA = me.coupleId === pA.coupleId && (!g.useBatteries || Number(me.memberIdx) === Number(pA.memberIdx));
+      var isB = me.coupleId === pB.coupleId && (!g.useBatteries || Number(me.memberIdx) === Number(pB.memberIdx));
+      var myMark = isA ? 'X' : (isB ? 'O' : null);
+      var mg = g.game;
+
+      if (g.mode !== 'online' || !mg) {
+        return (
+          '<div class="player-card" style="text-align:center;">' +
+            '<div class="turn-spotlight-eyebrow">Super Jogo da Velha UNO</div>' +
+            '<div class="sintonia-question" style="font-size:1.2rem;">' + escapeHtml(pA.name || 'A') + ' × ' + escapeHtml(pB.name || 'B') + '</div>' +
+            '<p class="game-desc">Acompanhe o chaveamento na TV!</p>' +
+          '</div>'
+        );
+      }
+
+      var isMyTurn = Boolean(myMark && mg.turn === myMark && mg.phase !== 'finished');
+      var cardBadge = mg.drawnCard
+        ? '<span class="uttt-mobile-card color-' + escapeHtml(mg.drawnCard.color) + '">' + escapeHtml(mg.drawnCard.label) + '</span>'
+        : '<span class="uttt-mobile-card color-back">UNO</span>';
+
+      var actionHtml = '';
+      if (!myMark) {
+        actionHtml = '<p class="game-desc">Você está assistindo a este confronto! Acompanhe os 9 tabuleiros na TV.</p>';
+      } else if (mg.phase === 'finished') {
+        actionHtml = '<div class="emoji-answer-box">Fim dos 9 tabuleiros! ' + mg.xBoards + ' × ' + mg.oBoards + '</div>';
+      } else if (!isMyTurn) {
+        var oppName = mg.turn === 'X' ? (pA.name || 'X') : (pB.name || 'O');
+        actionHtml = '<p class="game-desc">Vez de <strong>' + escapeHtml(oppName) + ' (' + mg.turn + ')</strong> jogar...</p>';
+      } else if (mg.phase === 'draw' || mg.phase === 'closed-board') {
+        actionHtml = (
+          '<button id="p-uttt-draw" class="btn btn-gold" type="button" style="width:100%;padding:16px;font-size:1.05rem;">' +
+            ic('cards', 18) + ' VIRAR CARTA DE UNO!' +
+          '</button>'
+        );
+      } else if (mg.phase === 'place') {
+        var allowed = Array.isArray(mg.allowedBoards) ? mg.allowedBoards : [];
+        var rKey = g.roundKey || 'uttt';
+        var selectedBoard = allowed.length === 1 ? allowed[0] : (allowed.indexOf(state.unoPickBoard[rKey]) !== -1 ? state.unoPickBoard[rKey] : allowed[0]);
+        var targetBoard = mg.boards[selectedBoard];
+        actionHtml = (
+          (allowed.length > 1
+            ? '<div class="turn-spotlight-eyebrow" style="margin-bottom:6px;">Coringa ★! Escolha o tabuleiro:</div>' +
+              '<div style="display:flex;flex-wrap:wrap;gap:6px;justify-content:center;margin-bottom:10px;">' +
+                allowed.map(function (bIdx) {
+                  return '<button type="button" class="btn btn-sm ' + (bIdx === selectedBoard ? 'btn-gold' : 'btn-ghost') + '" data-uttt-pick-board="' + bIdx + '">#' + (bIdx + 1) + '</button>';
+                }).join('') +
+              '</div>'
+            : '<div class="turn-spotlight-eyebrow" style="margin-bottom:8px;">Marque ' + myMark + ' no Tabuleiro #' + (selectedBoard + 1) + '</div>') +
+          (targetBoard
+            ? '<div class="uttt-mobile-zoom-board">' +
+                targetBoard.cells.map(function (val, cIdx) {
+                  return '<button type="button" class="uttt-cell uttt-cell-lg ' + (val ? 'mark-' + val : '') + '" ' + (val === null ? 'data-uttt-cell="' + selectedBoard + ':' + cIdx + '"' : 'disabled') + '>' + escapeHtml(val || '') + '</button>';
+                }).join('') +
+              '</div>'
+            : '')
+        );
+      }
+
+      var miniMapHtml = (
+        '<div class="uttt-minimap">' +
+          mg.boards.map(function (b, bIdx) {
+            var cls = b.status === 'X' ? 'is-won-x' : (b.status === 'O' ? 'is-won-o' : (b.status === 'D' ? 'is-draw' : ''));
+            var isAlw = mg.phase === 'place' && mg.allowedBoards && mg.allowedBoards.indexOf(bIdx) !== -1;
+            return '<div class="uttt-minimap-tile ' + cls + (isAlw ? ' is-allowed' : '') + '">' + (b.status || ('#' + (bIdx + 1))) + '</div>';
+          }).join('') +
+        '</div>'
+      );
+
+      return (
+        '<div class="player-card" style="text-align:center;">' +
+          '<div class="turn-spotlight-eyebrow">' + escapeHtml(g.label || 'Jogo da Velha UNO') + (myMark ? ' • Você é ' + myMark : '') + '</div>' +
+          '<div style="display:flex;align-items:center;justify-content:center;gap:12px;margin:8px 0;">' +
+            '<strong>' + escapeHtml(pA.name || 'X') + ': ' + mg.xBoards + '</strong>' +
+            cardBadge +
+            '<strong>' + mg.oBoards + ' :' + escapeHtml(pB.name || 'O') + '</strong>' +
+          '</div>' +
+          '<p class="milestone-note" style="margin-bottom:10px;">' + escapeHtml(mg.message || '') + '</p>' +
+          actionHtml +
+          miniMapHtml +
+        '</div>'
+      );
+    }
+
+    // 13. OUTROS JOGOS (ESPECTADOR AO VIVO)
     return (
       '<div class="player-card" style="text-align:center;">' +
         '<div class="turn-spotlight-eyebrow">Jogando agora na TV</div>' +
@@ -1061,6 +1149,30 @@
         var rKey = state.activeGame.roundKey || 'imp';
         var targetKey = this.getAttribute('data-imp-vote');
         sendAction('impostor_vote', { targetKey: targetKey }, rKey, targetKey);
+      });
+    });
+
+    var utttDraw = document.getElementById('p-uttt-draw');
+    if (utttDraw) {
+      utttDraw.addEventListener('click', function () {
+        var rKey = state.activeGame.roundKey || 'uttt';
+        sendAction('uno_ttt_draw', {}, rKey, Date.now());
+      });
+    }
+
+    app.querySelectorAll('[data-uttt-pick-board]').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        var rKey = state.activeGame.roundKey || 'uttt';
+        state.unoPickBoard[rKey] = Number(this.getAttribute('data-uttt-pick-board'));
+        render();
+      });
+    });
+
+    app.querySelectorAll('[data-uttt-cell]').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        var rKey = state.activeGame.roundKey || 'uttt';
+        var parts = this.getAttribute('data-uttt-cell').split(':');
+        sendAction('uno_ttt_move', { boardIdx: Number(parts[0]), cellIdx: Number(parts[1]) }, rKey, Date.now());
       });
     });
   }

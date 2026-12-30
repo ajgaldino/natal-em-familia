@@ -7556,7 +7556,10 @@
     else if (type === 'race-timer-tv') mountRaceTimer(bodyEl, gameId);
     else if (type === 'uno-race-tv') mountUnoRace(bodyEl, gameId);
     else if (type === 'bracket-tv') mountBracketMatches(bodyEl, gameId);
-    else if (type === 'couple-bracket-tv') mountCoupleBracket(bodyEl, gameId);
+    else if (type === 'couple-bracket-tv') {
+      if (window.UnoTTTGame) activeCleanup = window.UnoTTTGame.mount(bodyEl, gameId);
+      else mountCoupleBracket(bodyEl, gameId);
+    }
     else if (type === 'quiques-tv') mountQuiquesTV(bodyEl, gameId);
     else if (type === 'mimica-tv') mountMimicaTV(bodyEl, gameId);
     else if (type === 'attempts-tv') mountAttemptsGame(bodyEl, gameId);
