@@ -7567,6 +7567,14 @@
     else if (type === 'buzzer-tv' && window.PartyGames) activeCleanup = window.PartyGames.mountBuzzer(bodyEl, gameId);
     else if (type === 'stop-tv' && window.PartyGames) activeCleanup = window.PartyGames.mountStop(bodyEl, gameId);
     else if (type === 'impostor-tv' && window.PartyGames) activeCleanup = window.PartyGames.mountImpostor(bodyEl, gameId);
+    else if (type === 'bomb-tv' && window.ArcadeGames1) activeCleanup = window.ArcadeGames1.mountBomb(bodyEl, gameId);
+    else if (type === 'two-truths-tv' && window.ArcadeGames1) activeCleanup = window.ArcadeGames1.mountTwoTruths(bodyEl, gameId);
+    else if (type === 'bluff-dict-tv' && window.ArcadeGames1) activeCleanup = window.ArcadeGames1.mountBluffDict(bodyEl, gameId);
+    else if (type === 'gartic-tv' && window.ArcadeGames1) activeCleanup = window.ArcadeGames1.mountGartic(bodyEl, gameId);
+    else if (type === 'auction-tv' && window.ArcadeGames2) activeCleanup = window.ArcadeGames2.mountAuction(bodyEl, gameId);
+    else if (type === 'lyrics-tv' && window.ArcadeGames2) activeCleanup = window.ArcadeGames2.mountLyrics(bodyEl, gameId);
+    else if (type === 'termo-tv' && window.ArcadeGames2) activeCleanup = window.ArcadeGames2.mountTermo(bodyEl, gameId);
+    else if (type === 'oscar-tv' && window.ArcadeGames2) activeCleanup = window.ArcadeGames2.mountOscar(bodyEl, gameId);
 
     api.openModal('modal-tv-stage');
   }

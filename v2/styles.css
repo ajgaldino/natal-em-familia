@@ -4259,3 +4259,118 @@ body.theme-dark .filter-pill {
 .uttt-minimap-tile.is-won-x { background: #ef4444; color: #fff; }
 .uttt-minimap-tile.is-won-o { background: #2563eb; color: #fff; }
 .uttt-minimap-tile.is-draw { background: #64748b; color: #fff; }
+
+/* 8 Novos Jogos Arcade */
+.bomb-visual {
+  width: 92px;
+  height: 92px;
+  margin: 0 auto 10px;
+  border-radius: 50%;
+  background: var(--bg-inset);
+  border: 3px solid var(--border-subtle);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-family: 'Silkscreen', monospace;
+  font-weight: 800;
+  box-shadow: 4px 4px 0 var(--border-subtle);
+}
+
+.bomb-visual.is-ticking {
+  background: #fef3c7;
+  color: #dc2626;
+  border-color: #dc2626;
+  animation: cdPulse 0.45s ease-in-out infinite;
+}
+
+.bomb-visual.is-exploded {
+  background: #ef4444;
+  color: #ffffff;
+  font-size: 1.3rem;
+}
+
+.bluff-option-card {
+  padding: 10px 14px;
+  border: 2px solid var(--border-subtle);
+  border-radius: var(--radius-md);
+  background: var(--bg-inset);
+  text-align: left;
+}
+
+.bluff-option-card.is-real-ans {
+  border-color: #10b981;
+  background: rgba(16, 185, 129, 0.14);
+}
+
+.gartic-canvas-wrap {
+  display: flex;
+  justify-content: center;
+}
+
+#gartic-tv-canvas {
+  width: 100%;
+  max-width: 640px;
+  height: auto;
+  background: #ffffff;
+  border: 3px solid var(--border-subtle);
+  border-radius: var(--radius-md);
+  box-shadow: 4px 4px 0 var(--border-subtle);
+  touch-action: none;
+}
+
+.auction-bid-box,
+.lyrics-stage-box {
+  padding: 14px 18px;
+  margin: 12px auto;
+  max-width: 520px;
+  border: 2px solid var(--border-subtle);
+  border-radius: var(--radius-md);
+  background: var(--bg-inset);
+  font-size: 1.1rem;
+}
+
+.termo-grid {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  align-items: center;
+  margin: 12px auto;
+}
+
+.termo-row {
+  display: grid;
+  grid-template-columns: repeat(5, 48px);
+  gap: 6px;
+}
+
+.termo-tile {
+  width: 48px;
+  height: 48px;
+  border: 2px solid var(--border-subtle);
+  border-radius: 4px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-family: 'Silkscreen', monospace;
+  font-size: 1.4rem;
+  font-weight: 700;
+  background: var(--bg-inset);
+}
+
+.termo-tile.tile-correct { background: #10b981; color: #ffffff; }
+.termo-tile.tile-present { background: #eab308; color: #171a2b; }
+.termo-tile.tile-absent { background: #475569; color: #ffffff; }
+
+.oscar-envelope-card {
+  padding: 20px;
+  border: 3px solid var(--gold);
+  border-radius: var(--radius-lg);
+  background: var(--bg-inset);
+  box-shadow: 5px 5px 0 var(--border-subtle);
+  max-width: 560px;
+  margin: 0 auto;
+}
+
+.oscar-envelope-card.is-open {
+  background: var(--gold-soft);
+}

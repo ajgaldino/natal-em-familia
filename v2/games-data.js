@@ -661,6 +661,168 @@ window.NATAL_DEFAULTS = {
         'Celulares conectados (ou modo passar a tela na TV)'
       ],
       referenceUrl: ''
+    },
+    {
+      id: 'bomba-relogio',
+      day: '24',
+      time: '23:35',
+      duration: '15 min',
+      timerSeconds: 30,
+      interactiveGame: 'bomb-tv',
+      title: 'Bomba Relógio (Batata Quente)',
+      category: 'Jogo na TV',
+      pointsPreset: [30, 20, 10],
+      scoringNote: 'A bomba explode em um tempo secreto! Quem estiver com ela na mão perde 1 vida. Sobreviventes levam o pódio (30 / 20 / 10).',
+      description: 'A TV sorteia um tema relâmpago (ex: "Coisas na geladeira") e acende o pavio com tempo aleatório escondido! Cada um fala uma palavra e passa a bomba antes que exploda.',
+      rules: [
+        'Inicie a rodada na TV: o tema aparece e o pavio começa a queimar em tempo secreto (entre 15s e 42s).',
+        'O jogador da vez fala uma palavra válida do tema e aperta "Passar Bomba!" (no celular ou Espaço na TV).',
+        'Em quem a bomba explodir perde 1 coração!',
+        'Ao final das rodadas, o ranking pelas vidas restantes define o pódio.'
+      ],
+      materials: ['Apenas este painel na TV (e celulares opcional)'],
+      referenceUrl: ''
+    },
+    {
+      id: 'duas-verdades',
+      day: '25',
+      time: '13:30',
+      duration: '20 min',
+      timerSeconds: 60,
+      interactiveGame: 'two-truths-tv',
+      title: '2 Verdades e 1 Mentira (TV + Celular)',
+      category: 'Jogo na TV',
+      pointsPreset: [30, 20, 10],
+      scoringNote: '+5 pts para quem descobrir a mentira e +5 pts para o autor por cada pessoa enganada!',
+      description: 'Cada jogador escreve secretamente no celular 2 fatos verdadeiros e 1 mentira sobre si. A TV embaralha os 3 e todo mundo vota qual é a farsa!',
+      rules: [
+        'Escolha o autor da vez e aguarde ele enviar as 2 verdades e 1 mentira pelo celular.',
+        'A TV mostra as 3 frases embaralhadas (A, B, C) sem revelar qual é a mentira.',
+        'Todos os outros participantes votam no celular em qual acham que é a mentira.',
+        'Ao revelar, quem acertou ganha +5 pts e o autor ganha +5 pts por cada voto errado!'
+      ],
+      materials: ['Celulares conectados à sala + TV'],
+      referenceUrl: ''
+    },
+    {
+      id: 'dicionario-maluco',
+      day: '25',
+      time: '13:55',
+      duration: '20 min',
+      timerSeconds: 60,
+      interactiveGame: 'bluff-dict-tv',
+      title: 'Dicionário Maluco (Jogo do Blefe)',
+      category: 'Jogo na TV',
+      pointsPreset: [30, 20, 10],
+      scoringNote: '+10 pts por acertar a definição real do dicionário + +5 pts por cada voto que cair no seu blefe!',
+      description: 'A TV sorteia uma palavra real bem estranha do português! Cada equipe inventa uma definição falsa convincente no celular para enganar os rivais.',
+      rules: [
+        'A TV exibe uma palavra rara do banco (ex: "Esdrúxulo", "Chafurdar", "Inópia").',
+        'Sem pesquisar no Google, cada equipe envia no celular uma definição inventada que pareça de dicionário.',
+        'A TV mistura todas as definições inventadas com a definição verdadeira.',
+        'Todos votam no celular na definição verdadeira — quem acertar leva +10 pts e quem enganar alguém leva +5 pts por voto!'
+      ],
+      materials: ['Celulares conectados à sala + TV'],
+      referenceUrl: ''
+    },
+    {
+      id: 'desenho-ao-vivo',
+      day: '25',
+      time: '14:15',
+      duration: '20 min',
+      timerSeconds: 60,
+      interactiveGame: 'gartic-tv',
+      title: 'Desenho ao Vivo (Estilo Gartic)',
+      category: 'Jogo na TV',
+      pointsPreset: [30, 20, 10],
+      scoringNote: 'Quem adivinhar primeiro ganha +10 pts (e o desenhista ganha +5 pts)!',
+      description: 'O jogador da vez recebe uma palavra secreta no celular e desenha com o dedo — os traços aparecem ao vivo na TV enquanto os outros tentam adivinhar!',
+      rules: [
+        'Clique em "Iniciar Turno": o desenhista da vez vê a palavra secreta no celular.',
+        'Enquanto ele desenha no celular (ou direto na tela), o desenho aparece ao vivo na TV.',
+        'Os demais jogadores mandam palpites pelo celular (ou gritam na sala): o primeiro a acertar ganha +10 pts e o desenhista +5 pts!'
+      ],
+      materials: ['Celulares conectados à sala + TV'],
+      referenceUrl: ''
+    },
+    {
+      id: 'leilao-eu-consigo',
+      day: '25',
+      time: '14:40',
+      duration: '15 min',
+      timerSeconds: 30,
+      interactiveGame: 'auction-tv',
+      title: 'Leilão "Eu Consigo!" (30s)',
+      category: 'Jogo na TV',
+      pointsPreset: [30, 20, 10],
+      scoringNote: 'Se cumprir o lance em 30s ganha +15 pts; se travar, as outras equipes ganham +10 pts!',
+      description: 'Aposta de quantidade! A TV mostra um desafio (ex: "Citar países da Europa") e as equipes dão lances cada vez maiores até alguém ter que provar em 30 segundos.',
+      rules: [
+        'Revele o desafio na TV e abram o leilão: cada equipe dá um lance de quantos itens consegue falar em 30s (no celular ou na TV).',
+        'Quando ninguém cobrir o maior lance, clique em "Iniciar 30s!" e vá marcando cada item válido falado.',
+        'Se atingir a meta prometida, a equipe leva +15 pts; se não conseguir, as outras equipes levam +10 pts!'
+      ],
+      materials: ['Apenas este painel na TV (e celulares opcional)'],
+      referenceUrl: ''
+    },
+    {
+      id: 'complete-a-musica',
+      day: '25',
+      time: '15:15',
+      duration: '20 min',
+      timerSeconds: 20,
+      interactiveGame: 'lyrics-tv',
+      title: 'Complete a Música (Qual é o Refrão?)',
+      category: 'Jogo na TV',
+      pointsPreset: [30, 20, 10],
+      scoringNote: '+10 pts por completar a letra certa (+15 pts se cantar junto com emoção!).',
+      description: 'A TV exibe um trecho de música famosa com o final faltando! Todos enviam a continuação no celular antes de o tempo acabar e revelam cantando.',
+      rules: [
+        'Exiba a música e inicie os 20 segundos para cada equipe digitar a continuação no celular.',
+        'Ao revelar a resposta oficial na TV, confira os palpites e dê +10 pts para quem acertou (ou +15 pts se cantar junto!).'
+      ],
+      materials: ['Celulares conectados à sala + TV'],
+      referenceUrl: ''
+    },
+    {
+      id: 'palavra-secreta-termo',
+      day: '25',
+      time: '15:40',
+      duration: '20 min',
+      timerSeconds: 60,
+      interactiveGame: 'termo-tv',
+      title: 'Palavra Secreta (Estilo Termo)',
+      category: 'Jogo na TV',
+      pointsPreset: [30, 20, 10],
+      scoringNote: 'Descubra a palavra de 5 letras em até 6 tentativas! Quanto antes acertar, mais pontos (30 até 5 pts).',
+      description: 'O famoso jogo de palavras de 5 letras na TV! Verde = letra no lugar certo; Amarelo = existe na palavra em outra posição; Cinza = não existe.',
+      rules: [
+        'Cada equipe dá um palpite de 5 letras na sua vez (digitando na TV ou enviando pelo celular).',
+        'Use as pistas Verde e Amarelo no tabuleiro pixelado para descobrir a palavra secreta antes da 6ª tentativa!',
+        'Quem acertar a palavra ganha de +30 pts (1ª linha) a +5 pts (6ª linha).'
+      ],
+      materials: ['TV e celulares conectados'],
+      referenceUrl: ''
+    },
+    {
+      id: 'oscar-da-familia',
+      day: '25',
+      time: '16:15',
+      duration: '20 min',
+      timerSeconds: 60,
+      interactiveGame: 'oscar-tv',
+      title: 'Oscar da Família (Premiação)',
+      category: 'Jogo na TV',
+      pointsPreset: [30, 20, 10],
+      scoringNote: 'Votação secreta no celular para categorias divertidas da família! Cada Oscar vale +10 pts para a equipe do vencedor.',
+      description: 'Cerimônia de encerramento com votação secreta no celular! Categorias como "Mais Atrasado", "Rei do Drama" e "Melhor Cozinheiro", com rufar de tambores e envelope abrindo na TV.',
+      rules: [
+        'Escolha uma categoria (ou crie uma na hora) e abra a votação nos celulares.',
+        'Todos votam secretamente em quem da festa merece o prêmio.',
+        'Clique em "Abrir Envelope!" na TV para revelar o vencedor com rufar de tambores e aplausos!'
+      ],
+      materials: ['Celulares conectados à sala + TV'],
+      referenceUrl: ''
     }
   ]
 };

@@ -190,6 +190,25 @@
       });
   }
 
+  function sendBroadcastOnly(actionType, payload, roundKey) {
+    if (!channel || !state.identity) return;
+    try {
+      channel.send({
+        type: 'broadcast',
+        event: 'player_action',
+        payload: {
+          coupleId: state.identity.coupleId,
+          memberIdx: state.identity.memberIdx,
+          memberName: state.identity.memberName,
+          actionType: actionType,
+          payload: payload || {},
+          roundKey: roundKey || '',
+          clientMsgId: 'b-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6)
+        }
+      });
+    } catch (e) {}
+  }
+
   function sendAction(actionType, payload, roundKey, localValue) {
     if (!sb || !state.identity) return;
     var msgId = 'm-' + Date.now() + '-' + Math.random().toString(36).slice(2, 7);
@@ -1001,7 +1020,202 @@
       );
     }
 
-    // 13. OUTROS JOGOS (ESPECTADOR AO VIVO)
+    // 13. BOMBA RELÓGIO
+    if (type === 'bomb-tv') {
+      var isMyBomb = g.phase === 'ticking' && g.activeCoupleId === me.coupleId && (g.mode === 'team' || Number(g.activeMemberIdx) === Number(me.memberIdx));
+      return (
+        '<div class="player-card" style="text-align:center;">' +
+          '<div class="turn-spotlight-eyebrow">Bomba Relógio</div>' +
+          '<div class="sintonia-question" style="font-size:1.15rem;margin-bottom:10px;">“' + escapeHtml(g.prompt || 'Aguardando tema...') + '”</div>' +
+          (isMyBomb
+            ? '<button id="p-bomb-pass" class="buzzer-btn-giant is-armed" type="button">PASSAR BOMBA!</button>'
+            : '<p class="game-desc">' + (g.phase === 'ticking' ? 'Bomba com: <strong>' + escapeHtml(g.activeName || '') + '</strong>' : (g.phase === 'exploded' ? 'BOOM!' : 'Aguardando acender o pavio na TV...')) + '</p>') +
+        '</div>'
+      );
+    }
+
+    // 14. 2 VERDADES E 1 MENTIRA
+    if (type === 'two-truths-tv') {
+      var auth = g.author || {};
+      var isAuth = auth.coupleId === me.coupleId && Number(auth.memberIdx) === Number(me.memberIdx);
+      var rKey2 = g.roundKey || 'tt';
+      if (g.phase === 'write') {
+        if (!isAuth) {
+          return '<div class="player-card" style="text-align:center;"><div class="turn-spotlight-eyebrow">2 Verdades e 1 Mentira</div><p class="game-desc"><strong>' + escapeHtml(auth.name || 'Autor') + '</strong> está escrevendo no celular...</p></div>';
+        }
+        return (
+          '<div class="player-card" data-preserve-form="tt-' + escapeHtml(rKey2) + '">' +
+            '<div class="turn-spotlight-eyebrow">Escreva 2 Verdades e 1 Mentira</div>' +
+            '<div style="display:flex;flex-direction:column;gap:8px;margin-top:8px;">' +
+              '<input id="p-tt-1" class="form-control" type="text" placeholder="Verdade 1..." />' +
+              '<input id="p-tt-2" class="form-control" type="text" placeholder="Verdade 2..." />' +
+              '<input id="p-tt-lie" class="form-control" type="text" placeholder="A Mentira..." />' +
+              '<button id="p-tt-send" class="btn btn-gold" type="button">Enviar para a TV</button>' +
+            '</div>' +
+          '</div>'
+        );
+      }
+      if (g.phase === 'vote' && !isAuth) {
+        var myV = state.sentByRound[rKey2];
+        var stmts = g.statements || [];
+        return (
+          '<div class="player-card">' +
+            '<div class="turn-spotlight-eyebrow">Qual é a MENTIRA de ' + escapeHtml(auth.name || '') + '?</div>' +
+            '<div style="display:flex;flex-direction:column;gap:8px;margin-top:8px;">' +
+              stmts.map(function (txt, idx) {
+                var picked = myV && myV.value === idx;
+                return '<button class="btn ' + (picked ? 'btn-gold' : 'btn-ghost') + '" type="button" data-tt-vote="' + idx + '" style="text-align:left;white-space:normal;">' + escapeHtml(txt) + '</button>';
+              }).join('') +
+            '</div>' +
+          '</div>'
+        );
+      }
+      return '<div class="player-card" style="text-align:center;"><div class="turn-spotlight-eyebrow">2 Verdades e 1 Mentira</div><p class="game-desc">Confira o resultado na TV!</p></div>';
+    }
+
+    // 15. DICIONÁRIO MALUCO (JOGO DO BLEFE)
+    if (type === 'bluff-dict-tv') {
+      var rKeyB = g.roundKey || 'bd';
+      if (g.phase === 'write') {
+        var sentB = state.sentByRound[rKeyB + '-w'];
+        return (
+          '<div class="player-card" data-preserve-form="bdw-' + escapeHtml(rKeyB) + '">' +
+            '<div class="turn-spotlight-eyebrow">Dicionário Maluco</div>' +
+            '<div class="sintonia-question" style="font-size:1.3rem;">' + escapeHtml(g.word || '') + '</div>' +
+            '<div class="player-input-row" style="margin-top:8px;">' +
+              '<input id="p-bd-input" class="form-control" type="text" placeholder="Invente uma definição..." value="' + escapeHtml(sentB ? sentB.value : '') + '" />' +
+              '<button id="p-bd-send" class="btn btn-gold" type="button">Enviar</button>' +
+            '</div>' +
+            (sentB ? '<div class="tv-feedback" style="margin-top:8px;">Definição enviada!</div>' : '') +
+          '</div>'
+        );
+      }
+      if (g.phase === 'vote') {
+        var sentBV = state.sentByRound[rKeyB + '-v'];
+        var opts = (g.options || []).filter(function (o) { return o.id !== me.coupleId; });
+        return (
+          '<div class="player-card">' +
+            '<div class="turn-spotlight-eyebrow">Qual é a definição real de ' + escapeHtml(g.word || '') + '?</div>' +
+            '<div style="display:flex;flex-direction:column;gap:8px;margin-top:8px;">' +
+              opts.map(function (o) {
+                var picked = sentBV && sentBV.value === o.id;
+                return '<button class="btn ' + (picked ? 'btn-gold' : 'btn-ghost') + '" type="button" data-bd-vote="' + escapeHtml(o.id) + '" style="text-align:left;white-space:normal;">' + escapeHtml(o.text) + '</button>';
+              }).join('') +
+            '</div>' +
+          '</div>'
+        );
+      }
+      return '<div class="player-card" style="text-align:center;"><div class="turn-spotlight-eyebrow">Dicionário Maluco</div><p class="game-desc">Confira a definição real na TV!</p></div>';
+    }
+
+    // 16. DESENHO AO VIVO (GARTIC)
+    if (type === 'gartic-tv') {
+      var drw = g.drawer || {};
+      var isDrawer = drw.coupleId === me.coupleId && Number(drw.memberIdx) === Number(me.memberIdx);
+      var rKeyG = g.roundKey || 'gt';
+      if (g.phase === 'playing' && isDrawer) {
+        return (
+          '<div class="player-card" data-preserve-form="gt-' + escapeHtml(rKeyG) + '" style="text-align:center;">' +
+            '<div class="turn-spotlight-eyebrow">Desenhe na tela para a TV! (' + escapeHtml(g.category || '') + ')</div>' +
+            '<div class="sintonia-question" style="font-size:1.35rem;color:var(--gold);margin-bottom:8px;">' + escapeHtml(g.word || '') + '</div>' +
+            '<div style="display:flex;justify-content:center;gap:6px;margin-bottom:8px;">' +
+              ['#171a2b', '#ef4444', '#2563eb', '#16a34a', '#eab308'].map(function (col) {
+                return '<button type="button" class="btn btn-sm" data-gt-col="' + col + '" style="background:' + col + ';width:30px;height:28px;padding:0;"></button>';
+              }).join('') +
+              '<button id="p-gt-clear" class="btn btn-sm btn-ghost" type="button">Limpar</button>' +
+            '</div>' +
+            '<canvas id="p-gartic-canvas" width="320" height="200" style="width:100%;max-width:340px;background:#fff;border:2px solid var(--border-subtle);border-radius:6px;touch-action:none;"></canvas>' +
+          '</div>'
+        );
+      }
+      if (g.phase === 'playing') {
+        return (
+          '<div class="player-card" data-preserve-form="gtg-' + escapeHtml(rKeyG) + '">' +
+            '<div class="turn-spotlight-eyebrow">Adivinhe o Desenho • ' + escapeHtml(g.category || '') + '</div>' +
+            '<div class="player-input-row" style="margin-top:8px;">' +
+              '<input id="p-gt-guess" class="form-control" type="text" placeholder="O que é o desenho?" />' +
+              '<button id="p-gt-send" class="btn btn-gold" type="button">Enviar</button>' +
+            '</div>' +
+          '</div>'
+        );
+      }
+      return '<div class="player-card" style="text-align:center;"><div class="turn-spotlight-eyebrow">Desenho ao Vivo</div><p class="game-desc">Acompanhe pela TV!</p></div>';
+    }
+
+    // 17. LEILÃO EU CONSIGO
+    if (type === 'auction-tv') {
+      return (
+        '<div class="player-card" style="text-align:center;">' +
+          '<div class="turn-spotlight-eyebrow">Leilão “Eu Consigo!”</div>' +
+          '<div class="sintonia-question" style="font-size:1.15rem;margin-bottom:8px;">“' + escapeHtml(g.prompt || '') + '”</div>' +
+          '<div class="milestone-note" style="margin-bottom:10px;">Maior lance: <strong>' + (g.bidValue || 5) + ' itens</strong> (' + escapeHtml(g.bidderName || '') + ')</div>' +
+          (g.phase === 'bid'
+            ? '<div class="player-vote-grid"><button class="btn btn-gold" type="button" data-auc-p="1">+1 Lance</button><button class="btn" type="button" data-auc-p="2">+2 Lances</button></div>'
+            : '<p class="game-desc">Acompanhe os 30 segundos na TV!</p>') +
+        '</div>'
+      );
+    }
+
+    // 18. COMPLETE A MÚSICA
+    if (type === 'lyrics-tv') {
+      var rKeyL = g.roundKey || 'lyr';
+      var sentL = state.sentByRound[rKeyL];
+      if (g.phase === 'playing') {
+        return (
+          '<div class="player-card" data-preserve-form="lyr-' + escapeHtml(rKeyL) + '">' +
+            '<div class="turn-spotlight-eyebrow">' + escapeHtml(g.artist || '') + ' • ' + escapeHtml(g.song || '') + '</div>' +
+            '<p class="game-desc">“' + escapeHtml(g.before || '') + ' _____?”</p>' +
+            '<div class="player-input-row" style="margin-top:8px;">' +
+              '<input id="p-lyr-input" class="form-control" type="text" placeholder="Complete o trecho..." value="' + escapeHtml(sentL ? sentL.value : '') + '" />' +
+              '<button id="p-lyr-send" class="btn btn-gold" type="button">Enviar</button>' +
+            '</div>' +
+            (sentL ? '<div class="tv-feedback" style="margin-top:8px;">Enviado!</div>' : '') +
+          '</div>'
+        );
+      }
+      return '<div class="player-card" style="text-align:center;"><div class="turn-spotlight-eyebrow">Complete a Música</div><p class="game-desc">' + (g.missing ? 'Refrão: ' + escapeHtml(g.missing) : 'Aguardando música na TV...') + '</p></div>';
+    }
+
+    // 19. PALAVRA SECRETA (TERMO)
+    if (type === 'termo-tv') {
+      var isMyTermo = !g.solved && g.activeCoupleId === me.coupleId;
+      return (
+        '<div class="player-card" data-preserve-form="tm-' + escapeHtml(g.roundKey || '') + '" style="text-align:center;">' +
+          '<div class="turn-spotlight-eyebrow">Palavra Secreta (5 Letras)</div>' +
+          (isMyTermo
+            ? '<div class="player-input-row" style="margin-top:8px;"><input id="p-tm-input" class="form-control" type="text" maxlength="5" placeholder="5 letras..." style="text-transform:uppercase;text-align:center;" /><button id="p-tm-send" class="btn btn-gold" type="button">Chutar</button></div>'
+            : '<p class="game-desc">' + (g.solved ? 'Palavra: ' + escapeHtml(g.secret || '') : 'Vez de: <strong>' + escapeHtml(g.activeCoupleName || '') + '</strong>') + '</p>') +
+        '</div>'
+      );
+    }
+
+    // 20. OSCAR DA FAMÍLIA
+    if (type === 'oscar-tv') {
+      var rKeyO = g.roundKey || 'osc';
+      if (g.phase === 'voting') {
+        var sentO = state.sentByRound[rKeyO];
+        return (
+          '<div class="player-card">' +
+            '<div class="turn-spotlight-eyebrow">Oscar da Família</div>' +
+            '<div class="sintonia-question" style="font-size:1.15rem;margin-bottom:10px;">' + escapeHtml(g.category || '') + '</div>' +
+            '<div class="player-vote-grid">' +
+              (g.players || []).map(function (p) {
+                var picked = sentO && sentO.value === p.key;
+                return '<button class="btn ' + (picked ? 'btn-gold' : 'btn-ghost') + '" type="button" data-osc-vote="' + escapeHtml(p.key) + '">' + escapeHtml(p.name) + '</button>';
+              }).join('') +
+            '</div>' +
+          '</div>'
+        );
+      }
+      return (
+        '<div class="player-card" style="text-align:center;">' +
+          '<div class="turn-spotlight-eyebrow">' + escapeHtml(g.category || 'Oscar') + '</div>' +
+          '<div class="sintonia-question" style="color:var(--gold);">' + escapeHtml((g.winners || []).join(' & ') || 'Resultado na TV!') + '</div>' +
+        '</div>'
+      );
+    }
+
+    // 21. OUTROS JOGOS (ESPECTADOR AO VIVO)
     return (
       '<div class="player-card" style="text-align:center;">' +
         '<div class="turn-spotlight-eyebrow">Jogando agora na TV</div>' +
@@ -1175,6 +1389,105 @@
         sendAction('uno_ttt_move', { boardIdx: Number(parts[0]), cellIdx: Number(parts[1]) }, rKey, Date.now());
       });
     });
+
+    var bombBtn = document.getElementById('p-bomb-pass');
+    if (bombBtn) bombBtn.addEventListener('click', function () { sendAction('bomb_pass', {}, state.activeGame.roundKey || 'bm'); });
+
+    var ttSend = document.getElementById('p-tt-send');
+    if (ttSend) ttSend.addEventListener('click', function () {
+      var t1 = document.getElementById('p-tt-1').value.trim();
+      var t2 = document.getElementById('p-tt-2').value.trim();
+      var lie = document.getElementById('p-tt-lie').value.trim();
+      if (t1 && t2 && lie) sendAction('two_truths_submit', { t1: t1, t2: t2, lie: lie }, state.activeGame.roundKey || 'tt', 'sent');
+    });
+    app.querySelectorAll('[data-tt-vote]').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        var idx = Number(this.getAttribute('data-tt-vote'));
+        sendAction('two_truths_vote', { idx: idx }, state.activeGame.roundKey || 'tt', idx);
+      });
+    });
+
+    var bdSend = document.getElementById('p-bd-send');
+    if (bdSend) bdSend.addEventListener('click', function () {
+      var txt = document.getElementById('p-bd-input').value.trim();
+      if (txt) sendAction('bluff_submit', { text: txt }, (state.activeGame.roundKey || 'bd') + '-w', txt);
+    });
+    app.querySelectorAll('[data-bd-vote]').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        var optId = this.getAttribute('data-bd-vote');
+        sendAction('bluff_vote', { optId: optId }, (state.activeGame.roundKey || 'bd') + '-v', optId);
+      });
+    });
+
+    var gtCanvas = document.getElementById('p-gartic-canvas');
+    if (gtCanvas) {
+      var gtColor = '#171a2b';
+      var drawing = false;
+      var lastPt = null;
+      app.querySelectorAll('[data-gt-col]').forEach(function (b) {
+        b.addEventListener('click', function () { gtColor = this.getAttribute('data-gt-col'); });
+      });
+      var clrGt = document.getElementById('p-gt-clear');
+      if (clrGt) clrGt.addEventListener('click', function () {
+        var ctx = gtCanvas.getContext('2d');
+        ctx.clearRect(0, 0, gtCanvas.width, gtCanvas.height);
+        sendBroadcastOnly('gartic_clear', {}, state.activeGame.roundKey || 'gt');
+      });
+      var normPt = function (ev) {
+        var r = gtCanvas.getBoundingClientRect();
+        return [(ev.clientX - r.left) / r.width, (ev.clientY - r.top) / r.height];
+      };
+      gtCanvas.addEventListener('pointerdown', function (ev) { drawing = true; lastPt = normPt(ev); });
+      gtCanvas.addEventListener('pointermove', function (ev) {
+        if (!drawing || !lastPt) return;
+        var pt = normPt(ev);
+        var ctx = gtCanvas.getContext('2d');
+        ctx.strokeStyle = gtColor;
+        ctx.lineWidth = 4;
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        ctx.moveTo(lastPt[0] * gtCanvas.width, lastPt[1] * gtCanvas.height);
+        ctx.lineTo(pt[0] * gtCanvas.width, pt[1] * gtCanvas.height);
+        ctx.stroke();
+        sendBroadcastOnly('gartic_stroke', { points: [lastPt, pt], color: gtColor, size: 4 }, state.activeGame.roundKey || 'gt');
+        lastPt = pt;
+      });
+      window.addEventListener('pointerup', function () { drawing = false; lastPt = null; });
+    }
+    var gtSend = document.getElementById('p-gt-send');
+    if (gtSend) gtSend.addEventListener('click', function () {
+      var inp = document.getElementById('p-gt-guess');
+      var txt = inp ? inp.value.trim() : '';
+      if (txt) {
+        sendAction('gartic_guess', { text: txt }, state.activeGame.roundKey || 'gt');
+        inp.value = '';
+      }
+    });
+
+    app.querySelectorAll('[data-auc-p]').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        sendAction('auction_bid', { delta: Number(this.getAttribute('data-auc-p')) || 1 }, state.activeGame.roundKey || 'auc');
+      });
+    });
+
+    var lyrSend = document.getElementById('p-lyr-send');
+    if (lyrSend) lyrSend.addEventListener('click', function () {
+      var txt = document.getElementById('p-lyr-input').value.trim();
+      if (txt) sendAction('lyrics_answer', { text: txt }, state.activeGame.roundKey || 'lyr', txt);
+    });
+
+    var tmSend = document.getElementById('p-tm-send');
+    if (tmSend) tmSend.addEventListener('click', function () {
+      var txt = document.getElementById('p-tm-input').value.trim();
+      if (txt.length === 5) sendAction('termo_guess', { word: txt }, state.activeGame.roundKey || 'tm');
+    });
+
+    app.querySelectorAll('[data-osc-vote]').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        var tk = this.getAttribute('data-osc-vote');
+        sendAction('oscar_vote', { targetKey: tk }, state.activeGame.roundKey || 'osc', tk);
+      });
+    });
   }
 
   function render() {
@@ -1194,6 +1507,19 @@
     if (state.activeGame && state.activeGame.type === 'stop-tv' && state.activeGame.phase === 'playing') {
       var existingStop = app.querySelector('[data-stop-form="' + state.activeGame.roundKey + '"]');
       if (existingStop) {
+        return;
+      }
+    }
+    if (state.activeGame && state.activeGame.roundKey) {
+      var preserveMap = {
+        'two-truths-tv': 'tt-' + state.activeGame.roundKey,
+        'bluff-dict-tv': 'bdw-' + state.activeGame.roundKey,
+        'gartic-tv': (state.activeGame.drawer && state.activeGame.drawer.coupleId === state.identity.coupleId && Number(state.activeGame.drawer.memberIdx) === Number(state.identity.memberIdx)) ? 'gt-' + state.activeGame.roundKey : 'gtg-' + state.activeGame.roundKey,
+        'lyrics-tv': 'lyr-' + state.activeGame.roundKey,
+        'termo-tv': 'tm-' + state.activeGame.roundKey
+      };
+      var pAttr = preserveMap[state.activeGame.type];
+      if (pAttr && app.querySelector('[data-preserve-form="' + pAttr + '"]')) {
         return;
       }
     }

@@ -305,7 +305,15 @@
       'back-draw-tv': 'palette',
       'buzzer-tv': 'bell',
       'stop-tv': 'list',
-      'impostor-tv': 'spy'
+      'impostor-tv': 'spy',
+      'bomb-tv': 'bomb',
+      'two-truths-tv': 'scale',
+      'bluff-dict-tv': 'book-open',
+      'gartic-tv': 'brush',
+      'auction-tv': 'gavel',
+      'lyrics-tv': 'mic',
+      'termo-tv': 'grid',
+      'oscar-tv': 'award'
     };
     return '<span class="arcade-icon-box">' + ic(map[type] || 'tv', 22) + '</span>';
   }
