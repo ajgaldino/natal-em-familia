@@ -66,6 +66,9 @@
     female: '<circle cx="12" cy="9" r="5"/><path d="M12 14v7"/><path d="M9 18h6"/>',
     cards: '<rect x="6" y="4" width="12" height="16" rx="2"/><path d="M3 7v11a2 2 0 0 0 2 2h9"/>',
     cup: '<path d="M6 4h12l-1.5 15a2 2 0 0 1-2 1.8H9.5a2 2 0 0 1-2-1.8Z"/><path d="M5 4h14"/>',
+    volume: '<polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/>',
+    spy: '<path d="M2 11h20"/><path d="M5 11l2-6h10l2 6"/><circle cx="8.5" cy="16.5" r="2.5"/><circle cx="15.5" cy="16.5" r="2.5"/><path d="M11 16.5h2"/>',
+    list: '<line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/><line x1="3" y1="6" x2="3.01" y2="6"/><line x1="3" y1="12" x2="3.01" y2="12"/><line x1="3" y1="18" x2="3.01" y2="18"/>',
 
     // Christian Emblems
     angel: '<ellipse cx="12" cy="4.2" rx="4.2" ry="1.3"/><circle cx="12" cy="9.2" r="2.6"/><path d="M12 12c-3.5 0-6 2.5-6 6.5h12c0-4-2.5-6.5-6-6.5Z"/><path d="M7 13.5C3.8 11.5 2.5 8 4 6.5c1.5 1 3 3.2 4 5.5"/><path d="M17 13.5c3.2-2 4.5-5.5 3-7-1.5 1-3 3.2-4 5.5"/>',

@@ -302,7 +302,10 @@
       'quiques-tv': 'target',
       'mimica-tv': 'theater',
       'attempts-tv': 'target',
-      'back-draw-tv': 'palette'
+      'back-draw-tv': 'palette',
+      'buzzer-tv': 'bell',
+      'stop-tv': 'list',
+      'impostor-tv': 'spy'
     };
     return '<span class="arcade-icon-box">' + ic(map[type] || 'tv', 22) + '</span>';
   }

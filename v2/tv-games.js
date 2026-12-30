@@ -6833,6 +6833,9 @@
     else if (type === 'mimica-tv') mountMimicaTV(bodyEl, gameId);
     else if (type === 'attempts-tv') mountAttemptsGame(bodyEl, gameId);
     else if (type === 'back-draw-tv') mountBackDrawTV(bodyEl, gameId);
+    else if (type === 'buzzer-tv' && window.PartyGames) activeCleanup = window.PartyGames.mountBuzzer(bodyEl, gameId);
+    else if (type === 'stop-tv' && window.PartyGames) activeCleanup = window.PartyGames.mountStop(bodyEl, gameId);
+    else if (type === 'impostor-tv' && window.PartyGames) activeCleanup = window.PartyGames.mountImpostor(bodyEl, gameId);
 
     api.openModal('modal-tv-stage');
   }

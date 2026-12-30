@@ -593,6 +593,75 @@ window.NATAL_DEFAULTS = {
         'Este painel na TV'
       ],
       referenceUrl: ''
+    },
+    {
+      id: 'campainha-buzzer',
+      day: '24',
+      time: '21:55',
+      duration: '15 min',
+      timerSeconds: 30,
+      interactiveGame: 'buzzer-tv',
+      title: 'Campainha Relâmpago (Buzzer no Celular)',
+      category: 'Jogo na TV',
+      pointsPreset: [30, 20, 10],
+      scoringNote: 'Quem bater mais rápido no celular ganha a vez! A TV trava na hora mostrando 1º, 2º e 3º com diferença em milissegundos.',
+      description: 'Transforme o celular de cada participante ou equipe em uma campainha de programa de auditório! Ideal para adivinhar músicas, perguntas rápidas ou desafios relâmpago.',
+      rules: [
+        'Abra "Jogar na TV" e escolha se a disputa será por Equipe ou Individual.',
+        'Clique em "Liberar Campainha!" na TV (ou aperte Espaço) quando fizer a pergunta ou soltar a música.',
+        'Quem apertar primeiro no celular trava a campainha e aparece gigante na TV com a fila dos próximos em milissegundos.',
+        'Se acertar, clique em "+10 pts (Acertou!)"; se errar, passe a vez para o 2º da fila!'
+      ],
+      materials: [
+        'Celulares conectados à sala + TV'
+      ],
+      referenceUrl: ''
+    },
+    {
+      id: 'stop-adedonha',
+      day: '24',
+      time: '22:45',
+      duration: '20 min',
+      timerSeconds: 90,
+      interactiveGame: 'stop-tv',
+      title: 'Stop / Adedonha na TV (10 Categorias)',
+      category: 'Jogo na TV',
+      pointsPreset: [30, 20, 10],
+      scoringNote: '10 categorias simultâneas no celular e na TV! Palavra única válida = +10 pts, repetida = +5 pts. Clique nas células para ajustar.',
+      description: 'O clássico Stop / Adedonha turbinado para a TV! A tela sorteia a letra e 10 categorias; todos preenchem no celular ao mesmo tempo até alguém gritar STOP!',
+      rules: [
+        'Escolha entre as 10 categorias clássicas ou sorteie 10 categorias aleatórias do banco.',
+        'Clique em "Sortear Letra & Iniciar Rodada!" — a letra e os 10 campos aparecem na hora no celular de cada equipe.',
+        'Quem preencher pelo menos 6 campos pode apertar "GRITAR STOP!" para encerrar a rodada na hora.',
+        'Na tela de revisão, a TV calcula automaticamente 10 pts (única) e 5 pts (repetida), permitindo ajustes com um clique.'
+      ],
+      materials: [
+        'Celulares conectados (ou papel/caneta para quem estiver sem celular)'
+      ],
+      referenceUrl: ''
+    },
+    {
+      id: 'jogo-impostor',
+      day: '24',
+      time: '23:15',
+      duration: '20 min',
+      timerSeconds: 180,
+      interactiveGame: 'impostor-tv',
+      title: 'O Impostor (Espião Secreto)',
+      category: 'Jogo na TV',
+      pointsPreset: [30, 20, 10],
+      scoringNote: '1, 2, 3 ou Aleatório impostores! Opção de dica secreta para o impostor e de os impostores saberem quem são os parceiros.',
+      description: 'Todos recebem a palavra secreta no celular — menos os Impostores, que precisam blefar e se misturar no debate! Suporta 1 a 3 impostores ou modo Aleatório.',
+      rules: [
+        'Configure o número de Impostores (1, 2, 3 ou Aleatório 1–3), se os impostores se conhecem e se recebem dica secreta.',
+        'Cada jogador vê seu papel secretamente no próprio celular (ou passando a tela).',
+        'Em roda, cada pessoa fala uma palavra ou pista ligada ao tema — os Impostores tentam fingir que sabem qual é a palavra!',
+        'Ao final do debate, todos votam no celular e a TV revela os Impostores e a palavra secreta.'
+      ],
+      materials: [
+        'Celulares conectados (ou modo passar a tela na TV)'
+      ],
+      referenceUrl: ''
     }
   ]
 };

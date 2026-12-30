@@ -15,7 +15,11 @@
     identity: loadIdentity(), // { coupleId, memberIdx, memberName, coupleName }
     sentByRound: {}, // { roundKey: { value, at } }
     draftText: '',
-    cupSelectedColor: 'red'
+    cupSelectedColor: 'red',
+    stopDrafts: {}, // { roundKey: [10 strings] }
+    stopAutoSent: {}, // { roundKey: true }
+    impostorPeek: {}, // { roundKey: true }
+    stopClockTimer: null
   };
 
   function getInitialRoomCode() {
@@ -109,6 +113,14 @@
         var members = getCoupleMembers(found);
         state.identity.coupleName = found.name;
         state.identity.memberName = members[state.identity.memberIdx] || state.identity.memberName;
+      }
+    }
+    // Auto-envia rascunho do Stop/Adedonha quando a TV encerra a rodada
+    if (state.identity && state.activeGame && state.activeGame.type === 'stop-tv' && state.activeGame.phase === 'review') {
+      var sKey = state.activeGame.roundKey;
+      if (sKey && !state.stopAutoSent[sKey] && state.stopDrafts[sKey]) {
+        state.stopAutoSent[sKey] = true;
+        sendAction('stop_submit', { answers: state.stopDrafts[sKey], shoutedStop: false }, sKey, 'auto');
       }
     }
     render();
@@ -659,7 +671,186 @@
       );
     }
 
-    // 8. OUTROS JOGOS (ESPECTADOR AO VIVO)
+    // 8. CONTAGEM REGRESSIVA DA VIRADA
+    if (type === 'countdown-tv') {
+      var isCelebrate = g.phase === 'celebrate';
+      return (
+        '<div class="player-card" style="text-align:center;">' +
+          '<div class="turn-spotlight-eyebrow">Contagem da Virada</div>' +
+          '<div class="sintonia-question" style="font-size:' + (isCelebrate ? '1.8rem' : '1.45rem') + ';color:var(--gold);margin:10px 0;">' +
+            escapeHtml(isCelebrate ? (g.label || 'FELIZ ANO NOVO!') : (g.remainingSec ? (g.remainingSec <= 10 ? g.remainingSec + '!' : g.remainingSec + 's') : 'Contando...')) +
+          '</div>' +
+          '<p class="game-desc">' + (isCelebrate ? 'Muita paz, alegria e celebração para toda a família!' : 'Acompanhe os segundos finais pela TV!') + '</p>' +
+        '</div>'
+      );
+    }
+
+    // 9. CAMPAINHA RELÂMPAGO (BUZZER)
+    if (type === 'buzzer-tv') {
+      var buzzList = Array.isArray(g.buzzes) ? g.buzzes : [];
+      var myKey = g.mode === 'individual' ? (me.coupleId + ':' + me.memberIdx) : me.coupleId;
+      var myEntry = buzzList.find(function (b) {
+        var bk = g.mode === 'individual' ? (b.coupleId + ':' + b.memberIdx) : b.coupleId;
+        return bk === myKey;
+      });
+      var btnText = 'AGUARDANDO LIBERAR...';
+      var btnClass = 'is-locked';
+      var subText = 'Fique com o dedo pronto! Quando a TV liberar, aperte primeiro.';
+      if (myEntry) {
+        btnText = myEntry.rank === 1 ? 'VOCÊ FOI O 1º!' : ('VOCÊ FOI O ' + myEntry.rank + 'º (+' + myEntry.deltaMs + 'ms)');
+        btnClass = myEntry.rank === 1 ? 'is-winner' : 'is-queued';
+        subText = myEntry.rank === 1 ? 'Responda agora!' : 'Aguarde na fila caso o 1º erre.';
+      } else if (g.armed) {
+        btnText = 'APERTAR AGORA!';
+        btnClass = 'is-armed';
+        subText = g.promptText ? ('Tema: ' + g.promptText) : 'Valendo! Toque na campainha o mais rápido possível!';
+      }
+      return (
+        '<div class="player-card" style="text-align:center;">' +
+          '<div class="turn-spotlight-eyebrow">Campainha Relâmpago • Rodada ' + (g.roundNum || 1) + '</div>' +
+          '<p class="game-desc" style="margin-bottom:14px;">' + escapeHtml(subText) + '</p>' +
+          '<button id="p-buzzer-btn" class="buzzer-btn-giant ' + btnClass + '" type="button" ' + (!g.armed || Boolean(myEntry) ? 'disabled' : '') + '>' +
+            escapeHtml(btnText) +
+          '</button>' +
+        '</div>'
+      );
+    }
+
+    // 10. STOP / ADEDONHA (10 CATEGORIAS)
+    if (type === 'stop-tv') {
+      var cats = Array.isArray(g.categories) ? g.categories : [];
+      var sKey = g.roundKey || 'stop';
+      if (g.phase === 'idle') {
+        return (
+          '<div class="player-card" style="text-align:center;">' +
+            '<div class="turn-spotlight-eyebrow">Stop / Adedonha • 10 Categorias</div>' +
+            '<div class="sintonia-question" style="font-size:1.2rem;">Aguardando a TV sortear a letra...</div>' +
+            '<p class="game-desc">Assim que a rodada começar, os 10 campos aparecem aqui!</p>' +
+          '</div>'
+        );
+      }
+      if (g.phase === 'review') {
+        return (
+          '<div class="player-card" style="text-align:center;">' +
+            '<div class="turn-spotlight-eyebrow">Stop • Letra ' + escapeHtml(g.letter || '') + '</div>' +
+            '<div class="sintonia-question" style="font-size:1.25rem;">STOP! Rodada encerrada!</div>' +
+            '<p class="game-desc">Acompanhe a correção das 10 categorias na televisão.</p>' +
+          '</div>'
+        );
+      }
+      if (!state.stopDrafts[sKey]) {
+        state.stopDrafts[sKey] = cats.map(function () { return ''; });
+      }
+      var draftArr = state.stopDrafts[sKey];
+      var filledCount = draftArr.filter(function (v) { return String(v || '').trim().length > 0; }).length;
+      var hasSent = Boolean(state.sentByRound[sKey]);
+      var elapsed = g.startedAt ? Math.floor((Date.now() - g.startedAt) / 1000) : 0;
+      var rem = Math.max(0, (Number(g.durationSec) || 90) - elapsed);
+
+      return (
+        '<div class="player-card" data-stop-form="' + escapeHtml(sKey) + '">' +
+          '<div style="display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:10px;">' +
+            '<div style="display:flex;align-items:center;gap:10px;">' +
+              '<span class="stop-letter-badge" style="width:46px;height:46px;font-size:1.5rem;">' + escapeHtml(g.letter || 'A') + '</span>' +
+              '<div><div class="turn-spotlight-eyebrow" style="margin:0;">Stop • Rodada ' + (g.roundNum || 1) + '</div><div id="p-stop-status" class="milestone-note" style="margin:0;">' + filledCount + ' / ' + cats.length + ' preenchidas</div></div>' +
+            '</div>' +
+            '<div id="p-stop-clock" class="cm-timer-text" style="font-size:1.45rem;">' + rem + 's</div>' +
+          '</div>' +
+          '<div class="stop-mobile-inputs">' +
+            cats.map(function (cat, idx) {
+              return (
+                '<label class="stop-mobile-field">' +
+                  '<span>' + (idx + 1) + '. ' + escapeHtml(cat) + '</span>' +
+                  '<input class="form-control" type="text" data-stop-cat="' + idx + '" value="' + escapeHtml(draftArr[idx] || '') + '" placeholder="Com a letra ' + escapeHtml(g.letter || '') + '..." />' +
+                '</label>'
+              );
+            }).join('') +
+          '</div>' +
+          '<div class="player-vote-grid" style="margin-top:12px;">' +
+            '<button id="p-stop-send" class="btn btn-gold" type="button">' + ic('check', 15) + (hasSent ? ' Atualizar Respostas' : ' Enviar Respostas') + '</button>' +
+            '<button id="p-stop-shout" class="btn btn-red" type="button" ' + (filledCount < 6 ? 'disabled style="opacity:0.5;"' : '') + '>GRITAR STOP! (' + filledCount + '/6+)</button>' +
+          '</div>' +
+        '</div>'
+      );
+    }
+
+    // 11. O IMPOSTOR (ESPIÃO SECRETO)
+    if (type === 'impostor-tv') {
+      var rKey = g.roundKey || 'imp';
+      var assignments = g.assignments || {};
+      var myKey = me.coupleId + ':' + me.memberIdx;
+      var myRole = assignments[myKey];
+      if (!myRole && Array.isArray(g.players)) {
+        var byName = g.players.find(function (p) { return p.name === me.memberName; });
+        if (byName) myRole = assignments[byName.key];
+      }
+      if (!myRole) {
+        return (
+          '<div class="player-card" style="text-align:center;">' +
+            '<div class="turn-spotlight-eyebrow">O Impostor</div>' +
+            '<div class="sintonia-question" style="font-size:1.15rem;">' + (g.phase === 'setup' ? 'Aguardando a TV sortear os papéis...' : 'Você está assistindo a esta rodada!') + '</div>' +
+          '</div>'
+        );
+      }
+
+      if (g.phase === 'reveal') {
+        var imps = Array.isArray(g.revealedImpostors) ? g.revealedImpostors : [];
+        return (
+          '<div class="player-card" style="text-align:center;">' +
+            '<div class="turn-spotlight-eyebrow">Fim da Rodada • Revelação</div>' +
+            '<div class="impostor-role-card is-impostor">' +
+              '<div style="font-size:0.85rem;font-weight:700;color:var(--crimson);">IMPOSTOR(ES):</div>' +
+              '<div style="font-size:1.3rem;font-weight:800;margin:4px 0;">' + imps.map(function (i) { return escapeHtml(i.name); }).join(' • ') + '</div>' +
+              '<div class="milestone-note">Palavra Secreta: <strong>' + escapeHtml(g.revealedWord || '') + '</strong></div>' +
+            '</div>' +
+          '</div>'
+        );
+      }
+
+      var isPeek = Boolean(state.impostorPeek[rKey]);
+      var roleHtml = !isPeek
+        ? '<button id="p-imp-peek" class="btn btn-gold" type="button" style="width:100%;padding:14px;">' + ic('eye', 16) + ' Ver Meu Papel Secreto</button>'
+        : (myRole.isImpostor
+            ? '<div class="impostor-role-card is-impostor">' +
+                '<div class="sintonia-question" style="color:var(--crimson);font-size:1.3rem;">VOCÊ É O IMPOSTOR!</div>' +
+                '<div class="milestone-note">Categoria: <strong>' + escapeHtml(myRole.category) + '</strong></div>' +
+                (myRole.hint ? '<div class="impostor-hint-box">Dica: <strong>' + escapeHtml(myRole.hint) + '</strong></div>' : '<div class="milestone-note">Sem dica — improvise!</div>') +
+                (myRole.partnerNames && myRole.partnerNames.length ? '<div class="impostor-partners-box">Parceiro(s) Impostor(es): <strong>' + escapeHtml(myRole.partnerNames.join(', ')) + '</strong></div>' : '') +
+              '</div>'
+            : '<div class="impostor-role-card is-citizen">' +
+                '<div class="turn-spotlight-eyebrow">Palavra Secreta</div>' +
+                '<div class="sintonia-question" style="color:var(--emerald);font-size:1.4rem;">' + escapeHtml(myRole.word) + '</div>' +
+                '<div class="milestone-note">Categoria: <strong>' + escapeHtml(myRole.category) + '</strong></div>' +
+              '</div>') +
+          '<button id="p-imp-peek" class="btn btn-sm btn-ghost" type="button" style="width:100%;margin-top:8px;">' + ic('eye-off', 14) + ' Esconder Papel</button>';
+
+      var voteHtml = '';
+      if (g.phase === 'voting' && Array.isArray(g.players)) {
+        var myVote = state.sentByRound[rKey];
+        voteHtml = (
+          '<div style="margin-top:14px;border-top:1px solid var(--border-subtle);padding-top:12px;">' +
+            '<div class="turn-spotlight-eyebrow" style="margin-bottom:8px;">Vote em quem você acha que é Impostor:</div>' +
+            '<div class="player-vote-grid">' +
+              g.players.map(function (p) {
+                var picked = myVote && myVote.value === p.key;
+                return '<button class="btn ' + (picked ? 'btn-gold' : 'btn-ghost') + '" type="button" data-imp-vote="' + escapeHtml(p.key) + '">' + escapeHtml(p.name) + '</button>';
+              }).join('') +
+            '</div>' +
+          '</div>'
+        );
+      }
+
+      return (
+        '<div class="player-card" style="text-align:center;">' +
+          '<div class="turn-spotlight-eyebrow">O Impostor • ' + escapeHtml(g.modeLabel || '') + '</div>' +
+          (g.starterName ? '<p class="game-desc" style="margin-bottom:10px;">Começa falando: <strong>' + escapeHtml(g.starterName) + '</strong></p>' : '') +
+          roleHtml +
+          voteHtml +
+        '</div>'
+      );
+    }
+
+    // 12. OUTROS JOGOS (ESPECTADOR AO VIVO)
     return (
       '<div class="player-card" style="text-align:center;">' +
         '<div class="turn-spotlight-eyebrow">Jogando agora na TV</div>' +
@@ -743,6 +934,72 @@
     if (cupClr) cupClr.addEventListener('click', function () { sendAction('cup_clear', {}, state.activeGame.roundKey || 'cm'); });
     var cupSub = document.getElementById('p-cup-submit');
     if (cupSub) cupSub.addEventListener('click', function () { sendAction('cup_submit', {}, state.activeGame.roundKey || 'cm'); });
+
+    var bzBtn = document.getElementById('p-buzzer-btn');
+    if (bzBtn) {
+      bzBtn.addEventListener('click', function () {
+        var g = state.activeGame;
+        sendAction('buzzer_press', { at: Date.now() }, g.roundKey || 'bz', Date.now());
+      });
+    }
+
+    app.querySelectorAll('[data-stop-cat]').forEach(function (inp) {
+      inp.addEventListener('input', function () {
+        var g = state.activeGame;
+        var sKey = g.roundKey || 'stop';
+        var idx = Number(this.getAttribute('data-stop-cat'));
+        if (!state.stopDrafts[sKey]) state.stopDrafts[sKey] = [];
+        state.stopDrafts[sKey][idx] = this.value;
+        var filled = state.stopDrafts[sKey].filter(function (v) { return String(v || '').trim().length > 0; }).length;
+        var stEl = document.getElementById('p-stop-status');
+        if (stEl) stEl.textContent = filled + ' / ' + ((g.categories && g.categories.length) || 10) + ' preenchidas';
+        var shoutBtn = document.getElementById('p-stop-shout');
+        if (shoutBtn) {
+          shoutBtn.disabled = filled < 6;
+          shoutBtn.style.opacity = filled < 6 ? '0.5' : '1';
+          shoutBtn.textContent = 'GRITAR STOP! (' + filled + '/6+)';
+        }
+      });
+    });
+
+    var stopSend = document.getElementById('p-stop-send');
+    if (stopSend) {
+      stopSend.addEventListener('click', function () {
+        var g = state.activeGame;
+        var sKey = g.roundKey || 'stop';
+        var arr = state.stopDrafts[sKey] || [];
+        state.stopAutoSent[sKey] = true;
+        sendAction('stop_submit', { answers: arr, shoutedStop: false }, sKey, Date.now());
+      });
+    }
+
+    var stopShout = document.getElementById('p-stop-shout');
+    if (stopShout) {
+      stopShout.addEventListener('click', function () {
+        var g = state.activeGame;
+        var sKey = g.roundKey || 'stop';
+        var arr = state.stopDrafts[sKey] || [];
+        state.stopAutoSent[sKey] = true;
+        sendAction('stop_submit', { answers: arr, shoutedStop: true }, sKey, Date.now());
+      });
+    }
+
+    var impPeekBtn = document.getElementById('p-imp-peek');
+    if (impPeekBtn) {
+      impPeekBtn.addEventListener('click', function () {
+        var rKey = state.activeGame.roundKey || 'imp';
+        state.impostorPeek[rKey] = !state.impostorPeek[rKey];
+        render();
+      });
+    }
+
+    app.querySelectorAll('[data-imp-vote]').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        var rKey = state.activeGame.roundKey || 'imp';
+        var targetKey = this.getAttribute('data-imp-vote');
+        sendAction('impostor_vote', { targetKey: targetKey }, rKey, targetKey);
+      });
+    });
   }
 
   function render() {
@@ -758,12 +1015,35 @@
 
     if (switchBtn) switchBtn.classList.remove('hidden');
 
+    // Não sobrescreve os inputs enquanto o jogador digita no Stop/Adedonha na mesma rodada
+    if (state.activeGame && state.activeGame.type === 'stop-tv' && state.activeGame.phase === 'playing') {
+      var existingStop = app.querySelector('[data-stop-form="' + state.activeGame.roundKey + '"]');
+      if (existingStop) {
+        return;
+      }
+    }
+
+    if (state.stopClockTimer) {
+      clearInterval(state.stopClockTimer);
+      state.stopClockTimer = null;
+    }
+
     // Preserva o foco no input da Grande Final enquanto o timer atualiza
     var activeEl = document.activeElement;
     var wasTypingFinal = activeEl && activeEl.id === 'p-final-input';
 
     app.innerHTML = renderIdentityStrip() + renderActiveGameCard(state.activeGame) + renderStandingsCard();
     bindActiveGameEvents(app);
+
+    if (state.activeGame && state.activeGame.type === 'stop-tv' && state.activeGame.phase === 'playing' && state.activeGame.startedAt) {
+      state.stopClockTimer = setInterval(function () {
+        var el = document.getElementById('p-stop-clock');
+        if (!el) return;
+        var elapsed = Math.floor((Date.now() - state.activeGame.startedAt) / 1000);
+        var rem = Math.max(0, (Number(state.activeGame.durationSec) || 90) - elapsed);
+        el.textContent = rem + 's';
+      }, 400);
+    }
 
     if (wasTypingFinal) {
       var inp = document.getElementById('p-final-input');

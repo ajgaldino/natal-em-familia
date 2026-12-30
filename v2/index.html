@@ -42,6 +42,8 @@
         <button id="btn-toggle-snow" class="btn btn-ghost" type="button"><span class="ui-icon" style="width:15px;height:15px;"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 3-1.9 5.8a2 2 0 0 1-1.3 1.3L3 12l5.8 1.9a2 2 0 0 1 1.3 1.3L12 21l1.9-5.8a2 2 0 0 1 1.3-1.3L21 12l-5.8-1.9a2 2 0 0 1-1.3-1.3Z"/></svg></span> Partículas: Off</button>
         <button id="btn-toggle-theme" class="btn btn-ghost" type="button"><span class="ui-icon" style="width:15px;height:15px;"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg></span> Modo Escuro</button>
         <button id="btn-tv-fullscreen" class="btn" type="button"><span class="ui-icon" style="width:15px;height:15px;"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="7" width="20" height="13" rx="2"/><polyline points="17 2 12 7 7 2"/></svg></span> Modo TV</button>
+        <button id="btn-countdown" class="btn" type="button"><span class="ui-icon" style="width:15px;height:15px;"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><polyline points="12 7 12 12 15.5 14"/></svg></span> Virada 00:00</button>
+        <button id="btn-soundboard" class="btn" type="button"><span class="ui-icon" style="width:15px;height:15px;"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/></svg></span> Mesa de Som</button>
         <button id="btn-edit-couples" class="btn" type="button"><span class="ui-icon" style="width:15px;height:15px;"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg></span> Equipes</button>
         <button id="btn-champion" class="btn btn-gold" type="button"><span class="ui-icon" style="width:15px;height:15px;"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"/><path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"/><path d="M4 22h16"/><path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22"/><path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22"/><path d="M18 2H6v7a6 6 0 0 0 12 0V2Z"/></svg></span> Pódio Final</button>
       </div>
@@ -330,6 +332,46 @@
     </div>
   </div>
 
+  <!-- Modal: Contagem Regressiva da Virada -->
+  <div id="modal-countdown" class="modal-overlay" role="dialog" aria-modal="true" aria-labelledby="countdown-modal-title">
+    <div class="modal-card modal-tv countdown-modal-card">
+      <canvas id="countdown-fireworks-canvas" class="countdown-fireworks-canvas"></canvas>
+      <div class="modal-head" style="position:relative;z-index:2;">
+        <div>
+          <h3 id="countdown-modal-title">Contagem Regressiva da Virada</h3>
+          <p id="cd-status" class="milestone-note">Sincronizado com o relógio do aparelho e com os celulares.</p>
+        </div>
+        <button class="modal-close" type="button" data-close-modal aria-label="Fechar">✕</button>
+      </div>
+      <div class="countdown-stage">
+        <div class="countdown-controls-row">
+          <button type="button" class="btn btn-sm btn-gold" data-cd-mode="midnight">Meia-Noite (00:00)</button>
+          <button type="button" class="btn btn-sm btn-ghost" data-cd-mode="custom">Horário Custom</button>
+          <input type="time" id="cd-custom-time" class="form-control hidden" value="00:00" style="width:auto;padding:4px 8px;" />
+          <button type="button" class="btn btn-sm btn-ghost" data-cd-mode="test">Teste (15s)</button>
+        </div>
+        <div id="cd-year-badge" class="cd-year-badge">2026 → 2027</div>
+        <div id="cd-clock" class="cd-clock">00:00:00</div>
+        <div class="countdown-controls-row" style="margin-top:16px;">
+          <button type="button" id="cd-fullscreen-btn" class="btn btn-sm">Tela Cheia</button>
+          <button type="button" id="cd-celebrate-btn" class="btn btn-sm btn-gold">Testar Fogos &amp; Som</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Barra Flutuante: Mesa de Som do Apresentador -->
+  <div id="soundboard-dock" class="soundboard-dock hidden" aria-label="Mesa de Som do Apresentador">
+    <span class="soundboard-label">Mesa de Som:</span>
+    <button type="button" class="btn btn-sm sfx-btn" data-sfx="drumroll">Tambores</button>
+    <button type="button" class="btn btn-sm sfx-btn" data-sfx="applause">Aplausos</button>
+    <button type="button" class="btn btn-sm sfx-btn" data-sfx="win">Acertou!</button>
+    <button type="button" class="btn btn-sm sfx-btn" data-sfx="buzzer">Errou!</button>
+    <button type="button" class="btn btn-sm sfx-btn" data-sfx="suspense">Suspense</button>
+    <button type="button" class="btn btn-sm sfx-btn" data-sfx="airhorn">Buzina Festa</button>
+    <button type="button" id="btn-close-soundboard" class="btn btn-sm btn-ghost" aria-label="Fechar Mesa de Som">✕</button>
+  </div>
+
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
   <script src="supabase-config.js"></script>
   <script src="icons.js"></script>
@@ -339,5 +381,7 @@
   <script src="app.js"></script>
   <script src="cup-memory.js"></script>
   <script src="tv-games.js"></script>
+  <script src="party-extras.js"></script>
+  <script src="party-games.js"></script>
 </body>
 </html>
