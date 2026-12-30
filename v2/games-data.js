@@ -1,8 +1,8 @@
 window.NATAL_DEFAULTS = {
   couples: [
-    { id: 'casal-1', name: 'Casal 1', emoji: 'crown', color: '#f5c451' },
-    { id: 'casal-2', name: 'Casal 2', emoji: 'star', color: '#38bdf8' },
-    { id: 'casal-3', name: 'Casal 3', emoji: 'flame', color: '#fb7185' }
+    { id: 'casal-1', name: 'Casal 1', emoji: 'gamepad', color: '#f5c451' },
+    { id: 'casal-2', name: 'Casal 2', emoji: 'invader', color: '#38bdf8' },
+    { id: 'casal-3', name: 'Casal 3', emoji: 'star', color: '#fb7185' }
   ],
   milestones: [
     {

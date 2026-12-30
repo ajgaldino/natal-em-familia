@@ -9,130 +9,340 @@
       .replace(/"/g, '&quot;');
   }
 
-  var PATHS = {
-    tv: '<rect x="2" y="7" width="20" height="13" rx="2"/><polyline points="17 2 12 7 7 2"/>',
-    trophy: '<path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"/><path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"/><path d="M4 22h16"/><path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22"/><path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22"/><path d="M18 2H6v7a6 6 0 0 0 12 0V2Z"/>',
-    crown: '<path d="m2 17 3-9 5 4 2-6 2 6 5-4 3 9Z"/><path d="M2 20h20"/>',
-    award: '<circle cx="12" cy="8" r="6"/><path d="M15.477 12.89 17 22l-5-3-5 3 1.523-9.11"/>',
-    timer: '<line x1="10" y1="2" x2="14" y2="2"/><line x1="12" y1="14" x2="15" y2="11"/><circle cx="12" cy="14" r="8"/>',
-    clock: '<circle cx="12" cy="12" r="9"/><polyline points="12 7 12 12 15.5 14"/>',
-    play: '<polygon points="6 4 20 12 6 20 6 4"/>',
-    pause: '<rect x="6" y="4" width="4" height="16" rx="1"/><rect x="14" y="4" width="4" height="16" rx="1"/>',
-    stop: '<rect x="5" y="5" width="14" height="14" rx="2"/>',
-    'rotate-ccw': '<path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/>',
-    eye: '<path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/>',
-    'eye-off': '<path d="M9.88 9.88a3 3 0 1 0 4.24 4.24"/><path d="M10.73 5.08A10.43 10.43 0 0 1 12 5c7 0 10 7 10 7a13.16 13.16 0 0 1-1.67 2.68"/><path d="M6.61 6.61A13.526 13.526 0 0 0 2 12s3 7 10 7a9.74 9.74 0 0 0 5.39-1.61"/><line x1="2" y1="2" x2="22" y2="22"/>',
-    check: '<polyline points="20 6 9 17 4 12"/>',
-    'check-circle': '<circle cx="12" cy="12" r="9"/><path d="m9 12 2 2 4-4"/>',
-    'x-circle': '<circle cx="12" cy="12" r="9"/><path d="m15 9-6 6"/><path d="m9 9 6 6"/>',
-    edit: '<path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 1 1 3 3L7 19l-4 1 1-4Z"/>',
-    trash: '<path d="M3 6h18"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/>',
-    'book-open': '<path d="M2 4h6a4 4 0 0 1 4 4v12a3 3 0 0 0-3-3H2Z"/><path d="M22 4h-6a4 4 0 0 0-4 4v12a3 3 0 0 1 3-3h7Z"/>',
-    sparkles: '<path d="m12 3-1.9 5.8a2 2 0 0 1-1.3 1.3L3 12l5.8 1.9a2 2 0 0 1 1.3 1.3L12 21l1.9-5.8a2 2 0 0 1 1.3-1.3L21 12l-5.8-1.9a2 2 0 0 1-1.3-1.3Z"/>',
-    moon: '<path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/>',
-    sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/>',
-    users: '<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/>',
-    user: '<path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/>',
-    save: '<path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2Z"/><polyline points="17 21 17 13 7 13 7 21"/><polyline points="7 3 7 8 15 8"/>',
-    'external-link': '<path d="M15 3h6v6"/><path d="M10 14 21 3"/><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/>',
-    'arrow-right': '<path d="M5 12h14"/><path d="m12 5 7 7-7 7"/>',
-    'arrow-left': '<path d="M19 12H5"/><path d="m12 19-7-7 7-7"/>',
-    'skip-forward': '<polygon points="5 4 15 12 5 20 5 4"/><line x1="19" y1="5" x2="19" y2="19"/>',
-    bell: '<path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/>',
-    shuffle: '<polyline points="16 3 21 3 21 8"/><line x1="4" y1="20" x2="21" y2="3"/><polyline points="21 16 21 21 16 21"/><line x1="15" y1="15" x2="21" y2="21"/><line x1="4" y1="4" x2="9" y2="9"/>',
-    swords: '<polyline points="14.5 17.5 3 6 3 3 6 3 17.5 14.5"/><line x1="13" y1="19" x2="19" y2="13"/><line x1="16" y1="16" x2="20" y2="20"/><line x1="19" y1="21" x2="21" y2="19"/><polyline points="14.5 6.5 18 3 21 3 21 6 17.5 9.5"/><line x1="5" y1="14" x2="9" y2="18"/><line x1="7" y1="17" x2="4" y2="20"/>',
-    target: '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1.5"/>',
-    palette: '<circle cx="13.5" cy="6.5" r="0.8"/><circle cx="17.5" cy="10.5" r="0.8"/><circle cx="8.5" cy="7.5" r="0.8"/><circle cx="6.5" cy="12.5" r="0.8"/><path d="M12 2C6.5 2 2 6.5 2 12s4.5 10 10 10c.9 0 1.6-.7 1.6-1.6 0-.4-.2-.8-.4-1.1-.3-.3-.4-.7-.4-1.1 0-.9.7-1.6 1.6-1.6H16c3.3 0 6-2.7 6-6 0-4.9-4.5-8.6-10-8.6Z"/>',
-    layers: '<polygon points="12 2 2 7 12 12 22 7 12 2"/><polyline points="2 17 12 22 22 17"/><polyline points="2 12 12 17 22 12"/>',
-    zap: '<polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/>',
-    film: '<rect x="2" y="2" width="20" height="20" rx="2"/><line x1="7" y1="2" x2="7" y2="22"/><line x1="17" y1="2" x2="17" y2="22"/><line x1="2" y1="12" x2="22" y2="12"/><line x1="2" y1="7" x2="7" y2="7"/><line x1="2" y1="17" x2="7" y2="17"/><line x1="17" y1="17" x2="22" y2="17"/><line x1="17" y1="7" x2="22" y2="7"/>',
-    disc: '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="2.5"/><path d="M12 3v3"/><path d="M12 18v3"/><path d="M3 12h3"/><path d="M18 12h3"/>',
-    heart: '<path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z"/>',
-    utensils: '<path d="M3 2v7c0 1.1.9 2 2 2h4a2 2 0 0 0 2-2V2"/><path d="M7 2v20"/><path d="M21 15V2v0a5 5 0 0 0-5 5v6c0 1.1.9 2 2 2h3Zm0 0v7"/>',
-    gift: '<rect x="3" y="8" width="18" height="4" rx="1"/><path d="M12 8v13"/><path d="M19 12v7a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2v-7"/><path d="M7.5 8a2.5 2.5 0 0 1 0-5A4.8 8 0 0 1 12 8a4.8 8 0 0 1 4.5-5 2.5 2.5 0 0 1 0 5"/>',
-    wine: '<path d="M8 22h8"/><path d="M12 15v7"/><path d="M7 3h10l1 6a6 6 0 0 1-12 0Z"/>',
-    scale: '<path d="m16 16 3-8 3 8c-.87.65-1.92 1-3 1s-2.13-.35-3-1Z"/><path d="m2 16 3-8 3 8c-.87.65-1.92 1-3 1s-2.13-.35-3-1Z"/><path d="M7 21h10"/><path d="M12 3v18"/><path d="M3 7h2c2 0 5-1 7-2 2 1 5 2 7 2h2"/>',
-    hand: '<path d="M18 11V6a2 2 0 0 0-4 0v4"/><path d="M14 10V4a2 2 0 0 0-4 0v6"/><path d="M10 10.5V6a2 2 0 0 0-4 0v8"/><path d="M18 8a2 2 0 1 1 4 0v6a8 8 0 0 1-8 8h-2c-2.8 0-4.5-.86-5.99-2.34l-3.6-3.6a2 2 0 0 1 2.83-2.82L7 15"/>',
-    megaphone: '<path d="m3 11 18-5v12L3 14v-3Z"/><path d="M11.6 16.8a3 3 0 1 1-5.8-1.6"/>',
-    pen: '<path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/>',
-    undo: '<path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 5.5 5.5v0a5.5 5.5 0 0 1-5.5 5.5H11"/>',
-    ban: '<circle cx="12" cy="12" r="9"/><path d="m4.9 4.9 14.2 14.2"/>',
-    plus: '<path d="M12 5v14"/><path d="M5 12h14"/>',
-    flame: '<path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.072-2.143-.224-4.054 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.153.433-2.294 1-3a2.5 2.5 0 0 0 2.5 2.5Z"/>',
-    theater: '<path d="M2 10s3-3 3-8"/><path d="M22 10s-3-3-3-8"/><path d="M10 2c0 4.4-3.6 8-8 8"/><path d="M14 2c0 4.4 3.6 8 8 8"/><path d="M2 10s2 2 2 5"/><path d="M22 10s-2 2-2 5"/><path d="M8 15h8"/><path d="M2 22v-1a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v1"/><path d="M14 22v-1a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v1"/>',
-    eraser: '<path d="m7 21-4.3-4.3c-1-1-1-2.5 0-3.4l9.6-9.6c1-1 2.5-1 3.4 0l5.6 5.6c1 1 1 2.5 0 3.4L13 21"/><path d="M22 21H7"/><path d="m5 11 9 9"/>',
-    circle: '<circle cx="12" cy="12" r="9"/>',
-    male: '<circle cx="10" cy="14" r="5"/><path d="M19 5l-5.4 5.4"/><path d="M15 5h4v4"/>',
-    female: '<circle cx="12" cy="9" r="5"/><path d="M12 14v7"/><path d="M9 18h6"/>',
-    cards: '<rect x="6" y="4" width="12" height="16" rx="2"/><path d="M3 7v11a2 2 0 0 0 2 2h9"/>',
-    cup: '<path d="M6 4h12l-1.5 15a2 2 0 0 1-2 1.8H9.5a2 2 0 0 1-2-1.8Z"/><path d="M5 4h14"/>',
-    volume: '<polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/>',
-    spy: '<path d="M2 11h20"/><path d="M5 11l2-6h10l2 6"/><circle cx="8.5" cy="16.5" r="2.5"/><circle cx="15.5" cy="16.5" r="2.5"/><path d="M11 16.5h2"/>',
-    list: '<line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/><line x1="3" y1="6" x2="3.01" y2="6"/><line x1="3" y1="12" x2="3.01" y2="12"/><line x1="3" y1="18" x2="3.01" y2="18"/>',
-    bomb: '<circle cx="11" cy="14" r="7"/><path d="M16 9l3-3"/><path d="M19 3v2"/><path d="M21 5h-2"/><path d="M15 5l1 1"/>',
-    mic: '<rect x="9" y="2" width="6" height="11" rx="3"/><path d="M5 10a7 7 0 0 0 14 0"/><line x1="12" y1="17" x2="12" y2="21"/><line x1="8" y1="21" x2="16" y2="21"/>',
-    grid: '<rect x="3" y="3" width="18" height="18" rx="2"/><line x1="9" y1="3" x2="9" y2="21"/><line x1="15" y1="3" x2="15" y2="21"/><line x1="3" y1="9" x2="21" y2="9"/><line x1="3" y1="15" x2="21" y2="15"/>',
-    gavel: '<path d="m14 13-7.5 7.5c-.83.83-2.17.83-3 0 0 0 0 0 0 0a2.12 2.12 0 0 1 0-3L11 10"/><path d="m16 16 6-6"/><path d="m8 8 6-6"/><path d="m9 7 8 8"/><path d="m21 11-8-8"/>',
-    brush: '<path d="m9.06 11.9 8.07-8.06a2.85 2.85 0 1 1 4.03 4.03l-8.06 8.08"/><path d="M7.07 14.94c-1.66 0-3 1.35-3 3.02 0 1.33-2.5 1.52-2 2.02 1.08 1.1 2.49 2.02 4 2.02 2.2 0 4-1.8 4-4.04a3.01 3.01 0 0 0-3-3.02z"/>',
+  // Grade 12x12 Pixel-Art (shape-rendering="crispEdges")
+  var PIXEL_ICONS = {
+    // Emblemas & Sprites Arcade Coloridos
+    gamepad:
+      '<rect x="2" y="3" width="8" height="6" fill="#1e293b"/>' +
+      '<rect x="1" y="4" width="10" height="5" fill="#1e293b"/>' +
+      '<rect x="2" y="4" width="8" height="4" fill="#334155"/>' +
+      '<rect x="3" y="4" width="1" height="3" fill="#facc15"/>' +
+      '<rect x="2" y="5" width="3" height="1" fill="#facc15"/>' +
+      '<rect x="8" y="4" width="1" height="1" fill="#ff3b6b"/>' +
+      '<rect x="9" y="5" width="1" height="1" fill="#06b6d4"/>' +
+      '<rect x="7" y="5" width="1" height="1" fill="#10b981"/>' +
+      '<rect x="8" y="6" width="1" height="1" fill="#facc15"/>',
 
-    // Christian Emblems
-    angel: '<ellipse cx="12" cy="4.2" rx="4.2" ry="1.3"/><circle cx="12" cy="9.2" r="2.6"/><path d="M12 12c-3.5 0-6 2.5-6 6.5h12c0-4-2.5-6.5-6-6.5Z"/><path d="M7 13.5C3.8 11.5 2.5 8 4 6.5c1.5 1 3 3.2 4 5.5"/><path d="M17 13.5c3.2-2 4.5-5.5 3-7-1.5 1-3 3.2-4 5.5"/>',
-    star: '<path d="M12 2v20"/><path d="M2 12h20"/><path d="m5.5 5.5 13 13"/><path d="m18.5 5.5-13 13"/><circle cx="12" cy="12" r="2.5"/>',
-    dove: '<path d="M16 7h.01"/><path d="M3.4 18H12a8 8 0 0 0 8-8V7a4 4 0 0 0-7.28-2.3L2 20"/><path d="m20 7 2 .5-2 .5"/><path d="M10 18v3"/><path d="M14 17.75V21"/><path d="M7 18a6 6 0 0 0 3.84-10.61"/>',
-    cross: '<path d="M12 2v20"/><path d="M6 8h12"/>',
-    candle: '<path d="M12 2c1.2 1.6 1.8 2.8 1.8 3.8a1.8 1.8 0 1 1-3.6 0c0-1 .6-2.2 1.8-3.8Z"/><rect x="8.5" y="10" width="7" height="11" rx="1"/><path d="M6 21h12"/>',
-    bible: '<path d="M2 4h6a4 4 0 0 1 4 4v12a3 3 0 0 0-3-3H2Z"/><path d="M22 4h-6a4 4 0 0 0-4 4v12a3 3 0 0 1 3-3h7Z"/><path d="M6 9h2"/><path d="M16 9h2"/>',
-    lamb: '<path d="M7 15a4 4 0 0 1-1.5-7.7A4.2 4.2 0 0 1 12 4.5a4.2 4.2 0 0 1 6.5 2.8A4 4 0 0 1 17 15Z"/><circle cx="17.5" cy="11.5" r="2.2"/><path d="M9 15v5"/><path d="M15 15v5"/>',
-    church: '<path d="M12 2v4"/><path d="M10 4h4"/><path d="m6 11 6-5 6 5"/><path d="M6 11v10h12V11"/><path d="M10 21v-5a2 2 0 0 1 4 0v5"/>'
+    invader:
+      '<rect x="2" y="1" width="1" height="1" fill="#10b981"/><rect x="9" y="1" width="1" height="1" fill="#10b981"/>' +
+      '<rect x="3" y="2" width="1" height="1" fill="#10b981"/><rect x="8" y="2" width="1" height="1" fill="#10b981"/>' +
+      '<rect x="2" y="3" width="8" height="1" fill="#10b981"/>' +
+      '<rect x="1" y="4" width="2" height="1" fill="#10b981"/><rect x="4" y="4" width="4" height="1" fill="#10b981"/><rect x="9" y="4" width="2" height="1" fill="#10b981"/>' +
+      '<rect x="3" y="4" width="1" height="1" fill="#171a2b"/><rect x="8" y="4" width="1" height="1" fill="#171a2b"/>' +
+      '<rect x="1" y="5" width="10" height="2" fill="#10b981"/>' +
+      '<rect x="1" y="7" width="1" height="2" fill="#10b981"/><rect x="3" y="7" width="6" height="1" fill="#10b981"/><rect x="10" y="7" width="1" height="2" fill="#10b981"/>' +
+      '<rect x="3" y="8" width="1" height="1" fill="#10b981"/><rect x="8" y="8" width="1" height="1" fill="#10b981"/>' +
+      '<rect x="4" y="9" width="2" height="1" fill="#10b981"/><rect x="6" y="9" width="2" height="1" fill="#10b981"/>',
+
+    ghost:
+      '<rect x="3" y="1" width="6" height="1" fill="#ff3b6b"/>' +
+      '<rect x="2" y="2" width="8" height="7" fill="#ff3b6b"/>' +
+      '<rect x="3" y="4" width="2" height="2" fill="#ffffff"/><rect x="7" y="4" width="2" height="2" fill="#ffffff"/>' +
+      '<rect x="4" y="5" width="1" height="1" fill="#171a2b"/><rect x="8" y="5" width="1" height="1" fill="#171a2b"/>' +
+      '<rect x="2" y="9" width="2" height="2" fill="#ff3b6b"/><rect x="5" y="9" width="2" height="2" fill="#ff3b6b"/><rect x="8" y="9" width="2" height="2" fill="#ff3b6b"/>',
+
+    mushroom:
+      '<rect x="3" y="1" width="6" height="1" fill="#ef4444"/>' +
+      '<rect x="2" y="2" width="8" height="2" fill="#ef4444"/>' +
+      '<rect x="1" y="4" width="10" height="3" fill="#ef4444"/>' +
+      '<rect x="3" y="2" width="2" height="2" fill="#ffffff"/><rect x="7" y="3" width="2" height="2" fill="#ffffff"/><rect x="5" y="5" width="2" height="1" fill="#ffffff"/>' +
+      '<rect x="3" y="7" width="6" height="3" fill="#fef3c7"/>' +
+      '<rect x="4" y="8" width="1" height="1" fill="#171a2b"/><rect x="7" y="8" width="1" height="1" fill="#171a2b"/>' +
+      '<rect x="4" y="10" width="4" height="1" fill="#f59e0b"/>',
+
+    trophy:
+      '<rect x="2" y="1" width="8" height="5" fill="#f59e0b"/>' +
+      '<rect x="3" y="2" width="6" height="3" fill="#fde047"/>' +
+      '<rect x="1" y="2" width="1" height="3" fill="#f59e0b"/><rect x="10" y="2" width="1" height="3" fill="#f59e0b"/>' +
+      '<rect x="4" y="6" width="4" height="1" fill="#f59e0b"/>' +
+      '<rect x="5" y="7" width="2" height="2" fill="#f59e0b"/>' +
+      '<rect x="3" y="9" width="6" height="2" fill="#1e293b"/>' +
+      '<rect x="4" y="9" width="4" height="1" fill="#fde047"/>',
+
+    crown:
+      '<rect x="1" y="3" width="1" height="5" fill="#f59e0b"/><rect x="5" y="2" width="2" height="6" fill="#f59e0b"/><rect x="10" y="3" width="1" height="5" fill="#f59e0b"/>' +
+      '<rect x="3" y="5" width="2" height="3" fill="#fde047"/><rect x="7" y="5" width="2" height="3" fill="#fde047"/>' +
+      '<rect x="1" y="8" width="10" height="2" fill="#f59e0b"/>' +
+      '<rect x="2" y="8" width="1" height="1" fill="#ff3b6b"/><rect x="5" y="8" width="2" height="1" fill="#06b6d4"/><rect x="9" y="8" width="1" height="1" fill="#10b981"/>',
+
+    star:
+      '<rect x="5" y="1" width="2" height="2" fill="#facc15"/>' +
+      '<rect x="4" y="3" width="4" height="1" fill="#facc15"/>' +
+      '<rect x="1" y="4" width="10" height="2" fill="#facc15"/>' +
+      '<rect x="2" y="6" width="8" height="2" fill="#fde047"/>' +
+      '<rect x="4" y="5" width="1" height="2" fill="#171a2b"/><rect x="7" y="5" width="1" height="2" fill="#171a2b"/>' +
+      '<rect x="2" y="8" width="3" height="2" fill="#facc15"/><rect x="7" y="8" width="3" height="2" fill="#facc15"/>' +
+      '<rect x="1" y="10" width="2" height="1" fill="#f59e0b"/><rect x="9" y="10" width="2" height="1" fill="#f59e0b"/>',
+
+    coin:
+      '<rect x="4" y="1" width="4" height="10" fill="#f59e0b"/>' +
+      '<rect x="3" y="2" width="6" height="8" fill="#f59e0b"/>' +
+      '<rect x="2" y="3" width="8" height="6" fill="#fde047"/>' +
+      '<rect x="5" y="3" width="2" height="6" fill="#f59e0b"/>',
+
+    heart:
+      '<rect x="2" y="2" width="3" height="2" fill="#ef4444"/><rect x="7" y="2" width="3" height="2" fill="#ef4444"/>' +
+      '<rect x="1" y="3" width="10" height="3" fill="#ef4444"/>' +
+      '<rect x="2" y="3" width="2" height="1" fill="#fca5a5"/>' +
+      '<rect x="2" y="6" width="8" height="2" fill="#ef4444"/>' +
+      '<rect x="3" y="8" width="6" height="1" fill="#ef4444"/>' +
+      '<rect x="5" y="9" width="2" height="2" fill="#ef4444"/>',
+
+    sword:
+      '<rect x="9" y="1" width="2" height="2" fill="#38bdf8"/>' +
+      '<rect x="7" y="3" width="2" height="2" fill="#38bdf8"/>' +
+      '<rect x="5" y="5" width="2" height="2" fill="#bae6fd"/>' +
+      '<rect x="3" y="6" width="3" height="3" fill="#f59e0b"/>' +
+      '<rect x="1" y="9" width="2" height="2" fill="#92400e"/>',
+
+    rocket:
+      '<rect x="5" y="1" width="2" height="2" fill="#ef4444"/>' +
+      '<rect x="4" y="3" width="4" height="5" fill="#f8fafc"/>' +
+      '<rect x="5" y="4" width="2" height="2" fill="#38bdf8"/>' +
+      '<rect x="2" y="6" width="2" height="3" fill="#ef4444"/><rect x="8" y="6" width="2" height="3" fill="#ef4444"/>' +
+      '<rect x="4" y="8" width="4" height="1" fill="#64748b"/>' +
+      '<rect x="5" y="9" width="2" height="2" fill="#facc15"/>',
+
+    diamond:
+      '<rect x="3" y="2" width="6" height="2" fill="#06b6d4"/>' +
+      '<rect x="1" y="4" width="10" height="2" fill="#22d3ee"/>' +
+      '<rect x="4" y="4" width="4" height="2" fill="#cffafe"/>' +
+      '<rect x="2" y="6" width="8" height="2" fill="#06b6d4"/>' +
+      '<rect x="4" y="8" width="4" height="2" fill="#0891b2"/>' +
+      '<rect x="5" y="10" width="2" height="1" fill="#0e7490"/>',
+
+    flame:
+      '<rect x="5" y="1" width="2" height="2" fill="#facc15"/>' +
+      '<rect x="4" y="3" width="4" height="2" fill="#fb923c"/>' +
+      '<rect x="3" y="5" width="6" height="4" fill="#ef4444"/>' +
+      '<rect x="5" y="6" width="2" height="3" fill="#fde047"/>' +
+      '<rect x="4" y="9" width="4" height="2" fill="#ef4444"/>',
+
+    zap:
+      '<rect x="6" y="1" width="3" height="2" fill="#facc15"/>' +
+      '<rect x="4" y="3" width="3" height="2" fill="#facc15"/>' +
+      '<rect x="2" y="5" width="8" height="2" fill="#fde047"/>' +
+      '<rect x="5" y="7" width="3" height="2" fill="#facc15"/>' +
+      '<rect x="3" y="9" width="3" height="2" fill="#f59e0b"/>',
+
+    bomb:
+      '<rect x="8" y="1" width="2" height="1" fill="#facc15"/><rect x="7" y="2" width="1" height="2" fill="#fb923c"/>' +
+      '<rect x="4" y="3" width="4" height="1" fill="#1e293b"/>' +
+      '<rect x="2" y="4" width="7" height="6" fill="#1e293b"/>' +
+      '<rect x="3" y="5" width="2" height="2" fill="#64748b"/>' +
+      '<rect x="3" y="10" width="5" height="1" fill="#1e293b"/>',
+
+    cup:
+      '<rect x="2" y="2" width="8" height="2" fill="#f8fafc"/>' +
+      '<rect x="3" y="4" width="6" height="6" fill="#ef4444"/>' +
+      '<rect x="4" y="5" width="1" height="4" fill="#fca5a5"/>' +
+      '<rect x="4" y="10" width="4" height="1" fill="#b91c1c"/>',
+
+    cards:
+      '<rect x="2" y="2" width="6" height="8" fill="#ef4444"/>' +
+      '<rect x="4" y="3" width="6" height="8" fill="#facc15"/>' +
+      '<rect x="5" y="5" width="4" height="4" fill="#ffffff"/>' +
+      '<rect x="6" y="6" width="2" height="2" fill="#ef4444"/>',
+
+    disc:
+      '<rect x="3" y="1" width="6" height="2" fill="#ef4444"/>' +
+      '<rect x="1" y="3" width="5" height="6" fill="#2563eb"/>' +
+      '<rect x="6" y="3" width="5" height="6" fill="#10b981"/>' +
+      '<rect x="3" y="9" width="6" height="2" fill="#facc15"/>' +
+      '<rect x="5" y="5" width="2" height="2" fill="#ffffff"/>',
+
+    spy:
+      '<rect x="3" y="2" width="6" height="3" fill="#1e293b"/>' +
+      '<rect x="1" y="5" width="10" height="1" fill="#0f172a"/>' +
+      '<rect x="2" y="7" width="3" height="3" fill="#38bdf8"/><rect x="7" y="7" width="3" height="3" fill="#38bdf8"/>' +
+      '<rect x="5" y="8" width="2" height="1" fill="#1e293b"/>',
+
+    award:
+      '<rect x="3" y="1" width="6" height="6" fill="#facc15"/>' +
+      '<rect x="4" y="2" width="4" height="4" fill="#fde047"/>' +
+      '<rect x="4" y="7" width="1" height="4" fill="#ef4444"/><rect x="7" y="7" width="1" height="4" fill="#ef4444"/>',
+
+    gift:
+      '<rect x="2" y="2" width="8" height="8" fill="#f59e0b"/>' +
+      '<rect x="3" y="3" width="6" height="6" fill="#facc15"/>' +
+      '<rect x="5" y="4" width="2" height="1" fill="#171a2b"/><rect x="6" y="5" width="1" height="1" fill="#171a2b"/><rect x="5" y="6" width="1" height="1" fill="#171a2b"/><rect x="5" y="8" width="1" height="1" fill="#171a2b"/>',
+
+    // Ícones de Controle / Interface em Pixel-Art (currentColor)
+    tv:
+      '<rect x="3" y="1" width="1" height="2" fill="currentColor"/><rect x="8" y="1" width="1" height="2" fill="currentColor"/>' +
+      '<rect x="1" y="3" width="10" height="8" fill="currentColor"/>' +
+      '<rect x="2" y="4" width="8" height="5" fill="#0f172a" opacity="0.25"/>' +
+      '<rect x="3" y="11" width="6" height="1" fill="currentColor"/>',
+    timer:
+      '<rect x="4" y="1" width="4" height="1" fill="currentColor"/>' +
+      '<rect x="3" y="3" width="6" height="1" fill="currentColor"/><rect x="3" y="10" width="6" height="1" fill="currentColor"/>' +
+      '<rect x="2" y="4" width="1" height="6" fill="currentColor"/><rect x="9" y="4" width="1" height="6" fill="currentColor"/>' +
+      '<rect x="5" y="4" width="2" height="4" fill="currentColor"/><rect x="7" y="6" width="1" height="1" fill="currentColor"/>',
+    clock:
+      '<rect x="3" y="1" width="6" height="1" fill="currentColor"/><rect x="3" y="10" width="6" height="1" fill="currentColor"/>' +
+      '<rect x="1" y="3" width="1" height="6" fill="currentColor"/><rect x="10" y="3" width="1" height="6" fill="currentColor"/>' +
+      '<rect x="5" y="3" width="1" height="4" fill="currentColor"/><rect x="6" y="6" width="3" height="1" fill="currentColor"/>',
+    play:
+      '<rect x="3" y="2" width="2" height="8" fill="currentColor"/><rect x="5" y="3" width="2" height="6" fill="currentColor"/><rect x="7" y="4" width="2" height="4" fill="currentColor"/><rect x="9" y="5" width="1" height="2" fill="currentColor"/>',
+    pause:
+      '<rect x="3" y="2" width="2" height="8" fill="currentColor"/><rect x="7" y="2" width="2" height="8" fill="currentColor"/>',
+    stop:
+      '<rect x="3" y="3" width="6" height="6" fill="currentColor"/>',
+    'rotate-ccw':
+      '<rect x="2" y="2" width="2" height="4" fill="currentColor"/><rect x="2" y="2" width="6" height="2" fill="currentColor"/><rect x="8" y="4" width="2" height="4" fill="currentColor"/><rect x="4" y="8" width="4" height="2" fill="currentColor"/>',
+    eye:
+      '<rect x="3" y="3" width="6" height="1" fill="currentColor"/><rect x="1" y="4" width="2" height="4" fill="currentColor"/><rect x="9" y="4" width="2" height="4" fill="currentColor"/><rect x="3" y="8" width="6" height="1" fill="currentColor"/><rect x="5" y="5" width="2" height="2" fill="currentColor"/>',
+    'eye-off':
+      '<rect x="2" y="2" width="2" height="2" fill="currentColor"/><rect x="4" y="4" width="2" height="2" fill="currentColor"/><rect x="6" y="6" width="2" height="2" fill="currentColor"/><rect x="8" y="8" width="2" height="2" fill="currentColor"/>',
+    check:
+      '<rect x="9" y="2" width="2" height="2" fill="currentColor"/><rect x="7" y="4" width="2" height="2" fill="currentColor"/><rect x="5" y="6" width="2" height="2" fill="currentColor"/><rect x="3" y="8" width="2" height="2" fill="currentColor"/><rect x="1" y="6" width="2" height="2" fill="currentColor"/>',
+    'check-circle':
+      '<rect x="3" y="1" width="6" height="1" fill="currentColor"/><rect x="3" y="10" width="6" height="1" fill="currentColor"/><rect x="1" y="3" width="1" height="6" fill="currentColor"/><rect x="10" y="3" width="1" height="6" fill="currentColor"/><rect x="7" y="4" width="2" height="2" fill="currentColor"/><rect x="5" y="6" width="2" height="2" fill="currentColor"/><rect x="3" y="5" width="2" height="2" fill="currentColor"/>',
+    'x-circle':
+      '<rect x="2" y="2" width="2" height="2" fill="currentColor"/><rect x="8" y="2" width="2" height="2" fill="currentColor"/><rect x="5" y="5" width="2" height="2" fill="currentColor"/><rect x="2" y="8" width="2" height="2" fill="currentColor"/><rect x="8" y="8" width="2" height="2" fill="currentColor"/>',
+    edit:
+      '<rect x="8" y="1" width="3" height="2" fill="currentColor"/><rect x="6" y="3" width="2" height="2" fill="currentColor"/><rect x="4" y="5" width="2" height="2" fill="currentColor"/><rect x="2" y="7" width="2" height="3" fill="currentColor"/><rect x="2" y="10" width="8" height="1" fill="currentColor"/>',
+    trash:
+      '<rect x="4" y="1" width="4" height="1" fill="currentColor"/><rect x="2" y="3" width="8" height="1" fill="currentColor"/><rect x="3" y="4" width="6" height="7" fill="currentColor"/>',
+    'book-open':
+      '<rect x="1" y="2" width="4" height="8" fill="currentColor"/><rect x="7" y="2" width="4" height="8" fill="currentColor"/><rect x="5" y="3" width="2" height="7" fill="currentColor"/>',
+    sparkles:
+      '<rect x="5" y="1" width="2" height="10" fill="currentColor"/><rect x="1" y="5" width="10" height="2" fill="currentColor"/><rect x="3" y="3" width="2" height="2" fill="currentColor"/><rect x="7" y="7" width="2" height="2" fill="currentColor"/>',
+    moon:
+      '<rect x="4" y="2" width="4" height="2" fill="currentColor"/><rect x="2" y="4" width="3" height="4" fill="currentColor"/><rect x="4" y="8" width="5" height="2" fill="currentColor"/>',
+    sun:
+      '<rect x="4" y="4" width="4" height="4" fill="currentColor"/><rect x="5" y="1" width="2" height="2" fill="currentColor"/><rect x="5" y="9" width="2" height="2" fill="currentColor"/><rect x="1" y="5" width="2" height="2" fill="currentColor"/><rect x="9" y="5" width="2" height="2" fill="currentColor"/>',
+    users:
+      '<rect x="2" y="2" width="3" height="3" fill="currentColor"/><rect x="7" y="2" width="3" height="3" fill="currentColor"/><rect x="1" y="6" width="5" height="4" fill="currentColor"/><rect x="6" y="6" width="5" height="4" fill="currentColor"/>',
+    user:
+      '<rect x="4" y="2" width="4" height="4" fill="currentColor"/><rect x="2" y="7" width="8" height="4" fill="currentColor"/>',
+    save:
+      '<rect x="2" y="1" width="8" height="10" fill="currentColor"/><rect x="4" y="2" width="4" height="3" fill="#0f172a" opacity="0.3"/><rect x="4" y="7" width="4" height="3" fill="#0f172a" opacity="0.3"/>',
+    'external-link':
+      '<rect x="6" y="1" width="5" height="2" fill="currentColor"/><rect x="9" y="3" width="2" height="3" fill="currentColor"/><rect x="2" y="4" width="6" height="6" fill="currentColor"/>',
+    'arrow-right':
+      '<rect x="2" y="5" width="6" height="2" fill="currentColor"/><rect x="6" y="3" width="2" height="6" fill="currentColor"/><rect x="8" y="4" width="2" height="4" fill="currentColor"/>',
+    'arrow-left':
+      '<rect x="4" y="5" width="6" height="2" fill="currentColor"/><rect x="4" y="3" width="2" height="6" fill="currentColor"/><rect x="2" y="4" width="2" height="4" fill="currentColor"/>',
+    'skip-forward':
+      '<rect x="2" y="3" width="2" height="6" fill="currentColor"/><rect x="4" y="4" width="2" height="4" fill="currentColor"/><rect x="8" y="3" width="2" height="6" fill="currentColor"/>',
+    bell:
+      '<rect x="4" y="2" width="4" height="2" fill="currentColor"/><rect x="3" y="4" width="6" height="4" fill="currentColor"/><rect x="2" y="8" width="8" height="1" fill="currentColor"/><rect x="5" y="9" width="2" height="2" fill="currentColor"/>',
+    shuffle:
+      '<rect x="2" y="3" width="3" height="2" fill="currentColor"/><rect x="2" y="7" width="3" height="2" fill="currentColor"/><rect x="5" y="5" width="2" height="2" fill="currentColor"/><rect x="7" y="3" width="3" height="2" fill="currentColor"/><rect x="7" y="7" width="3" height="2" fill="currentColor"/>',
+    swords:
+      '<rect x="2" y="2" width="2" height="2" fill="currentColor"/><rect x="8" y="2" width="2" height="2" fill="currentColor"/><rect x="5" y="5" width="2" height="2" fill="currentColor"/><rect x="2" y="8" width="2" height="2" fill="currentColor"/><rect x="8" y="8" width="2" height="2" fill="currentColor"/>',
+    target:
+      '<rect x="2" y="2" width="8" height="1" fill="currentColor"/><rect x="2" y="9" width="8" height="1" fill="currentColor"/><rect x="2" y="3" width="1" height="6" fill="currentColor"/><rect x="9" y="3" width="1" height="6" fill="currentColor"/><rect x="5" y="5" width="2" height="2" fill="#ef4444"/>',
+    palette:
+      '<rect x="2" y="2" width="8" height="8" fill="currentColor"/><rect x="3" y="3" width="2" height="2" fill="#ef4444"/><rect x="7" y="3" width="2" height="2" fill="#facc15"/><rect x="3" y="7" width="2" height="2" fill="#38bdf8"/>',
+    layers:
+      '<rect x="2" y="2" width="8" height="2" fill="currentColor"/><rect x="2" y="5" width="8" height="2" fill="currentColor"/><rect x="2" y="8" width="8" height="2" fill="currentColor"/>',
+    film:
+      '<rect x="2" y="2" width="8" height="8" fill="currentColor"/><rect x="4" y="4" width="4" height="4" fill="#0f172a" opacity="0.3"/>',
+    utensils:
+      '<rect x="3" y="2" width="2" height="8" fill="currentColor"/><rect x="7" y="2" width="2" height="8" fill="currentColor"/>',
+    wine:
+      '<rect x="3" y="2" width="6" height="4" fill="currentColor"/><rect x="5" y="6" width="2" height="3" fill="currentColor"/><rect x="3" y="9" width="6" height="1" fill="currentColor"/>',
+    scale:
+      '<rect x="5" y="2" width="2" height="8" fill="currentColor"/><rect x="2" y="3" width="8" height="1" fill="currentColor"/><rect x="1" y="5" width="3" height="2" fill="currentColor"/><rect x="8" y="5" width="3" height="2" fill="currentColor"/>',
+    hand:
+      '<rect x="3" y="2" width="6" height="6" fill="currentColor"/><rect x="4" y="8" width="4" height="2" fill="currentColor"/>',
+    megaphone:
+      '<rect x="2" y="4" width="3" height="4" fill="currentColor"/><rect x="5" y="3" width="3" height="6" fill="currentColor"/><rect x="8" y="2" width="2" height="8" fill="currentColor"/>',
+    pen:
+      '<rect x="7" y="2" width="3" height="2" fill="currentColor"/><rect x="5" y="4" width="2" height="2" fill="currentColor"/><rect x="3" y="6" width="2" height="3" fill="currentColor"/>',
+    undo:
+      '<rect x="3" y="3" width="2" height="4" fill="currentColor"/><rect x="5" y="4" width="5" height="2" fill="currentColor"/><rect x="8" y="6" width="2" height="3" fill="currentColor"/>',
+    ban:
+      '<rect x="2" y="2" width="8" height="8" fill="currentColor"/><rect x="4" y="4" width="4" height="4" fill="#ef4444"/>',
+    plus:
+      '<rect x="5" y="2" width="2" height="8" fill="currentColor"/><rect x="2" y="5" width="8" height="2" fill="currentColor"/>',
+    theater:
+      '<rect x="2" y="2" width="4" height="6" fill="currentColor"/><rect x="6" y="4" width="4" height="6" fill="currentColor"/>',
+    eraser:
+      '<rect x="3" y="4" width="6" height="5" fill="currentColor"/><rect x="2" y="9" width="8" height="1" fill="currentColor"/>',
+    circle:
+      '<rect x="3" y="2" width="6" height="8" fill="currentColor"/><rect x="2" y="3" width="8" height="6" fill="currentColor"/>',
+    male:
+      '<rect x="2" y="5" width="5" height="5" fill="currentColor"/><rect x="7" y="2" width="3" height="3" fill="currentColor"/>',
+    female:
+      '<rect x="3" y="2" width="6" height="5" fill="currentColor"/><rect x="5" y="7" width="2" height="4" fill="currentColor"/><rect x="4" y="9" width="4" height="1" fill="currentColor"/>',
+    volume:
+      '<rect x="2" y="4" width="2" height="4" fill="currentColor"/><rect x="4" y="3" width="2" height="6" fill="currentColor"/><rect x="7" y="4" width="1" height="4" fill="currentColor"/><rect x="9" y="2" width="1" height="8" fill="currentColor"/>',
+    list:
+      '<rect x="2" y="2" width="2" height="2" fill="currentColor"/><rect x="5" y="2" width="5" height="2" fill="currentColor"/><rect x="2" y="5" width="2" height="2" fill="currentColor"/><rect x="5" y="5" width="5" height="2" fill="currentColor"/><rect x="2" y="8" width="2" height="2" fill="currentColor"/><rect x="5" y="8" width="5" height="2" fill="currentColor"/>',
+    mic:
+      '<rect x="4" y="1" width="4" height="6" fill="currentColor"/><rect x="3" y="7" width="6" height="1" fill="currentColor"/><rect x="5" y="8" width="2" height="2" fill="currentColor"/><rect x="3" y="10" width="6" height="1" fill="currentColor"/>',
+    grid:
+      '<rect x="2" y="2" width="3" height="3" fill="#10b981"/><rect x="7" y="2" width="3" height="3" fill="#facc15"/><rect x="2" y="7" width="3" height="3" fill="#facc15"/><rect x="7" y="7" width="3" height="3" fill="#64748b"/>',
+    gavel:
+      '<rect x="5" y="2" width="5" height="3" fill="currentColor"/><rect x="4" y="5" width="2" height="5" fill="currentColor"/><rect x="2" y="10" width="6" height="1" fill="currentColor"/>',
+    brush:
+      '<rect x="7" y="1" width="3" height="3" fill="#ff3b6b"/><rect x="5" y="4" width="2" height="3" fill="currentColor"/><rect x="3" y="7" width="2" height="3" fill="currentColor"/>',
+    phone:
+      '<rect x="3" y="1" width="6" height="10" fill="currentColor"/><rect x="4" y="2" width="4" height="6" fill="#38bdf8"/><rect x="5" y="9" width="2" height="1" fill="#facc15"/>'
   };
 
+  // Aliases de compatibilidade
+  PIXEL_ICONS.angel = PIXEL_ICONS.star;
+  PIXEL_ICONS.dove = PIXEL_ICONS.rocket;
+  PIXEL_ICONS.cross = PIXEL_ICONS.sword;
+  PIXEL_ICONS.candle = PIXEL_ICONS.flame;
+  PIXEL_ICONS.bible = PIXEL_ICONS['book-open'];
+  PIXEL_ICONS.lamb = PIXEL_ICONS.ghost;
+  PIXEL_ICONS.church = PIXEL_ICONS.trophy;
+
   var COUPLE_EMBLEMS = [
-    { key: 'crown', label: 'Coroa' },
-    { key: 'star', label: 'Estrela' },
-    { key: 'flame', label: 'Chama' },
+    { key: 'gamepad', label: 'Controle' },
+    { key: 'invader', label: 'Alien 8-bit' },
+    { key: 'ghost', label: 'Fantasminha' },
+    { key: 'mushroom', label: 'Cogumelo 1-UP' },
+    { key: 'star', label: 'Estrela Power' },
     { key: 'trophy', label: 'Troféu' },
-    { key: 'heart', label: 'Coração' },
-    { key: 'sun', label: 'Sol' },
-    { key: 'moon', label: 'Lua' },
-    { key: 'zap', label: 'Raio' },
-    { key: 'sparkles', label: 'Brilho' }
+    { key: 'crown', label: 'Coroa' },
+    { key: 'coin', label: 'Moeda' },
+    { key: 'heart', label: 'Vida 8-bit' },
+    { key: 'rocket', label: 'Foguete' },
+    { key: 'diamond', label: 'Gema' },
+    { key: 'flame', label: 'Fogo Turbo' }
   ];
 
   var EMOJI_TO_KEY = {
-    '\uD83D\uDC7C': 'angel',
-    '\uD83D\uDD4A\uFE0F': 'dove',
-    '\uD83D\uDD4A': 'dove',
+    '\uD83D\uDC7C': 'star',
+    '\uD83D\uDD4A\uFE0F': 'rocket',
+    '\uD83D\uDD4A': 'rocket',
     '\uD83C\uDF1F': 'star',
     '\u2B50': 'star',
-    '\u271D\uFE0F': 'cross',
-    '\u271D': 'cross',
-    '\uD83D\uDD6F\uFE0F': 'candle',
-    '\uD83D\uDD6F': 'candle',
+    '\u271D\uFE0F': 'sword',
+    '\u271D': 'sword',
+    '\uD83D\uDD6F\uFE0F': 'flame',
+    '\uD83D\uDD6F': 'flame',
     '\uD83D\uDC51': 'crown',
-    '\uD83D\uDCD6': 'bible',
-    '\uD83D\uDC11': 'lamb',
-    '\u26EA': 'church',
-    '\uD83C\uDF85': 'angel',
-    '\uD83C\uDF84': 'cross',
-    '\u2744\uFE0F': 'dove',
-    '\u2744': 'dove'
+    '\uD83D\uDCD6': 'book-open',
+    '\uD83D\uDC11': 'ghost',
+    '\u26EA': 'trophy',
+    '\uD83C\uDF85': 'gamepad',
+    '\uD83C\uDF84': 'invader',
+    '\u2744\uFE0F': 'diamond',
+    '\u2744': 'diamond'
   };
 
   function normalizeEmblemKey(val) {
     var raw = String(val || '').trim();
-    if (!raw) return 'star';
-    if (PATHS[raw]) return raw;
+    if (!raw) return 'gamepad';
+    if (PIXEL_ICONS[raw]) return raw;
     if (EMOJI_TO_KEY[raw]) return EMOJI_TO_KEY[raw];
     return raw;
   }
 
   function svg(name, size, extraClass) {
-    var p = PATHS[name] || PATHS.star;
+    var p = PIXEL_ICONS[name] || PIXEL_ICONS.star;
     var s = size || 16;
     var cls = 'ui-icon' + (extraClass ? ' ' + extraClass : '');
     return (
       '<span class="' + cls + '" style="width:' + s + 'px;height:' + s + 'px;">' +
-        '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
+        '<svg viewBox="0 0 12 12" shape-rendering="crispEdges" aria-hidden="true">' +
           p +
         '</svg>' +
       '</span>'
@@ -142,8 +352,8 @@
   function couple(val, sizeKey) {
     var key = normalizeEmblemKey(val);
     var sk = sizeKey || 'md';
-    var px = sk === 'sm' ? 13 : sk === 'lg' ? 25 : 17;
-    if (PATHS[key]) {
+    var px = sk === 'sm' ? 15 : sk === 'lg' ? 26 : 19;
+    if (PIXEL_ICONS[key]) {
       return '<span class="couple-emblem couple-emblem-' + sk + '">' + svg(key, px) + '</span>';
     }
     var initials = String(val || '?').trim().slice(0, 2).toUpperCase();
@@ -152,11 +362,11 @@
 
   function medal(rank, includeLabel) {
     var r = Number(rank) || 1;
-    var iconName = r === 1 ? 'trophy' : 'award';
+    var iconName = r === 1 ? 'trophy' : (r === 2 ? 'coin' : 'award');
     var label = r === 1 ? '1º' : r === 2 ? '2º' : r + 'º';
     return (
       '<span class="medal-badge rank-' + Math.min(r, 3) + '">' +
-        svg(iconName, 13) +
+        svg(iconName, 14) +
         (includeLabel !== false ? '<span>' + label + '</span>' : '') +
       '</span>'
     );
@@ -218,6 +428,7 @@
     medal: medal,
     sketch: sketch,
     normalizeEmblemKey: normalizeEmblemKey,
-    COUPLE_EMBLEMS: COUPLE_EMBLEMS
+    COUPLE_EMBLEMS: COUPLE_EMBLEMS,
+    PIXEL_ICONS: PIXEL_ICONS
   };
 })();
