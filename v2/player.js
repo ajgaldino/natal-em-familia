@@ -405,8 +405,71 @@
       );
     }
 
-    // 3. SINTONIA DE CASAL
+    // 3. SINTONIA DE CASAL / MAIORIA DA TURMA
     if (type === 'sintonia-tv') {
+      if (g.playMode === 'majority') {
+        var majKey = g.roundKey || ('st-maj-' + (g.qStep || 0));
+        var majVote = state.sentByRound[majKey];
+        var opts = Array.isArray(g.options) ? g.options : [];
+        var noneMajIdx = opts.length;
+        var majLabel = function (idx) {
+          return idx === noneMajIdx ? 'Ninguém' : (opts[idx] || '');
+        };
+        if (g.phase === 'hidden') {
+          return (
+            '<div class="player-card" style="text-align:center;">' +
+              '<div class="turn-spotlight-eyebrow">Maioria da Turma • Pergunta ' + ((g.qStep || 0) + 1) + ' de ' + (g.totalQ || 10) + '</div>' +
+              '<div class="sintonia-question" style="font-size:1.2rem;">' + ic('eye-off', 18) + ' Pergunta oculta</div>' +
+              '<p class="game-desc">Aguardando a TV revelar a pergunta para todos votarem!</p>' +
+            '</div>'
+          );
+        }
+        if (g.phase === 'done') {
+          return (
+            '<div class="player-card" style="text-align:center;">' +
+              '<div class="turn-spotlight-eyebrow">Maioria da Turma</div>' +
+              '<div class="sintonia-question" style="font-size:1.25rem;">Rodada concluída!</div>' +
+              '<p class="game-desc">Confira o ranking final na TV!</p>' +
+            '</div>'
+          );
+        }
+        if (g.phase === 'revealed') {
+          var wLabels = Array.isArray(g.winningLabels) ? g.winningLabels : [];
+          var wIdxs = Array.isArray(g.winnerIdxs) ? g.winnerIdxs : [];
+          var won = majVote && wIdxs.indexOf(Number(majVote.value)) !== -1;
+          return (
+            '<div class="player-card" style="text-align:center;">' +
+              '<div class="turn-spotlight-eyebrow">Resultado • Pergunta ' + ((g.qStep || 0) + 1) + '</div>' +
+              '<div class="sintonia-question" style="font-size:1.1rem;margin-bottom:10px;">“' + escapeHtml(g.q || '') + '”</div>' +
+              '<div class="emoji-answer-box" style="margin-bottom:10px;">Mais votado(a): ' + escapeHtml(wLabels.join(' & ') || '—') + '</div>' +
+              (majVote
+                ? '<div class="tv-feedback">' + (won ? '+5 pts! Você acertou a maioria!' : 'Você votou em: ' + escapeHtml(majLabel(majVote.value))) + '</div>'
+                : '<p class="game-desc">Você não votou nesta rodada.</p>') +
+            '</div>'
+          );
+        }
+        return (
+          '<div class="player-card">' +
+            '<div class="turn-spotlight-eyebrow">Maioria da Turma • Pergunta ' + ((g.qStep || 0) + 1) + ' de ' + (g.totalQ || 10) + '</div>' +
+            '<div class="sintonia-question" style="font-size:1.15rem;margin-bottom:12px;">“' + escapeHtml(g.q || '') + '”</div>' +
+            '<div class="player-vote-grid">' +
+              opts.map(function (pName, idx) {
+                var picked = majVote && majVote.value === idx;
+                return (
+                  '<button class="btn player-big-btn ' + (picked ? 'btn-gold' : '') + '" type="button" data-st-vote="' + idx + '">' +
+                    ic('user', 16) + ' ' + escapeHtml(pName) +
+                  '</button>'
+                );
+              }).join('') +
+            '</div>' +
+            '<button class="btn player-big-btn ' + (majVote && majVote.value === noneMajIdx ? 'btn-gold' : 'btn-ghost') + '" type="button" data-st-vote="' + noneMajIdx + '" style="width:100%;margin-top:10px;">' +
+              ic('ban', 16) + ' Ninguém' +
+            '</button>' +
+            (majVote ? '<div class="tv-feedback" style="margin-top:12px;">Voto secreto enviado: <strong>' + escapeHtml(majLabel(majVote.value)) + '</strong></div>' : '') +
+          '</div>'
+        );
+      }
+
       if (g.coupleId !== me.coupleId) {
         return (
           '<div class="player-card" style="text-align:center;">' +

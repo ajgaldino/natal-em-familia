@@ -1173,7 +1173,231 @@
       return -1;
     }
 
+    function renderMajority() {
+      var qText = shuffledPool[state.majStep % shuffledPool.length] || '';
+      var votesObj = state.majVotes[state.majStep] || {};
+      var revInfo = state.majPhase === 'revealed' ? computeSintoniaMajorityResult(allPlayers, votesObj) : null;
+
+      var stageHtml = '';
+      if (state.majPhase === 'done') {
+        stageHtml = (
+          '<div class="tv-stage-box">' +
+            '<div class="emoji-answer-box">' + ic('trophy', 16) + ' Rodada Individual Concluída!</div>' +
+            '<div class="sintonia-question">Todas as ' + state.majTotal + ' perguntas foram respondidas!</div>' +
+            '<div class="taboo-controls" style="margin-top:14px;">' +
+              '<button id="st-maj-restart" class="btn btn-gold" type="button">' + ic('rotate-ccw', 14) + ' Nova Rodada</button>' +
+            '</div>' +
+          '</div>'
+        );
+      } else if (state.majPhase === 'hidden') {
+        stageHtml = (
+          '<div class="tv-stage-box">' +
+            '<div class="turn-spotlight-eyebrow">Maioria da Turma • Pergunta ' + (state.majStep + 1) + ' de ' + state.majTotal + '</div>' +
+            '<div class="sintonia-question" style="font-size:1.35rem;">' + ic('eye-off', 20) + ' Pergunta oculta</div>' +
+            '<p class="game-desc" style="margin-bottom:14px;">Todos votam no celular em quem da sala combina mais com a frase. Quem acertar a maioria ganha <strong>+5 pts</strong>!</p>' +
+            '<button id="st-maj-reveal" class="btn btn-gold" type="button" style="font-size:1.05rem;padding:12px 24px;">' + ic('eye', 16) + ' Revelar Pergunta &amp; Abrir Votação!</button>' +
+          '</div>'
+        );
+      } else if (state.majPhase === 'voting') {
+        var votedCount = Object.keys(votesObj).length;
+        var statusPills = allPlayers.map(function (p) {
+          var v = votesObj[p.key];
+          return '<span class="live-vote-pill ' + (v !== undefined ? 'voted' : '') + '">' + coupleEmblem(p.couple, 'sm') + ' ' + escapeHtml(p.name) + ': ' + (v !== undefined ? 'Votou ✓' : 'Aguardando...') + '</span>';
+        }).join('');
+        stageHtml = (
+          '<div class="tv-stage-box">' +
+            '<div class="turn-spotlight-eyebrow">Maioria da Turma • Pergunta ' + (state.majStep + 1) + ' de ' + state.majTotal + ' (' + votedCount + '/' + allPlayers.length + ' votos)</div>' +
+            '<div class="sintonia-question">“' + escapeHtml(qText) + '”</div>' +
+            '<div class="live-votes-strip" style="margin:12px 0;">' + statusPills + '</div>' +
+            '<div class="taboo-controls" style="margin-top:14px;">' +
+              '<button id="st-maj-score" class="btn btn-gold" type="button">' + ic('check', 15) + ' Revelar Votos &amp; Pontuar Maioria!</button>' +
+              '<button id="st-maj-skip" class="btn btn-ghost" type="button">' + ic('skip-forward', 14) + ' Pular</button>' +
+            '</div>' +
+          '</div>'
+        );
+      } else {
+        var winText = revInfo && revInfo.winningLabels.length
+          ? revInfo.winningLabels.join(' & ') + ' (' + revInfo.maxVotes + (revInfo.maxVotes === 1 ? ' voto)' : ' votos)')
+          : 'Nenhum voto recebido';
+        var breakdownPills = allPlayers.map(function (p) {
+          var v = votesObj[p.key];
+          var choiceLabel = v === undefined ? 'Não votou' : (v === allPlayers.length ? 'Ninguém' : (allPlayers[v] ? allPlayers[v].name : '—'));
+          var hit = revInfo && revInfo.matchedVoterKeys.indexOf(p.key) !== -1;
+          return '<span class="live-vote-pill ' + (hit ? 'voted' : '') + '">' + escapeHtml(p.name) + ' → <strong>' + escapeHtml(choiceLabel) + '</strong>' + (hit ? ' (+5)' : '') + '</span>';
+        }).join('');
+        stageHtml = (
+          '<div class="tv-stage-box">' +
+            '<div class="turn-spotlight-eyebrow">Resultado • Pergunta ' + (state.majStep + 1) + ' de ' + state.majTotal + '</div>' +
+            '<div class="sintonia-question" style="font-size:1.15rem;margin-bottom:8px;">“' + escapeHtml(qText) + '”</div>' +
+            '<div class="emoji-answer-box" style="margin-bottom:12px;">' + ic('trophy', 16) + ' MAIS VOTADO(A): ' + escapeHtml(winText) + '</div>' +
+            '<div class="live-votes-strip" style="margin:10px 0;">' + breakdownPills + '</div>' +
+            '<div class="taboo-controls" style="margin-top:14px;">' +
+              '<button id="st-maj-next" class="btn btn-gold" type="button">' + ic('arrow-right', 15) + (state.majStep + 1 >= state.majTotal ? ' Finalizar Rodada' : ' Próxima Pergunta') + '</button>' +
+              '<button id="st-maj-redo" class="btn btn-ghost" type="button">' + ic('rotate-ccw', 14) + ' Refazer Votação</button>' +
+            '</div>' +
+          '</div>'
+        );
+      }
+
+      syncGame({
+        type: 'sintonia-tv',
+        playMode: 'majority',
+        gameId: gameId,
+        phase: state.majPhase,
+        qStep: state.majStep,
+        totalQ: state.majTotal,
+        q: (state.majPhase === 'voting' || state.majPhase === 'revealed') ? qText : '',
+        options: allPlayers.map(function (p) { return p.name; }),
+        roundKey: 'st-maj-' + state.majStep,
+        winningLabels: revInfo ? revInfo.winningLabels : [],
+        winnerIdxs: revInfo ? revInfo.winnerIdxs : []
+      });
+
+      var ranked = couples.map(function (c) {
+        var s = state.majScores[c.id] || 0;
+        return { couple: c, score: s, tieKey: String(s) };
+      }).sort(function (a, b) { return b.score - a.score; });
+
+      var pills = ranked.map(function (item, idx) {
+        return '<div class="tv-couple-pill">' + medalBadge(idx + 1) + ' ' + coupleEmblem(item.couple, 'sm') + ' <strong>' + escapeHtml(item.couple.name) + '</strong><br />' + item.score + ' pts</div>';
+      }).join('');
+
+      body.innerHTML = (
+        '<div class="tv-toolbar">' +
+          '<div class="tv-toolbar-left">' +
+            '<div class="form-group"><label>Modo</label><select id="st-play-mode" class="form-control">' +
+              '<option value="couple">Equipe / Casal (Clássico)</option>' +
+              '<option value="majority" selected>Individual (Maioria da Turma)</option>' +
+            '</select></div>' +
+            '<div class="form-group"><label>Perguntas</label><select id="st-maj-total" class="form-control">' +
+              [7, 10, 15].map(function (n) {
+                return '<option value="' + n + '"' + (state.majTotal === n ? ' selected' : '') + '>' + n + ' perguntas</option>';
+              }).join('') +
+            '</select></div>' +
+          '</div>' +
+          '<div class="tv-toolbar-left">' +
+            '<button id="st-maj-shuffle" class="btn btn-sm btn-ghost" type="button">' + ic('shuffle', 14) + ' Embaralhar</button>' +
+          '</div>' +
+        '</div>' +
+        stageHtml +
+        '<div class="tv-round-bar">' +
+          '<div class="tv-round-bar-head"><h4>Placar da Maioria (+5 pts por acerto)</h4><div class="cm-round-btns"><button id="st-maj-apply-exact" class="btn btn-sm" type="button">' + ic('plus', 14) + ' Lançar Pontos Exatos</button><button id="st-maj-apply-podium" class="btn btn-sm btn-gold" type="button">' + ic('trophy', 14) + ' Aplicar Pódio (30/20/10)</button></div></div>' +
+          '<div class="tv-couple-pills">' + pills + '</div>' +
+          '<div id="st-fb" class="tv-feedback hidden"></div>' +
+        '</div>'
+      );
+
+      document.getElementById('st-play-mode').addEventListener('change', function () {
+        state.playMode = this.value === 'majority' ? 'majority' : 'couple';
+        render();
+      });
+      document.getElementById('st-maj-total').addEventListener('change', function () {
+        state.majTotal = Number(this.value) || 10;
+        state.majStep = 0;
+        state.majPhase = 'hidden';
+        render();
+      });
+      document.getElementById('st-maj-shuffle').addEventListener('click', function () {
+        shuffledPool = shuffle(SINTONIA_QUESTIONS);
+        state.majStep = 0;
+        state.majPhase = 'hidden';
+        state.majVotes = {};
+        state.majAwarded = {};
+        couples.forEach(function (c) { state.majScores[c.id] = 0; });
+        playTick();
+        render();
+      });
+
+      var revBtn = document.getElementById('st-maj-reveal');
+      if (revBtn) revBtn.addEventListener('click', function () {
+        state.majPhase = 'voting';
+        playTick();
+        render();
+      });
+
+      var scoreBtn = document.getElementById('st-maj-score');
+      if (scoreBtn) scoreBtn.addEventListener('click', function () {
+        var res = computeSintoniaMajorityResult(allPlayers, state.majVotes[state.majStep] || {});
+        if (!state.majAwarded[state.majStep]) {
+          var awarded = {};
+          res.matchedVoterKeys.forEach(function (vk) {
+            var p = allPlayers.find(function (pl) { return pl.key === vk; });
+            if (p) {
+              awarded[p.couple.id] = (awarded[p.couple.id] || 0) + 5;
+              state.majScores[p.couple.id] = (state.majScores[p.couple.id] || 0) + 5;
+            }
+          });
+          state.majAwarded[state.majStep] = awarded;
+        }
+        state.majPhase = 'revealed';
+        playSuccess();
+        render();
+      });
+
+      var skipBtn = document.getElementById('st-maj-skip');
+      if (skipBtn) skipBtn.addEventListener('click', function () {
+        if (state.majStep + 1 >= state.majTotal) state.majPhase = 'done';
+        else { state.majStep += 1; state.majPhase = 'hidden'; }
+        render();
+      });
+
+      var nextBtn = document.getElementById('st-maj-next');
+      if (nextBtn) nextBtn.addEventListener('click', function () {
+        if (state.majStep + 1 >= state.majTotal) {
+          state.majPhase = 'done';
+          playFanfare();
+        } else {
+          state.majStep += 1;
+          state.majPhase = 'hidden';
+        }
+        render();
+      });
+
+      var redoBtn = document.getElementById('st-maj-redo');
+      if (redoBtn) redoBtn.addEventListener('click', function () {
+        var prev = state.majAwarded[state.majStep];
+        if (prev) {
+          Object.keys(prev).forEach(function (cid) {
+            state.majScores[cid] = Math.max(0, (state.majScores[cid] || 0) - prev[cid]);
+          });
+          delete state.majAwarded[state.majStep];
+        }
+        delete state.majVotes[state.majStep];
+        state.majPhase = 'voting';
+        render();
+      });
+
+      var restartBtn = document.getElementById('st-maj-restart');
+      if (restartBtn) restartBtn.addEventListener('click', function () {
+        shuffledPool = shuffle(SINTONIA_QUESTIONS);
+        state.majStep = 0;
+        state.majPhase = 'hidden';
+        state.majVotes = {};
+        state.majAwarded = {};
+        couples.forEach(function (c) { state.majScores[c.id] = 0; });
+        render();
+      });
+
+      document.getElementById('st-maj-apply-exact').addEventListener('click', function () {
+        api.applyGameScores(gameId, state.majScores, true);
+        var fb = document.getElementById('st-fb');
+        fb.textContent = 'Pontos exatos lançados no Placar Geral!';
+        fb.classList.remove('hidden');
+      });
+
+      document.getElementById('st-maj-apply-podium').addEventListener('click', function () {
+        applyRankedPodium(gameId, ranked);
+        var fb = document.getElementById('st-fb');
+        fb.textContent = 'Pódio 30/20/10 aplicado no Placar Geral!';
+        fb.classList.remove('hidden');
+      });
+    }
+
     function render() {
+      if (state.playMode === 'majority') {
+        renderMajority();
+        return;
+      }
       var currentCouple = couples[state.coupleIdx];
       var turn = getTurn(currentCouple.id);
       var list = getCouplePuzzles(state.coupleIdx);
@@ -2745,12 +2969,54 @@
     'Quem é mais animado(a) para começar as brincadeiras da festa?'
   ];
 
+  function computeSintoniaMajorityResult(allPlayers, votesObj) {
+    var totalOpts = allPlayers.length + 1; // último índice = Ninguém
+    var counts = [];
+    for (var i = 0; i < totalOpts; i++) counts.push(0);
+    var voterKeys = Object.keys(votesObj || {});
+    voterKeys.forEach(function (vk) {
+      var choice = Number(votesObj[vk]);
+      if (choice >= 0 && choice < totalOpts) {
+        counts[choice] += 1;
+      }
+    });
+    var maxVotes = counts.reduce(function (mx, c) { return Math.max(mx, c); }, 0);
+    var winnerIdxs = [];
+    if (maxVotes > 0) {
+      counts.forEach(function (c, idx) {
+        if (c === maxVotes) winnerIdxs.push(idx);
+      });
+    }
+    var winningLabels = winnerIdxs.map(function (idx) {
+      return idx === allPlayers.length ? 'Ninguém' : (allPlayers[idx] ? allPlayers[idx].name : '');
+    }).filter(Boolean);
+    var matchedVoterKeys = voterKeys.filter(function (vk) {
+      return winnerIdxs.indexOf(Number(votesObj[vk])) !== -1;
+    });
+    return {
+      counts: counts,
+      maxVotes: maxVotes,
+      winnerIdxs: winnerIdxs,
+      winningLabels: winningLabels,
+      matchedVoterKeys: matchedVoterKeys
+    };
+  }
+
   function mountSintoniaTV(body, gameId) {
     var api = getAPI();
     var couples = api.getCouples();
     var shuffledPool = shuffle(SINTONIA_QUESTIONS);
+    var allPlayers = [];
+    couples.forEach(function (c) {
+      getCoupleMembers(c).forEach(function (mName, mIdx) {
+        allPlayers.push({ key: c.id + ':' + mIdx, couple: c, memberIdx: mIdx, name: mName });
+      });
+    });
+    var autoMajority = (api.getTeamMode && api.getTeamMode() === 'individual') ||
+      couples.every(function (c) { return getCoupleMembers(c).length === 1; });
 
     var state = {
+      playMode: autoMajority ? 'majority' : 'couple', // 'couple' | 'majority'
       coupleIdx: 0,
       questionsPerCouple: 7,
       qStep: 0,
@@ -2759,11 +3025,28 @@
       turns: {},
       phoneVotes: {}, // { 'coupleId:qStep': { 0: idx, 1: idx } }
       countdownText: '',
-      timeouts: []
+      timeouts: [],
+      majStep: 0,
+      majTotal: 10,
+      majPhase: 'hidden', // 'hidden' | 'voting' | 'revealed' | 'done'
+      majVotes: {}, // { qIdx: { voterKey: choiceIdx } }
+      majAwarded: {}, // { qIdx: { coupleId: pts } }
+      majScores: {} // { coupleId: pts }
     };
+    couples.forEach(function (c) { state.majScores[c.id] = 0; });
 
     onPhoneAction(function (act) {
       if (act.actionType !== 'sintonia_vote' || !act.payload) return;
+      if (state.playMode === 'majority') {
+        if (state.majPhase !== 'voting') return;
+        if (act.roundKey && act.roundKey !== 'st-maj-' + state.majStep) return;
+        var vKey = (act.coupleId || '') + ':' + (Number(act.memberIdx) || 0);
+        if (!state.majVotes[state.majStep]) state.majVotes[state.majStep] = {};
+        state.majVotes[state.majStep][vKey] = Number(act.payload.choiceIdx);
+        playTick();
+        render();
+        return;
+      }
       var curCouple = couples[state.coupleIdx];
       if (!curCouple || act.coupleId !== curCouple.id || !state.revealed) return;
       var sKey = curCouple.id + ':' + state.qStep;
@@ -2809,7 +3092,231 @@
       return -1;
     }
 
+    function renderMajority() {
+      var qText = shuffledPool[state.majStep % shuffledPool.length] || '';
+      var votesObj = state.majVotes[state.majStep] || {};
+      var revInfo = state.majPhase === 'revealed' ? computeSintoniaMajorityResult(allPlayers, votesObj) : null;
+
+      var stageHtml = '';
+      if (state.majPhase === 'done') {
+        stageHtml = (
+          '<div class="tv-stage-box">' +
+            '<div class="emoji-answer-box">' + ic('trophy', 16) + ' Rodada Individual Concluída!</div>' +
+            '<div class="sintonia-question">Todas as ' + state.majTotal + ' perguntas foram respondidas!</div>' +
+            '<div class="taboo-controls" style="margin-top:14px;">' +
+              '<button id="st-maj-restart" class="btn btn-gold" type="button">' + ic('rotate-ccw', 14) + ' Nova Rodada</button>' +
+            '</div>' +
+          '</div>'
+        );
+      } else if (state.majPhase === 'hidden') {
+        stageHtml = (
+          '<div class="tv-stage-box">' +
+            '<div class="turn-spotlight-eyebrow">Maioria da Turma • Pergunta ' + (state.majStep + 1) + ' de ' + state.majTotal + '</div>' +
+            '<div class="sintonia-question" style="font-size:1.35rem;">' + ic('eye-off', 20) + ' Pergunta oculta</div>' +
+            '<p class="game-desc" style="margin-bottom:14px;">Todos votam no celular em quem da sala combina mais com a frase. Quem acertar a maioria ganha <strong>+5 pts</strong>!</p>' +
+            '<button id="st-maj-reveal" class="btn btn-gold" type="button" style="font-size:1.05rem;padding:12px 24px;">' + ic('eye', 16) + ' Revelar Pergunta &amp; Abrir Votação!</button>' +
+          '</div>'
+        );
+      } else if (state.majPhase === 'voting') {
+        var votedCount = Object.keys(votesObj).length;
+        var statusPills = allPlayers.map(function (p) {
+          var v = votesObj[p.key];
+          return '<span class="live-vote-pill ' + (v !== undefined ? 'voted' : '') + '">' + coupleEmblem(p.couple, 'sm') + ' ' + escapeHtml(p.name) + ': ' + (v !== undefined ? 'Votou ✓' : 'Aguardando...') + '</span>';
+        }).join('');
+        stageHtml = (
+          '<div class="tv-stage-box">' +
+            '<div class="turn-spotlight-eyebrow">Maioria da Turma • Pergunta ' + (state.majStep + 1) + ' de ' + state.majTotal + ' (' + votedCount + '/' + allPlayers.length + ' votos)</div>' +
+            '<div class="sintonia-question">“' + escapeHtml(qText) + '”</div>' +
+            '<div class="live-votes-strip" style="margin:12px 0;">' + statusPills + '</div>' +
+            '<div class="taboo-controls" style="margin-top:14px;">' +
+              '<button id="st-maj-score" class="btn btn-gold" type="button">' + ic('check', 15) + ' Revelar Votos &amp; Pontuar Maioria!</button>' +
+              '<button id="st-maj-skip" class="btn btn-ghost" type="button">' + ic('skip-forward', 14) + ' Pular</button>' +
+            '</div>' +
+          '</div>'
+        );
+      } else {
+        var winText = revInfo && revInfo.winningLabels.length
+          ? revInfo.winningLabels.join(' & ') + ' (' + revInfo.maxVotes + (revInfo.maxVotes === 1 ? ' voto)' : ' votos)')
+          : 'Nenhum voto recebido';
+        var breakdownPills = allPlayers.map(function (p) {
+          var v = votesObj[p.key];
+          var choiceLabel = v === undefined ? 'Não votou' : (v === allPlayers.length ? 'Ninguém' : (allPlayers[v] ? allPlayers[v].name : '—'));
+          var hit = revInfo && revInfo.matchedVoterKeys.indexOf(p.key) !== -1;
+          return '<span class="live-vote-pill ' + (hit ? 'voted' : '') + '">' + escapeHtml(p.name) + ' → <strong>' + escapeHtml(choiceLabel) + '</strong>' + (hit ? ' (+5)' : '') + '</span>';
+        }).join('');
+        stageHtml = (
+          '<div class="tv-stage-box">' +
+            '<div class="turn-spotlight-eyebrow">Resultado • Pergunta ' + (state.majStep + 1) + ' de ' + state.majTotal + '</div>' +
+            '<div class="sintonia-question" style="font-size:1.15rem;margin-bottom:8px;">“' + escapeHtml(qText) + '”</div>' +
+            '<div class="emoji-answer-box" style="margin-bottom:12px;">' + ic('trophy', 16) + ' MAIS VOTADO(A): ' + escapeHtml(winText) + '</div>' +
+            '<div class="live-votes-strip" style="margin:10px 0;">' + breakdownPills + '</div>' +
+            '<div class="taboo-controls" style="margin-top:14px;">' +
+              '<button id="st-maj-next" class="btn btn-gold" type="button">' + ic('arrow-right', 15) + (state.majStep + 1 >= state.majTotal ? ' Finalizar Rodada' : ' Próxima Pergunta') + '</button>' +
+              '<button id="st-maj-redo" class="btn btn-ghost" type="button">' + ic('rotate-ccw', 14) + ' Refazer Votação</button>' +
+            '</div>' +
+          '</div>'
+        );
+      }
+
+      syncGame({
+        type: 'sintonia-tv',
+        playMode: 'majority',
+        gameId: gameId,
+        phase: state.majPhase,
+        qStep: state.majStep,
+        totalQ: state.majTotal,
+        q: (state.majPhase === 'voting' || state.majPhase === 'revealed') ? qText : '',
+        options: allPlayers.map(function (p) { return p.name; }),
+        roundKey: 'st-maj-' + state.majStep,
+        winningLabels: revInfo ? revInfo.winningLabels : [],
+        winnerIdxs: revInfo ? revInfo.winnerIdxs : []
+      });
+
+      var ranked = couples.map(function (c) {
+        var s = state.majScores[c.id] || 0;
+        return { couple: c, score: s, tieKey: String(s) };
+      }).sort(function (a, b) { return b.score - a.score; });
+
+      var pills = ranked.map(function (item, idx) {
+        return '<div class="tv-couple-pill">' + medalBadge(idx + 1) + ' ' + coupleEmblem(item.couple, 'sm') + ' <strong>' + escapeHtml(item.couple.name) + '</strong><br />' + item.score + ' pts</div>';
+      }).join('');
+
+      body.innerHTML = (
+        '<div class="tv-toolbar">' +
+          '<div class="tv-toolbar-left">' +
+            '<div class="form-group"><label>Modo</label><select id="st-play-mode" class="form-control">' +
+              '<option value="couple">Equipe / Casal (Clássico)</option>' +
+              '<option value="majority" selected>Individual (Maioria da Turma)</option>' +
+            '</select></div>' +
+            '<div class="form-group"><label>Perguntas</label><select id="st-maj-total" class="form-control">' +
+              [7, 10, 15].map(function (n) {
+                return '<option value="' + n + '"' + (state.majTotal === n ? ' selected' : '') + '>' + n + ' perguntas</option>';
+              }).join('') +
+            '</select></div>' +
+          '</div>' +
+          '<div class="tv-toolbar-left">' +
+            '<button id="st-maj-shuffle" class="btn btn-sm btn-ghost" type="button">' + ic('shuffle', 14) + ' Embaralhar</button>' +
+          '</div>' +
+        '</div>' +
+        stageHtml +
+        '<div class="tv-round-bar">' +
+          '<div class="tv-round-bar-head"><h4>Placar da Maioria (+5 pts por acerto)</h4><div class="cm-round-btns"><button id="st-maj-apply-exact" class="btn btn-sm" type="button">' + ic('plus', 14) + ' Lançar Pontos Exatos</button><button id="st-maj-apply-podium" class="btn btn-sm btn-gold" type="button">' + ic('trophy', 14) + ' Aplicar Pódio (30/20/10)</button></div></div>' +
+          '<div class="tv-couple-pills">' + pills + '</div>' +
+          '<div id="st-fb" class="tv-feedback hidden"></div>' +
+        '</div>'
+      );
+
+      document.getElementById('st-play-mode').addEventListener('change', function () {
+        state.playMode = this.value === 'majority' ? 'majority' : 'couple';
+        render();
+      });
+      document.getElementById('st-maj-total').addEventListener('change', function () {
+        state.majTotal = Number(this.value) || 10;
+        state.majStep = 0;
+        state.majPhase = 'hidden';
+        render();
+      });
+      document.getElementById('st-maj-shuffle').addEventListener('click', function () {
+        shuffledPool = shuffle(SINTONIA_QUESTIONS);
+        state.majStep = 0;
+        state.majPhase = 'hidden';
+        state.majVotes = {};
+        state.majAwarded = {};
+        couples.forEach(function (c) { state.majScores[c.id] = 0; });
+        playTick();
+        render();
+      });
+
+      var revBtn = document.getElementById('st-maj-reveal');
+      if (revBtn) revBtn.addEventListener('click', function () {
+        state.majPhase = 'voting';
+        playTick();
+        render();
+      });
+
+      var scoreBtn = document.getElementById('st-maj-score');
+      if (scoreBtn) scoreBtn.addEventListener('click', function () {
+        var res = computeSintoniaMajorityResult(allPlayers, state.majVotes[state.majStep] || {});
+        if (!state.majAwarded[state.majStep]) {
+          var awarded = {};
+          res.matchedVoterKeys.forEach(function (vk) {
+            var p = allPlayers.find(function (pl) { return pl.key === vk; });
+            if (p) {
+              awarded[p.couple.id] = (awarded[p.couple.id] || 0) + 5;
+              state.majScores[p.couple.id] = (state.majScores[p.couple.id] || 0) + 5;
+            }
+          });
+          state.majAwarded[state.majStep] = awarded;
+        }
+        state.majPhase = 'revealed';
+        playSuccess();
+        render();
+      });
+
+      var skipBtn = document.getElementById('st-maj-skip');
+      if (skipBtn) skipBtn.addEventListener('click', function () {
+        if (state.majStep + 1 >= state.majTotal) state.majPhase = 'done';
+        else { state.majStep += 1; state.majPhase = 'hidden'; }
+        render();
+      });
+
+      var nextBtn = document.getElementById('st-maj-next');
+      if (nextBtn) nextBtn.addEventListener('click', function () {
+        if (state.majStep + 1 >= state.majTotal) {
+          state.majPhase = 'done';
+          playFanfare();
+        } else {
+          state.majStep += 1;
+          state.majPhase = 'hidden';
+        }
+        render();
+      });
+
+      var redoBtn = document.getElementById('st-maj-redo');
+      if (redoBtn) redoBtn.addEventListener('click', function () {
+        var prev = state.majAwarded[state.majStep];
+        if (prev) {
+          Object.keys(prev).forEach(function (cid) {
+            state.majScores[cid] = Math.max(0, (state.majScores[cid] || 0) - prev[cid]);
+          });
+          delete state.majAwarded[state.majStep];
+        }
+        delete state.majVotes[state.majStep];
+        state.majPhase = 'voting';
+        render();
+      });
+
+      var restartBtn = document.getElementById('st-maj-restart');
+      if (restartBtn) restartBtn.addEventListener('click', function () {
+        shuffledPool = shuffle(SINTONIA_QUESTIONS);
+        state.majStep = 0;
+        state.majPhase = 'hidden';
+        state.majVotes = {};
+        state.majAwarded = {};
+        couples.forEach(function (c) { state.majScores[c.id] = 0; });
+        render();
+      });
+
+      document.getElementById('st-maj-apply-exact').addEventListener('click', function () {
+        api.applyGameScores(gameId, state.majScores, true);
+        var fb = document.getElementById('st-fb');
+        fb.textContent = 'Pontos exatos lançados no Placar Geral!';
+        fb.classList.remove('hidden');
+      });
+
+      document.getElementById('st-maj-apply-podium').addEventListener('click', function () {
+        applyRankedPodium(gameId, ranked);
+        var fb = document.getElementById('st-fb');
+        fb.textContent = 'Pódio 30/20/10 aplicado no Placar Geral!';
+        fb.classList.remove('hidden');
+      });
+    }
+
     function render() {
+      if (state.playMode === 'majority') {
+        renderMajority();
+        return;
+      }
       var currentCouple = couples[state.coupleIdx];
       var turn = getTurn(currentCouple.id);
       var qList = getCoupleQuestions(state.coupleIdx);
@@ -2928,6 +3435,10 @@
       body.innerHTML = (
         '<div class="tv-toolbar">' +
           '<div class="tv-toolbar-left">' +
+            '<div class="form-group"><label>Modo</label><select id="st-play-mode" class="form-control">' +
+              '<option value="couple" selected>Equipe / Casal (Clássico)</option>' +
+              '<option value="majority">Individual (Maioria da Turma)</option>' +
+            '</select></div>' +
             '<div class="form-group"><label>Casal da vez</label><select id="st-couple" class="form-control">' + coupleOpts + '</select></div>' +
             '<div class="form-group"><label>Perguntas por casal</label><select id="st-count-opt" class="form-control">' +
               '<option value="5" ' + (state.questionsPerCouple === 5 ? 'selected' : '') + '>5 perguntas</option>' +
@@ -2947,6 +3458,12 @@
           '<div id="st-fb" class="tv-feedback hidden"></div>' +
         '</div>'
       );
+
+      document.getElementById('st-play-mode').addEventListener('change', function () {
+        clearTimeouts();
+        state.playMode = this.value === 'majority' ? 'majority' : 'couple';
+        render();
+      });
 
       document.getElementById('st-couple').addEventListener('change', function () {
         clearTimeouts();
