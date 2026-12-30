@@ -305,7 +305,8 @@ body.theme-dark .sticky-scoreboard {
 }
 
 .btn:hover {
-  background: var(--border-subtle);
+  background: #cde0ff;
+  color: var(--text-main);
 }
 
 .btn:active {
@@ -3764,8 +3765,15 @@ body.tv-mode .turn-spotlight-person {
 }
 
 .btn:hover {
+  background: #cde0ff;
+  color: #171a2b;
   transform: translate(-1px, -1px);
   box-shadow: 4px 4px 0 var(--border-subtle);
+}
+
+.btn-ghost:hover {
+  background: #fef3c7;
+  color: #171a2b;
 }
 
 .btn:active {
@@ -3777,7 +3785,10 @@ body.theme-dark .btn {
   box-shadow: 3px 3px 0 #070414;
 }
 
-body.theme-dark .btn:hover {
+body.theme-dark .btn:hover,
+body.theme-dark .btn-ghost:hover {
+  background: #382d7a;
+  color: #ffffff;
   box-shadow: 4px 4px 0 #070414;
 }
 
@@ -3787,8 +3798,10 @@ body.theme-dark .btn:hover {
   border-color: var(--border-subtle);
 }
 
-.btn-gold:hover {
+.btn-gold:hover,
+body.theme-dark .btn-gold:hover {
   background: #fde047;
+  color: #171a2b;
   border-color: var(--border-subtle);
 }
 
@@ -3798,8 +3811,10 @@ body.theme-dark .btn:hover {
   border-color: var(--border-subtle);
 }
 
-.btn-red:hover {
+.btn-red:hover,
+body.theme-dark .btn-red:hover {
   background: #e11d48;
+  color: #ffffff;
 }
 
 .couple-card,
