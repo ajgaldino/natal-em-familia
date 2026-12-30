@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Natal em Família — Celebração do Nascimento de Cristo</title>
+  <title>Gincana em Família — Jogos na TV &amp; Celulares</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Playfair+Display:ital,wght@0,500;0,600;0,700;1,500&display=swap" rel="stylesheet" />
@@ -25,14 +25,17 @@
           <path d="M424 41 L486 103" />
           <path d="M486 41 L424 103" />
           <circle cx="455" cy="72" r="22" stroke-dasharray="3 4" />
-          <path d="M40 198 C120 184 185 190 250 198 L250 176 L284 176 L284 192 L318 168 L352 192 L352 180 L388 180 L388 198 C445 186 500 184 550 198" />
+          <circle cx="340" cy="48" r="3" />
+          <circle cx="390" cy="145" r="2.5" />
+          <circle cx="515" cy="135" r="3" />
+          <path d="M295 162 L303 142 L311 162 L331 170 L311 178 L303 198 L295 178 L275 170 Z" />
         </g>
       </svg>
 
       <div class="hero-content">
-        <div class="hero-badge">24 &amp; 25 DE DEZEMBRO · NASCIMENTO DE CRISTO · TV + CELULARES (V2)</div>
-        <h1>Natal <em>em Família</em></h1>
-        <p>“Hoje, na cidade de Davi, nasceu o Salvador” — Lucas 2:11</p>
+        <div class="hero-badge">GINCANA DE CASAIS · FESTA &amp; CELEBRAÇÃO · TV + CELULARES</div>
+        <h1>Gincana <em>em Família</em></h1>
+        <p>Desafios ao vivo na TV e no celular para reunir a família e celebrar juntos</p>
       </div>
       <div class="hero-actions">
         <button id="btn-live-room" class="btn btn-gold" type="button"><span class="ui-icon" style="width:15px;height:15px;"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="7" y="2" width="10" height="20" rx="2"/><line x1="12" y1="18" x2="12.01" y2="18"/></svg></span> Conectar Celulares <span id="live-count-badge" class="live-dot-badge">0</span></button>
@@ -64,9 +67,9 @@
       </div>
 
       <div class="filters-group">
-        <button class="filter-pill active" type="button" data-day="all">Todos os dias</button>
-        <button class="filter-pill" type="button" data-day="24">24/12 Noite</button>
-        <button class="filter-pill" type="button" data-day="25">25/12 Dia</button>
+        <button class="filter-pill active" type="button" data-day="all">Todos os blocos</button>
+        <button class="filter-pill" type="button" data-day="24">Bloco 1 · Noite</button>
+        <button class="filter-pill" type="button" data-day="25">Bloco 2 · Dia</button>
         <span class="filter-divider" aria-hidden="true"></span>
         <button class="filter-pill active" type="button" data-status="all">Todas</button>
         <button class="filter-pill" type="button" data-status="pending">Pendentes</button>
@@ -126,10 +129,10 @@
             <input id="field-title" class="form-control" type="text" required placeholder="Ex: Desafio do Copo com Balão" />
           </div>
           <div class="form-group">
-            <label for="field-day">Dia *</label>
+            <label for="field-day">Bloco *</label>
             <select id="field-day" class="form-control">
-              <option value="24">24/12 (Noite)</option>
-              <option value="25">25/12 (Dia)</option>
+              <option value="24">Bloco 1 (Noite)</option>
+              <option value="25">Bloco 2 (Dia)</option>
             </select>
           </div>
           <div class="form-group">
@@ -247,7 +250,7 @@
     <div class="modal-card modal-wide">
       <div class="modal-head">
         <div>
-          <h3 id="cm-modal-title"><span class="ui-icon" style="width:18px;height:18px;"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 4h12l-1.5 15a2 2 0 0 1-2 1.8H9.5a2 2 0 0 1-2-1.8Z"/><path d="M5 4h14"/></svg></span> Memória dos Copos de Natal (Digital)</h3>
+          <h3 id="cm-modal-title"><span class="ui-icon" style="width:18px;height:18px;"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 4h12l-1.5 15a2 2 0 0 1-2 1.8H9.5a2 2 0 0 1-2-1.8Z"/><path d="M5 4h14"/></svg></span> Memória dos Copos (Digital)</h3>
           <p class="milestone-note">Memorize a pirâmide de copos antes do tempo acabar e reconstrua de memória!</p>
         </div>
         <button class="modal-close" type="button" data-close-modal aria-label="Fechar">✕</button>
@@ -328,6 +331,7 @@
   <script src="supabase-config.js"></script>
   <script src="icons.js"></script>
   <script src="games-data.js"></script>
+  <script src="quiz-bank.js"></script>
   <script src="sync-host.js"></script>
   <script src="app.js"></script>
   <script src="cup-memory.js"></script>

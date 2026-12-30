@@ -21,7 +21,7 @@
       var saved = localStorage.getItem(ROOM_KEY);
       if (saved && saved.trim().length >= 3) return normalizeCode(saved);
     } catch (e) {}
-    return normalizeCode(cfg.defaultRoom || 'NATAL25');
+    return normalizeCode(cfg.defaultRoom || 'FESTA26');
   }
 
   function loadHostToken() {
@@ -38,7 +38,7 @@
 
   function normalizeCode(val) {
     var cleaned = String(val || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 16);
-    return cleaned.length >= 3 ? cleaned : 'NATAL25';
+    return cleaned.length >= 3 ? cleaned : 'FESTA26';
   }
 
   function escapeHtml(str) {

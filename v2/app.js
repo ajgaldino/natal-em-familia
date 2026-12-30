@@ -422,8 +422,8 @@
       items.sort(function (a, b) { return a.sort - b.sort; });
 
       var dayLabel = day === '24'
-        ? ic('moon', 18) + ' 24 de Dezembro — Véspera (Noite)'
-        : ic('sun', 18) + ' 25 de Dezembro — Dia de Natal';
+        ? ic('moon', 18) + ' Bloco 1 — Noite de Festa'
+        : ic('sun', 18) + ' Bloco 2 — Dia Seguinte';
       html += '<section class="day-block">';
       html += '<div class="day-header"><h3 class="day-title">' + dayLabel + '</h3><span class="day-count">' + dayGames.length + (dayGames.length === 1 ? ' brincadeira' : ' brincadeiras') + '</span></div>';
 
@@ -850,7 +850,7 @@
       tieNote.textContent = 'Empate técnico em 1º lugar! Sugestão: façam 1 pergunta relâmpago de desempate ou uma rodada extra de 30 segundos.';
       tieNote.classList.remove('hidden');
     } else {
-      banner.innerHTML = '<div class="trophy">' + ic('trophy', 30) + '</div><h4>' + escapeHtml(top.couple.name) + '</h4><p class="milestone-note">Grande Casal Campeão do Natal com ' + top.total + ' pontos!</p>';
+      banner.innerHTML = '<div class="trophy">' + ic('trophy', 30) + '</div><h4>' + escapeHtml(top.couple.name) + '</h4><p class="milestone-note">Grande Casal Campeão da Festa com ' + top.total + ' pontos!</p>';
       tieNote.classList.add('hidden');
       launchConfetti();
     }

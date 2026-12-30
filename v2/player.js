@@ -24,12 +24,12 @@
       var q = sp.get('sala');
       if (q && q.trim().length >= 3) return normalizeCode(q);
     } catch (e) {}
-    return normalizeCode(cfg.defaultRoom || 'NATAL25');
+    return normalizeCode(cfg.defaultRoom || 'FESTA26');
   }
 
   function normalizeCode(val) {
     var cleaned = String(val || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 16);
-    return cleaned.length >= 3 ? cleaned : 'NATAL25';
+    return cleaned.length >= 3 ? cleaned : 'FESTA26';
   }
 
   function loadIdentity() {
@@ -225,7 +225,7 @@
           '<input id="p-room-input" class="form-control" type="text" value="' + escapeHtml(state.roomCode) + '" maxlength="16" style="text-transform:uppercase;" />' +
           '<button id="p-room-join" class="btn btn-gold" type="button">Conectar</button>' +
         '</div>' +
-        '<div class="milestone-note">Digite o código mostrado na TV (padrão: NATAL25).</div>' +
+        '<div class="milestone-note">Digite o código mostrado na TV (padrão: FESTA26).</div>' +
       '</div>'
     );
 
@@ -577,11 +577,11 @@
         );
       }
       var PADS = [
-        { id: 0, icon: 'angel', cls: 'pad-gold' },
-        { id: 1, icon: 'star', cls: 'pad-blue' },
-        { id: 2, icon: 'dove', cls: 'pad-red' },
+        { id: 0, icon: 'star', cls: 'pad-gold' },
+        { id: 1, icon: 'zap', cls: 'pad-blue' },
+        { id: 2, icon: 'heart', cls: 'pad-red' },
         { id: 3, icon: 'crown', cls: 'pad-green' },
-        { id: 4, icon: 'candle', cls: 'pad-purple' },
+        { id: 4, icon: 'flame', cls: 'pad-purple' },
         { id: 5, icon: 'bell', cls: 'pad-orange' }
       ];
       var activePads = PADS.slice(0, padCount);

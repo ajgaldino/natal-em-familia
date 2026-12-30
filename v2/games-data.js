@@ -1,15 +1,15 @@
 window.NATAL_DEFAULTS = {
   couples: [
-    { id: 'casal-1', name: 'Casal 1', emoji: 'angel', color: '#f5c451' },
-    { id: 'casal-2', name: 'Casal 2', emoji: 'dove', color: '#38bdf8' },
-    { id: 'casal-3', name: 'Casal 3', emoji: 'star', color: '#fb7185' }
+    { id: 'casal-1', name: 'Casal 1', emoji: 'crown', color: '#f5c451' },
+    { id: 'casal-2', name: 'Casal 2', emoji: 'star', color: '#38bdf8' },
+    { id: 'casal-3', name: 'Casal 3', emoji: 'flame', color: '#fb7185' }
   ],
   milestones: [
     {
       id: 'ceia-natal',
       day: '24',
       time: '22:15',
-      title: 'Ceia de Natal',
+      title: 'Jantar / Ceia em Família',
       icon: 'utensils',
       note: 'Pausa para jantar, brindes e fotos em família.'
     },
@@ -17,15 +17,15 @@ window.NATAL_DEFAULTS = {
       id: 'meia-noite',
       day: '24',
       time: '00:00',
-      title: 'Meia-Noite & Troca de Presentes',
+      title: 'Contagem Regressiva & Virada!',
       icon: 'gift',
-      note: 'Feliz Natal! Abraços e entrega dos presentes.'
+      note: 'Brinde, abraços e celebração da virada em família.'
     },
     {
       id: 'almoco-natal',
       day: '25',
       time: '12:30',
-      title: 'Almoço de Natal',
+      title: 'Almoço em Família',
       icon: 'wine',
       note: 'Recarregar as energias antes das provas da tarde.'
     }
@@ -118,7 +118,7 @@ window.NATAL_DEFAULTS = {
       category: 'Jogo na TV',
       pointsPreset: [30, 20, 10],
       scoringNote: 'Cada casal gira 1 vez na TV! A tela mostra exatamente o que fazer ao cair em cada fatia (bônus, desafio, refrão ou roubar pontos).',
-      description: 'Primeira parada da Roleta da Sorte no meio da noite de 24/12! Cada casal gira 1 vez para ganhar pontos extras ou cumprir um mini-desafio rápido.',
+      description: 'Primeira parada da Roleta da Sorte no meio do Bloco 1! Cada casal gira 1 vez para ganhar pontos extras ou cumprir um mini-desafio rápido.',
       rules: [
         'Escolha o casal da vez (sugestão: do 3º lugar para o 1º) e clique em "Girar Roleta!".',
         'Leia na tela a instrução exata da fatia sorteada (algumas dão pontos diretos e outras sorteiam um desafio ou refrão).',
@@ -160,7 +160,7 @@ window.NATAL_DEFAULTS = {
       duration: '20 min',
       timerSeconds: 5,
       interactiveGame: 'cup-memory',
-      title: 'Memória dos Copos de Natal (Digital)',
+      title: 'Memória dos Copos (Digital)',
       category: 'Digital + Instagram',
       pointsPreset: [30, 20, 10],
       scoringNote: 'Todos os 3 casais passam pelas 3 fases (com ordem de copos diferente para cada casal)! Soma total de acertos define o pódio (30 / 20 / 10).',
@@ -234,21 +234,21 @@ window.NATAL_DEFAULTS = {
       timerSeconds: 60,
       interactiveGame: 'race-timer-tv',
       timerMode: 'individual',
-      title: 'Torre Equilibrista com Bola de Natal',
+      title: 'Torre Equilibrista com Bolinha',
       category: 'Instagram + TV',
       pointsPreset: [30, 20, 10],
       scoringNote: 'Clique em "Cronômetro TV" para marcar o tempo de cada integrante do casal por vez! Soma dos tempos define o pódio (30 / 20 / 10).',
-      description: 'Inspirado no Reels: empilhe todos os copos da fileira em uma única torre mantendo uma bola de Natal equilibrada no topo do primeiro copo — sem tocar na bola!',
+      description: 'Inspirado no Reels: empilhe todos os copos da fileira em uma única torre mantendo uma bolinha equilibrada no topo do primeiro copo — sem tocar na bola!',
       rules: [
         'Disponha 6 a 8 copos descartáveis virados de boca para baixo em fileira ou zigue-zague sobre a mesa para cada casal.',
-        'Coloque 1 bola de árvore de Natal (ou bolinha de pingue-pongue) equilibrada no fundo do primeiro copo.',
+        'Coloque 1 bolinha de pingue-pongue (ou enfeite redondo leve) equilibrada no fundo do primeiro copo.',
         'Usando apenas uma mão no copo (proibido encostar na bola!), levante o copo e encaixe-o por cima do próximo copo da fileira, levantando a pilha cada vez maior até recolher todos os copos.',
         'Se a bola cair, o jogador precisa parar, recolocar a bola no topo da pilha e continuar de onde parou (perdendo segundos preciosos!).',
         'Em revezamento de casal (metade dos copos cada um, passando a torre equilibrada pro parceiro!), vence quem terminar toda a fileira primeiro (ou em menor tempo no cronômetro)!'
       ],
       materials: [
         '18 a 24 copos descartáveis (6 a 8 por pista)',
-        '3 bolas de árvore de Natal (ou bolinhas de pingue-pongue)',
+        '3 bolinhas de pingue-pongue (ou enfeites leves)',
         '1 mesa livre'
       ],
       referenceUrl: ''
@@ -342,7 +342,7 @@ window.NATAL_DEFAULTS = {
       category: 'Jogo na TV',
       pointsPreset: [30, 20, 10],
       scoringNote: 'Segunda parada da Roleta da Sorte! Cada casal gira 1 vez na TV com instruções na tela.',
-      description: 'Segunda rodada da Roleta da Sorte no meio da manhã de Natal (25/12) para movimentar o placar antes do almoço!',
+      description: 'Segunda rodada da Roleta da Sorte no Bloco 2 para movimentar o placar antes do almoço!',
       rules: [
         'Escolha o casal da vez (sugestão: do 3º lugar para o 1º) e clique em "Girar Roleta!".',
         'Siga a descrição exibida na TV para a fatia sorteada (desafio relâmpago, refrão, bônus ou roubar 10 pts do líder).',
@@ -360,11 +360,11 @@ window.NATAL_DEFAULTS = {
       duration: '15 min',
       timerSeconds: 60,
       interactiveGame: 'genius-tv',
-      title: 'Sequência Genius Natalina (Memória Musical)',
+      title: 'Sequência Genius Musical (Memória Musical)',
       category: 'Jogo na TV',
       pointsPreset: [30, 20, 10],
       scoringNote: '3 rodadas progressivas (4, 5 e 6 cores), 1 integrante por vez! A soma dos níveis dos dois integrantes de cada casal nas 3 rodadas define o pódio (30 / 20 / 10).',
-      description: 'Os símbolos cristãos acendem e tocam notas musicais na TV e no celular em 3 rodadas progressivas: Rodada 1 com 4 cores, Rodada 2 com 5 cores e Rodada 3 com 6 cores. Cada integrante joga sua vez e os níveis se somam no placar do casal!',
+      description: 'Os símbolos luminosos acendem e tocam notas musicais na TV e no celular em 3 rodadas progressivas: Rodada 1 com 4 cores, Rodada 2 com 5 cores e Rodada 3 com 6 cores. Cada integrante joga sua vez e os níveis se somam no placar do casal!',
       rules: [
         'São 3 rodadas progressivas por integrante: Rodada 1 com 4 cores, Rodada 2 com 5 cores e Rodada 3 com 6 cores.',
         'Clique em "Jogar na TV" — o painel conduz automaticamente cada integrante por vez (alternando entre os casais).',
@@ -383,7 +383,7 @@ window.NATAL_DEFAULTS = {
       duration: '20 min',
       timerSeconds: 60,
       interactiveGame: 'taboo-tv',
-      title: 'Senha / Tabu de Natal (De Costas pra TV)',
+      title: 'Senha / Tabu em Família (De Costas pra TV)',
       category: 'Jogo na TV',
       pointsPreset: [30, 20, 10],
       scoringNote: 'Mais de 80 cartas aleatórias em 60s na TV! +1 por acerto e -1 se falar palavra proibida. Maior placar leva 30 / 20 / 10.',
@@ -455,7 +455,7 @@ window.NATAL_DEFAULTS = {
       duration: '25 min',
       timerSeconds: 60,
       interactiveGame: 'mimica-tv',
-      title: 'Mímica Natalina Contra o Relógio',
+      title: 'Mímica Contra o Relógio',
       category: 'Diversão + TV',
       pointsPreset: [30, 20, 10],
       scoringNote: 'Clique em "Jogar na TV" para exibir as palavras na telona! 2 turnos de 60s por casal (cada um faz a mímica 1x) — 30 / 20 / 10.',
@@ -577,16 +577,16 @@ window.NATAL_DEFAULTS = {
       duration: '25 min',
       timerSeconds: 10,
       interactiveGame: 'jeopardy-natal',
-      title: 'Grande Final: Show do Natal (Jeopardy 2x)',
+      title: 'Grande Final: Show de Conhecimentos Gerais (30 Perguntas)',
       category: 'Final 2x',
       pointsPreset: [60, 40, 20],
-      scoringNote: '15 perguntas sobre o Nascimento e a Vida de Jesus (5 Fáceis, 5 Médias e 5 Difíceis) + 5 perguntas Muito Difíceis de desempate! 10s para responder, +5 pts por acerto.',
-      description: 'A prova decisiva da gincana! São 15 perguntas sobre o nascimento e a vida de Jesus (5 Fáceis, 5 Médias e 5 Difíceis) + 5 extras Muito Difíceis se houver empate: todos os casais respondem em 10 segundos no papel ou celular.',
+      scoringNote: '30 perguntas gerais (10 Fáceis, 10 Médias e 10 Difíceis) de um banco com +1.800 perguntas e fila sem repetir (+ 5 Muito Difíceis se empatar)! 10s para responder, +5 pts por acerto.',
+      description: 'A prova decisiva da gincana! São 30 perguntas de Conhecimentos Gerais (Geografia, Ciências, História, Cinema, Esportes, Música e Curiosidades) puxadas de uma fila inteligente de +1.800 perguntas: todos os casais respondem em 10 segundos no papel ou celular.',
       rules: [
         'Cada casal recebe papel e caneta (ou usa o celular). Abra "Jogar na TV" e exiba uma pergunta por vez.',
         'Após exibir a pergunta, inicie o cronômetro de 10 segundos para os casais responderem.',
         'Quando o tempo acabar, todos mostram as respostas ao mesmo tempo e você marca os casais que acertaram (+5 pontos por pergunta).',
-        'Ao final das 15 perguntas, se houver empate, libere as 5 perguntas extras Muito Difíceis (D1 a D5) e depois revele o Casal Campeão do Natal!'
+        'Ao final das 30 perguntas, se houver empate, libere até 5 perguntas extras Muito Difíceis (D1 a D5) da fila e revele o Casal Campeão!'
       ],
       materials: [
         'Papel e caneta para cada casal (3 kits)',

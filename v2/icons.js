@@ -79,15 +79,15 @@
   };
 
   var COUPLE_EMBLEMS = [
-    { key: 'angel', label: 'Anjo' },
-    { key: 'dove', label: 'Pomba' },
-    { key: 'star', label: 'Estrela de Belém' },
-    { key: 'cross', label: 'Cruz' },
-    { key: 'candle', label: 'Vela' },
     { key: 'crown', label: 'Coroa' },
-    { key: 'bible', label: 'Bíblia' },
-    { key: 'lamb', label: 'Cordeiro' },
-    { key: 'church', label: 'Igreja' }
+    { key: 'star', label: 'Estrela' },
+    { key: 'flame', label: 'Chama' },
+    { key: 'trophy', label: 'Troféu' },
+    { key: 'heart', label: 'Coração' },
+    { key: 'sun', label: 'Sol' },
+    { key: 'moon', label: 'Lua' },
+    { key: 'zap', label: 'Raio' },
+    { key: 'sparkles', label: 'Brilho' }
   ];
 
   var EMOJI_TO_KEY = {

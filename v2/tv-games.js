@@ -568,47 +568,17 @@
   }
 
   // =========================================================
-  // 2. SENHA / TABU DE NATAL
+  // 2. SENHA / TABU EM FAMÍLIA
   // =========================================================
   var TABOO_DECK = [
-    { word: 'PANETONE', forbid: ['Natal', 'Fruta', 'Chocotone'] },
-    { word: 'PAPAI NOEL', forbid: ['Barba', 'Vermelho', 'Presente'] },
-    { word: 'ÁRVORE DE NATAL', forbid: ['Pinheiro', 'Bola', 'Pisca-pisca'] },
-    { word: 'CHAMINÉ', forbid: ['Casa', 'Fumaça', 'Telhado'] },
-    { word: 'RENA', forbid: ['Trenó', 'Nariz', 'Papai Noel'] },
-    { word: 'RABANADA', forbid: ['Pão', 'Canela', 'Doce'] },
-    { word: 'AMIGO OCULTO', forbid: ['Presente', 'Sorteio', 'Secreto'] },
-    { word: 'CEIA DE NATAL', forbid: ['Jantar', 'Comida', 'Meia-noite'] },
-    { word: 'PERU DE NATAL', forbid: ['Ave', 'Assado', 'Chester'] },
-    { word: 'BONECO DE NEVE', forbid: ['Gelo', 'Cenoura', 'Frio'] },
-    { word: 'MEIA-NOITE', forbid: ['Relógio', 'Doze', 'Abraço'] },
-    { word: 'PISCA-PISCA', forbid: ['Luz', 'Brilho', 'Árvore'] },
-    { word: 'UVA-PASSA', forbid: ['Arroz', 'Seca', 'Fruta'] },
-    { word: 'PRESÉPIO', forbid: ['Jesus', 'Manjedoura', 'Maria'] },
-    { word: 'GUIRLANDA', forbid: ['Porta', 'Redonda', 'Enfeite'] },
-    { word: 'TRENÓ', forbid: ['Rena', 'Voar', 'Papai Noel'] },
-    { word: 'ESTRELINHA', forbid: ['Céu', 'Ponta', 'Brilhar'] },
-    { word: 'SINO DE NATAL', forbid: ['Barulho', 'Tocar', 'Bater'] },
-    { word: 'BENGALA DOCE', forbid: ['Listrada', 'Açúcar', 'Vermelha'] },
-    { word: 'DUENDE', forbid: ['Ajudante', 'Fábrica', 'Brinquedo'] },
     { word: 'FOGOS DE ARTIFÍCIO', forbid: ['Céu', 'Barulho', 'Brilho'] },
-    { word: 'ROBERTO CARLOS', forbid: ['Especial', 'Rei', 'Cantar'] },
-    { word: 'NOITE FELIZ', forbid: ['Música', 'Cantar', 'Canção'] },
-    { word: 'EMBRULHO', forbid: ['Papel', 'Laço', 'Presente'] },
+    { word: 'CONTAGEM REGRESSIVA', forbid: ['Dez', 'Meia-noite', 'Relógio'] },
+    { word: 'MEIA-NOITE', forbid: ['Relógio', 'Doze', 'Abraço'] },
     { word: 'BRINDE', forbid: ['Taça', 'Champanhe', 'Saúde'] },
-    { word: 'CARTÃO DE NATAL', forbid: ['Escrever', 'Mensagem', 'Papel'] },
-    { word: 'SOFÁ', forbid: ['Sala', 'Sentar', 'TV'] },
+    { word: 'AMIGO OCULTO', forbid: ['Presente', 'Sorteio', 'Secreto'] },
     { word: 'CHURRASCO', forbid: ['Carne', 'Grelha', 'Domingo'] },
-    { word: 'MEIA NA LAREIRA', forbid: ['Pendurar', 'Pé', 'Presente'] },
-    { word: 'FAROFINHA', forbid: ['Farinha', 'Bacon', 'Ceia'] },
-    { word: 'SALPICÃO', forbid: ['Frango', 'Maionese', 'Batata palha'] },
-    { word: 'CHESTER', forbid: ['Ave', 'Peru', 'Natal'] },
-    { word: 'CHOCOTONE', forbid: ['Chocolate', 'Panetone', 'Gotas'] },
-    { word: 'POLO NORTE', forbid: ['Frio', 'Gelo', 'Papai Noel'] },
-    { word: 'GORRO VERMELHO', forbid: ['Cabeça', 'Chapéu', 'Noel'] },
-    { word: 'FELIZ NATAL', forbid: ['Desejar', 'Festa', 'Dezembro'] },
-    { word: 'FOTO EM FAMÍLIA', forbid: ['Celular', 'Sorrir', 'Câmera'] },
-    { word: 'MÚSICA DA SIMONE', forbid: ['Então é Natal', 'Cantora', 'O que você fez'] },
+    { word: 'SOFÁ', forbid: ['Sala', 'Sentar', 'TV'] },
+    { word: 'FESTA SURPRESA', forbid: ['Aniversário', 'Esconder', 'Convidado'] },
     { word: 'BRIGADEIRO', forbid: ['Chocolate', 'Leite condensado', 'Festa'] },
     { word: 'PRAIA', forbid: ['Mar', 'Areia', 'Sol'] },
     { word: 'CAFÉ', forbid: ['Xícara', 'Quente', 'Acordar'] },
@@ -631,7 +601,7 @@
     { word: 'CACHORRO', forbid: ['Latir', 'Amigo', 'Osso'] },
     { word: 'GATO', forbid: ['Miar', 'Bigode', 'Felino'] },
     { word: 'DINHEIRO', forbid: ['Carteira', 'Pagar', 'Banco'] },
-    { word: 'CASAMENTO', forbid: ['Noiva', 'Aliança', 'Igreja'] },
+    { word: 'CASAMENTO', forbid: ['Noiva', 'Aliança', 'Festa'] },
     { word: 'FÉRIAS', forbid: ['Viajar', 'Descansar', 'Trabalho'] },
     { word: 'CAMISETA', forbid: ['Roupa', 'Vestir', 'Manga'] },
     { word: 'ÓCULOS', forbid: ['Olhos', 'Enxergar', 'Lente'] },
@@ -648,11 +618,33 @@
     { word: 'BIBLIOTECA', forbid: ['Livro', 'Silêncio', 'Ler'] },
     { word: 'CHOCOLATE', forbid: ['Doce', 'Cacau', 'Barra'] },
     { word: 'HAMBÚRGUER', forbid: ['Pão', 'Carne', 'Lanche'] },
-    { word: 'ESTRELA DE BELÉM', forbid: ['Céu', 'Magos', 'Brilhar'] },
-    { word: 'MANJEDOURA', forbid: ['Jesus', 'Palha', 'Berço'] },
-    { word: 'ANJO', forbid: ['Asas', 'Céu', 'Gabriel'] },
-    { word: 'PASTORES', forbid: ['Ovelhas', 'Campo', 'Rebanho'] },
-    { word: 'REIS MAGOS', forbid: ['Ouro', 'Oriente', 'Presentes'] }
+    { word: 'FOTO EM FAMÍLIA', forbid: ['Celular', 'Sorrir', 'Câmera'] },
+    { word: 'KARAOKÊ', forbid: ['Cantar', 'Microfone', 'Música'] },
+    { word: 'BARALHO', forbid: ['Carta', 'Jogo', 'Truco'] },
+    { word: 'DOMINÓ', forbid: ['Peça', 'Bolinha', 'Mesa'] },
+    { word: 'MICROONDAS', forbid: ['Esquentar', 'Cozinha', 'Minuto'] },
+    { word: 'VENTILADOR', forbid: ['Vento', 'Calor', 'Hélice'] },
+    { word: 'MOCHILA', forbid: ['Costas', 'Viagem', 'Zíper'] },
+    { word: 'PANELA DE PRESSÃO', forbid: ['Feijão', 'Cozinhar', 'Chiado'] },
+    { word: 'CHINELO', forbid: ['Pé', 'Dedo', 'Havaianas'] },
+    { word: 'SEMÁFORO', forbid: ['Verde', 'Vermelho', 'Trânsito'] },
+    { word: 'PASSAPORTE', forbid: ['Viagem', 'Carimbo', 'Aeroporto'] },
+    { word: 'BOLO DE ANIVERSÁRIO', forbid: ['Vela', 'Parabéns', 'Festa'] },
+    { word: 'DESPERTADOR', forbid: ['Acordar', 'Manhã', 'Barulho'] },
+    { word: 'TAPETE', forbid: ['Chão', 'Sala', 'Pisar'] },
+    { word: 'CADEIRA', forbid: ['Sentar', 'Mesa', 'Quatro pés'] },
+    { word: 'TESOURA', forbid: ['Cortar', 'Papel', 'Dedo'] },
+    { word: 'BALÃO DE FESTA', forbid: ['Bexiga', 'Encher', 'Estourar'] },
+    { word: 'GUARDA-ROUPA', forbid: ['Armário', 'Cabide', 'Quarto'] },
+    { word: 'CONTROLE REMOTO', forbid: ['Pilha', 'Canal', 'Televisão'] },
+    { word: 'FONE DE OUVIDO', forbid: ['Música', 'Escutar', 'Bluetooth'] },
+    { word: 'CARREGADOR', forbid: ['Bateria', 'Tomada', 'Cabo'] },
+    { word: 'CALENDÁRIO', forbid: ['Mês', 'Dia', 'Ano'] },
+    { word: 'LANTERNA', forbid: ['Escuro', 'Luz', 'Pilha'] },
+    { word: 'MÁQUINA DE LAVAR', forbid: ['Roupa', 'Sabão', 'Água'] },
+    { word: 'PISTA DE DANÇA', forbid: ['Música', 'DJ', 'Festa'] },
+    { word: 'CAMPEÃO', forbid: ['Primeiro', 'Troféu', 'Vencer'] },
+    { word: 'MEDALHA', forbid: ['Ouro', 'Pescoço', 'Pódio'] }
   ];
 
   function mountTaboo(body, gameId) {
@@ -914,7 +906,7 @@
       syncGame({
         type: 'taboo-tv',
         gameId: gameId,
-        title: 'Senha / Tabu de Natal',
+        title: 'Senha / Tabu em Família',
         phase: state.phase,
         activeCoupleName: cur.couple.name,
         secretTarget: { coupleId: cur.couple.id, memberIdx: (cur.roundIdx + 1) % 2 },
@@ -1351,18 +1343,18 @@
 
 
   // =========================================================
-  // 4. SEQUÊNCIA GENIUS NATALINA (1 INTEGRANTE POR VEZ + SOMA DO CASAL)
+  // 4. SEQUÊNCIA GENIUS MUSICAL (1 INTEGRANTE POR VEZ + SOMA DO CASAL)
   // =========================================================
   function mountGenius(body, gameId) {
     var api = getAPI();
     var couples = api.getCouples();
     var slots = buildTurnSlots(couples, 'individual');
     var PADS = [
-      { id: 0, icon: 'angel', cls: 'pad-gold', freq: 261.63 },
-      { id: 1, icon: 'star', cls: 'pad-blue', freq: 329.63 },
-      { id: 2, icon: 'dove', cls: 'pad-red', freq: 392.00 },
+      { id: 0, icon: 'star', cls: 'pad-gold', freq: 261.63 },
+      { id: 1, icon: 'zap', cls: 'pad-blue', freq: 329.63 },
+      { id: 2, icon: 'heart', cls: 'pad-red', freq: 392.00 },
       { id: 3, icon: 'crown', cls: 'pad-green', freq: 523.25 },
-      { id: 4, icon: 'candle', cls: 'pad-purple', freq: 587.33 },
+      { id: 4, icon: 'flame', cls: 'pad-purple', freq: 587.33 },
       { id: 5, icon: 'bell', cls: 'pad-orange', freq: 659.25 }
     ];
     var ROUND_PAD_COUNTS = [4, 5, 6];
@@ -1798,56 +1790,74 @@
   }
 
   // =========================================================
-  // 5. GRANDE FINAL: SHOW DO NATAL (15 PERGUNTAS + 5 DESEMPATES — +5 PTS)
+  // 5. GRANDE FINAL: SHOW DE CONHECIMENTOS GERAIS (30 PERGUNTAS + 5 DESEMPATES)
   // =========================================================
-  var FINAL_QUIZ_QUESTIONS = [
-    // 5 Fáceis
-    { num: 1, level: 'Nível 1 • Fácil', pts: 5, q: 'Em que cidade Jesus nasceu e onde Ele foi deitado logo após nascer?', a: 'Em Belém, deitado em uma manjedoura (Lucas 2:4-7).' },
-    { num: 2, level: 'Nível 1 • Fácil', pts: 5, q: 'Qual era o nome da mãe e do pai terreno de Jesus?', a: 'Maria e José (Mateus 1:18-25).' },
-    { num: 3, level: 'Nível 1 • Fácil', pts: 5, q: 'Quantos discípulos (apóstolos) Jesus escolheu para caminharem com Ele mais de perto?', a: '12 discípulos (Mateus 10:1-4).' },
-    { num: 4, level: 'Nível 1 • Fácil', pts: 5, q: 'Quem batizou Jesus nas águas do rio Jordão?', a: 'João Batista (Mateus 3:13-17).' },
-    { num: 5, level: 'Nível 1 • Fácil', pts: 5, q: 'Qual foi o primeiro milagre público de Jesus, realizado em uma festa de casamento?', a: 'Transformou água em vinho em Caná da Galileia (João 2:1-11).' },
-    // 5 Médias
-    { num: 6, level: 'Nível 2 • Médio', pts: 5, q: 'Qual era o nome do anjo enviado por Deus para anunciar a Maria que ela daria à luz a Jesus?', a: 'Anjo Gabriel (Lucas 1:26-31).' },
-    { num: 7, level: 'Nível 2 • Médio', pts: 5, q: 'Quais foram os 3 presentes levados pelos magos do Oriente ao Menino Jesus?', a: 'Ouro, incenso e mirra (Mateus 2:11).' },
-    { num: 8, level: 'Nível 2 • Médio', pts: 5, q: 'Qual era a profissão de Pedro, André, Tiago e João antes de Jesus os chamar para segui-Lo?', a: 'Pescadores (Mateus 4:18-22).' },
-    { num: 9, level: 'Nível 2 • Médio', pts: 5, q: 'Na multiplicação dos pães para a multidão, quantos pães e quantos peixes o menino entregou?', a: '5 pães e 2 peixes (João 6:9).' },
-    { num: 10, level: 'Nível 2 • Médio', pts: 5, q: 'Qual era o nome do amigo de Jesus, irmão de Marta e Maria, que Ele ressuscitou após 4 dias no túmulo?', a: 'Lázaro (João 11:1-44).' },
-    // 5 Difíceis
-    { num: 11, level: 'Nível 3 • Difícil', pts: 5, q: 'Para qual país José e Maria fugiram com o Menino Jesus para escapar do rei Herodes?', a: 'Para o Egito (Mateus 2:13-15).' },
-    { num: 12, level: 'Nível 3 • Difícil', pts: 5, q: 'Qual era o nome do cobrador de impostos de baixa estatura que subiu em uma árvore para ver Jesus passar?', a: 'Zaqueu (Lucas 19:1-6).' },
-    { num: 13, level: 'Nível 3 • Difícil', pts: 5, q: 'O que significa o nome "Emanuel", citado na profecia sobre o nascimento de Jesus?', a: '"Deus conosco" (Mateus 1:23 / Isaías 7:14).' },
-    { num: 14, level: 'Nível 3 • Difícil', pts: 5, q: 'Com quantos anos o menino Jesus ficou no Templo em Jerusalém conversando com os mestres da Lei?', a: '12 anos (Lucas 2:42-46).' },
-    { num: 15, level: 'Nível 3 • Difícil', pts: 5, q: 'Qual era o nome do jardim onde Jesus orou intensamente na noite em que foi preso?', a: 'Jardim do Getsêmani (Mateus 26:36).' }
-  ];
+  var FINAL_MATCH_STORAGE_KEY = 'gincana_final_active_match_v1';
 
-  var FINAL_QUIZ_TIEBREAKERS = [
-    { num: 16, shortLabel: 'D1', isTiebreak: true, level: 'Desempate 1 • Muito Difícil', pts: 5, q: 'Qual profeta do Antigo Testamento anunciou séculos antes que o Messias nasceria em Belém?', a: 'Profeta Miqueias (Miqueias 5:2).' },
-    { num: 17, shortLabel: 'D2', isTiebreak: true, level: 'Desempate 2 • Muito Difícil', pts: 5, q: 'Quais foram os dois idosos cheios do Espírito Santo que reconheceram o Menino Jesus no Templo?', a: 'Simeão e a profetisa Ana (Lucas 2:25-38).' },
-    { num: 18, shortLabel: 'D3', isTiebreak: true, level: 'Desempate 3 • Muito Difícil', pts: 5, q: 'Apenas DOIS dos quatro Evangelhos narram a história do nascimento de Jesus. Quais são eles?', a: 'Mateus e Lucas.' },
-    { num: 19, shortLabel: 'D4', isTiebreak: true, level: 'Desempate 4 • Muito Difícil', pts: 5, q: 'Qual era o nome do governador da Síria citado por Lucas na época do recenseamento em que Jesus nasceu?', a: 'Quirino (Lucas 2:2).' },
-    { num: 20, shortLabel: 'D5', isTiebreak: true, level: 'Desempate 5 • Muito Difícil', pts: 5, q: 'Qual era o nome do servo do sumo sacerdote que teve a orelha cortada por Pedro e curada por Jesus no Getsêmani?', a: 'Malco (João 18:10 / Lucas 22:50-51).' }
-  ];
+  function drawQuizMatch(size) {
+    if (window.GeneralQuizBank) return window.GeneralQuizBank.drawMatch(size || 30);
+    return [];
+  }
+
+  function drawQuizTiebreaker(tbIndex, baseCount) {
+    if (window.GeneralQuizBank) return window.GeneralQuizBank.drawTiebreaker(tbIndex, baseCount);
+    return null;
+  }
 
   function mountJeopardy(body, gameId) {
     var api = getAPI();
     var couples = api.getCouples();
 
+    function loadSavedMatch() {
+      try {
+        var raw = localStorage.getItem(FINAL_MATCH_STORAGE_KEY);
+        if (raw) {
+          var parsed = JSON.parse(raw);
+          if (parsed && Array.isArray(parsed.baseQuestions) && parsed.baseQuestions.length) {
+            return parsed;
+          }
+        }
+      } catch (e) {}
+      return null;
+    }
+
+    var saved = loadSavedMatch();
+    var initialSize = saved && saved.matchSize ? saved.matchSize : 30;
+    var initialBase = saved ? saved.baseQuestions : drawQuizMatch(initialSize);
+    var initialTiebreakers = saved && Array.isArray(saved.tiebreakers) ? saved.tiebreakers : [];
+
     var state = {
-      qIdx: 0,
-      extraUnlocked: 0,
+      matchSize: initialSize,
+      baseQuestions: initialBase,
+      tiebreakers: initialTiebreakers,
+      qIdx: saved && typeof saved.qIdx === 'number' ? saved.qIdx : 0,
       phase: 'ready', // 'ready' | 'reading' | 'writing' | 'scoring' | 'summary'
       writeDuration: 10,
       timerLeft: 10,
       timerId: null,
       answerShown: false,
-      hitsByQ: {}, // { qIdx: { coupleId: true|false } }
-      phoneAnswers: {}, // { qIdx: { coupleId: { text, memberName } } }
-      doneQ: {}
+      hitsByQ: (saved && saved.hitsByQ) || {},
+      phoneAnswers: {},
+      doneQ: (saved && saved.doneQ) || {}
     };
 
+    function persistMatch() {
+      try {
+        localStorage.setItem(FINAL_MATCH_STORAGE_KEY, JSON.stringify({
+          matchSize: state.matchSize,
+          baseQuestions: state.baseQuestions,
+          tiebreakers: state.tiebreakers,
+          qIdx: state.qIdx,
+          hitsByQ: state.hitsByQ,
+          doneQ: state.doneQ
+        }));
+      } catch (e) {}
+    }
+
+    if (!saved) persistMatch();
+
     function getActiveQuestions() {
-      return FINAL_QUIZ_QUESTIONS.concat(FINAL_QUIZ_TIEBREAKERS.slice(0, state.extraUnlocked));
+      return state.baseQuestions.concat(state.tiebreakers);
     }
 
     onPhoneAction(function (act) {
@@ -1939,11 +1949,14 @@
     function render() {
       var questions = getActiveQuestions();
       var totalQ = questions.length;
-      var item = questions[state.qIdx] || questions[0];
+      if (state.qIdx >= totalQ) state.qIdx = Math.max(0, totalQ - 1);
+      var item = questions[state.qIdx] || { num: 1, level: 'Nível 1', cat: 'Geral', q: 'Sem perguntas carregadas.', a: '' };
       var qMap = ensureQMap(state.qIdx);
       var doneCount = Object.keys(state.doneQ).length;
+      var bankTotal = window.GeneralQuizBank ? window.GeneralQuizBank.getTotalCount() : totalQ;
+      var bankQueueRem = window.GeneralQuizBank ? window.GeneralQuizBank.getRemainingCount() : 0;
 
-      var stepperHtml = '<div class="cm-stepper" style="grid-template-columns:repeat(5,minmax(0,1fr));margin-bottom:12px;">' +
+      var stepperHtml = '<div class="cm-stepper jp-stepper-30" style="margin-bottom:12px;">' +
         questions.map(function (q, idx) {
           var cls = 'cm-step-pill';
           if (state.phase !== 'summary' && idx === state.qIdx) cls += ' current';
@@ -1977,11 +1990,11 @@
           );
         }).join('');
         var hasAnyTie = ranked.some(function (r, idx) { return idx > 0 && r.tieKey === ranked[idx - 1].tieKey; });
-        var hasMoreExtra = state.extraUnlocked < FINAL_QUIZ_TIEBREAKERS.length;
-        var nextExtraLabel = 'D' + (state.extraUnlocked + 1);
+        var hasMoreExtra = state.tiebreakers.length < 5;
+        var nextExtraLabel = 'D' + (state.tiebreakers.length + 1);
         var tieActionHtml = hasMoreExtra
           ? (hasAnyTie
-              ? '<div class="milestone-note" style="margin-top:12px;color:var(--red);"><strong>Empate detectado!</strong> Use uma pergunta extra de desempate:</div>' +
+              ? '<div class="milestone-note" style="margin-top:12px;color:var(--red);"><strong>Empate detectado!</strong> Use uma pergunta extra Muito Difícil da fila:</div>' +
                 '<div style="margin-top:8px;"><button id="jp-unlock-tb" class="btn btn-gold" type="button">' + ic('zap', 15) + ' Pergunta de Desempate (' + nextExtraLabel + ')</button></div>'
               : '<div style="margin-top:10px;"><button id="jp-unlock-tb" class="btn btn-sm btn-ghost" type="button">' + ic('plus', 14) + ' Pergunta Extra de Desempate (' + nextExtraLabel + ')</button></div>')
           : '';
@@ -1993,25 +2006,25 @@
             '<div class="taboo-controls" style="margin-top:14px;">' +
               '<button id="jp-apply-exact" class="btn btn-gold" type="button">' + ic('plus', 15) + ' Lançar Pontos Exatos (+5/acerto) no Placar Geral</button>' +
               '<button id="jp-apply-podium" class="btn btn-sm" type="button">' + ic('trophy', 14) + ' Aplicar Pódio Final (60/40/20)</button>' +
-              '<button id="jp-reset-all" class="btn btn-ghost" type="button">' + ic('rotate-ccw', 14) + ' Nova Rodada</button>' +
+              '<button id="jp-reset-all" class="btn btn-ghost" type="button">' + ic('rotate-ccw', 14) + ' Sortear Nova Rodada</button>' +
             '</div>' +
           '</div>'
         );
       } else if (state.phase === 'ready') {
         stageHtml = (
           '<div class="tv-stage-box">' +
-            '<div class="hero-badge" style="margin-bottom:10px;">Pergunta ' + item.num + ' de ' + totalQ + ' • ' + escapeHtml(item.level) + ' • +5 pts por casal</div>' +
+            '<div class="hero-badge" style="margin-bottom:10px;">Pergunta ' + item.num + ' de ' + totalQ + ' • ' + escapeHtml(item.level) + (item.cat ? ' • ' + escapeHtml(item.cat) : '') + ' • +5 pts</div>' +
             '<div class="sintonia-question" style="font-size:1.45rem;">' + ic('eye-off', 22) + ' Pergunta oculta</div>' +
-            '<p class="game-desc" style="margin-bottom:14px;">Deixem o papel e a caneta de cada casal prontos na mesa antes de exibir a pergunta!</p>' +
+            '<p class="game-desc" style="margin-bottom:14px;">Deixem o papel e a caneta (ou celular) prontos antes de exibir a pergunta!</p>' +
             '<button id="jp-show-q" class="btn btn-gold" type="button" style="font-size:1.05rem;padding:12px 24px;">' + ic('eye', 16) + ' Exibir Pergunta ' + item.num + '</button>' +
           '</div>'
         );
       } else if (state.phase === 'reading') {
         stageHtml = (
           '<div class="tv-stage-box">' +
-            '<div class="hero-badge" style="margin-bottom:10px;">Pergunta ' + item.num + ' de ' + totalQ + ' • ' + escapeHtml(item.level) + ' • Valendo +5 pts</div>' +
+            '<div class="hero-badge" style="margin-bottom:10px;">Pergunta ' + item.num + ' de ' + totalQ + ' • ' + escapeHtml(item.level) + (item.cat ? ' • ' + escapeHtml(item.cat) : '') + ' • Valendo +5 pts</div>' +
             '<div class="sintonia-question">' + escapeHtml(item.q) + '</div>' +
-            '<p class="game-desc" style="margin-bottom:14px;">' + ic('megaphone', 14) + ' Leia a pergunta e dispare o cronômetro de 10 segundos para os casais escreverem no papel!</p>' +
+            '<p class="game-desc" style="margin-bottom:14px;">' + ic('megaphone', 14) + ' Leia a pergunta e dispare o cronômetro de 10 segundos para os casais responderem!</p>' +
             '<button id="jp-start-timer" class="btn btn-gold" type="button" style="font-size:1.05rem;padding:12px 24px;">' + ic('timer', 16) + ' Iniciar Cronômetro (10s)</button>' +
           '</div>'
         );
@@ -2021,7 +2034,7 @@
         var ansCount = Object.keys(ansMap).length;
         stageHtml = (
           '<div class="tv-stage-box">' +
-            '<div class="hero-badge" style="margin-bottom:10px;">' + ic('pen', 14) + ' ESCREVAM NO PAPEL OU CELULAR! • Pergunta ' + item.num + ' de ' + totalQ + '</div>' +
+            '<div class="hero-badge" style="margin-bottom:10px;">' + ic('pen', 14) + ' RESPONDAM NO PAPEL OU CELULAR! • Pergunta ' + item.num + ' de ' + totalQ + '</div>' +
             '<div class="sintonia-question">' + escapeHtml(item.q) + '</div>' +
             '<div class="cm-timer-text" id="jp-clock" style="font-size:2.4rem;margin:10px 0;">' + ic('timer', 26) + ' ' + state.timerLeft + 's</div>' +
             '<div class="cm-progress-track" style="max-width:440px;margin:0 auto 10px;"><div id="jp-progress" class="cm-progress-fill" style="width:' + pct + '%;"></div></div>' +
@@ -2030,7 +2043,6 @@
           '</div>'
         );
       } else {
-        // scoring
         var qAnsMap = state.phoneAnswers[state.qIdx] || {};
         var hasAnyPhoneAns = Object.keys(qAnsMap).length > 0;
         var phoneAnsHtml = hasAnyPhoneAns
@@ -2057,7 +2069,7 @@
         stageHtml = (
           '<div class="tv-stage-box">' +
             '<div class="jeop-double-badge" style="margin-bottom:10px;">' + ic('hand', 15) + ' TEMPO ESGOTADO! MOSTREM AS RESPOSTAS!</div>' +
-            '<div class="milestone-note" style="margin-bottom:6px;">Pergunta ' + item.num + ' de ' + totalQ + ' • ' + escapeHtml(item.level) + '</div>' +
+            '<div class="milestone-note" style="margin-bottom:6px;">Pergunta ' + item.num + ' de ' + totalQ + ' • ' + escapeHtml(item.level) + (item.cat ? ' • ' + escapeHtml(item.cat) : '') + '</div>' +
             '<div class="sintonia-question" style="font-size:1.25rem;">' + escapeHtml(item.q) + '</div>' +
             phoneAnsHtml +
             (state.answerShown
@@ -2082,7 +2094,7 @@
         qIdx: state.qIdx,
         totalQ: totalQ,
         num: item.num,
-        level: item.level,
+        level: item.level + (item.cat ? ' • ' + item.cat : ''),
         q: state.phase !== 'ready' ? item.q : '',
         timerLeft: state.timerLeft,
         writeDuration: state.writeDuration,
@@ -2092,10 +2104,17 @@
 
       body.innerHTML = (
         '<div class="tv-toolbar">' +
-          '<div class="milestone-note">Pergunta <strong>' + (state.qIdx + 1) + ' de ' + totalQ + '</strong> • Respondidas: <strong>' + doneCount + '/' + totalQ + '</strong> • +5 pts por acerto</div>' +
+          '<div class="tv-toolbar-left">' +
+            '<div class="form-group"><label>Qtd. perguntas</label><select id="jp-size" class="form-control">' +
+              '<option value="30" ' + (state.matchSize === 30 ? 'selected' : '') + '>30 perguntas (10F/10M/10D)</option>' +
+              '<option value="20" ' + (state.matchSize === 20 ? 'selected' : '') + '>20 perguntas (7F/7M/6D)</option>' +
+              '<option value="15" ' + (state.matchSize === 15 ? 'selected' : '') + '>15 perguntas (5F/5M/5D)</option>' +
+            '</select></div>' +
+            '<div class="milestone-note">Banco: <strong>' + bankTotal + '</strong> • Na fila sem repetir: <strong>' + bankQueueRem + '</strong></div>' +
+          '</div>' +
           '<div class="tv-toolbar-left">' +
             '<button id="jp-toggle-summary" class="btn btn-sm ' + (doneCount === totalQ ? 'btn-gold' : '') + '" type="button">' + ic('trophy', 14) + ' ' + (state.phase === 'summary' ? 'Voltar às Perguntas' : 'Ver Placar Final') + '</button>' +
-            '<button id="jp-clear-btn" class="btn btn-sm btn-ghost" type="button">' + ic('rotate-ccw', 14) + ' Zerar Quiz</button>' +
+            '<button id="jp-new-draw" class="btn btn-sm btn-ghost" type="button" title="Puxa um novo lote da fila sem repetir">' + ic('shuffle', 14) + ' Novas Perguntas</button>' +
           '</div>' +
         '</div>' +
         stepperHtml +
@@ -2107,6 +2126,23 @@
         '</div>'
       );
 
+      document.getElementById('jp-size').addEventListener('change', function () {
+        var newSize = Number(this.value) || 30;
+        stopQTimer();
+        state.matchSize = newSize;
+        state.baseQuestions = drawQuizMatch(newSize);
+        state.tiebreakers = [];
+        state.qIdx = 0;
+        state.phase = 'ready';
+        state.timerLeft = state.writeDuration;
+        state.answerShown = false;
+        state.hitsByQ = {};
+        state.phoneAnswers = {};
+        state.doneQ = {};
+        persistMatch();
+        render();
+      });
+
       body.querySelectorAll('[data-jp-goto]').forEach(function (btn) {
         btn.addEventListener('click', function () {
           stopQTimer();
@@ -2114,6 +2150,7 @@
           state.phase = state.doneQ[state.qIdx] ? 'scoring' : 'ready';
           state.answerShown = false;
           state.timerLeft = state.writeDuration;
+          persistMatch();
           render();
         });
       });
@@ -2150,6 +2187,7 @@
           qMap[cid] = !qMap[cid];
           state.doneQ[state.qIdx] = true;
           if (qMap[cid]) playSuccess(); else playTick();
+          persistMatch();
           render();
         });
       });
@@ -2162,6 +2200,7 @@
         state.phase = 'ready';
         state.answerShown = false;
         state.timerLeft = state.writeDuration;
+        persistMatch();
         render();
       });
 
@@ -2170,6 +2209,7 @@
         stopQTimer();
         state.doneQ[state.qIdx] = true;
         state.phase = 'summary';
+        persistMatch();
         playFanfare();
         if (api.launchConfetti) api.launchConfetti();
         render();
@@ -2188,35 +2228,40 @@
       var unlockTbBtn = document.getElementById('jp-unlock-tb');
       if (unlockTbBtn) {
         unlockTbBtn.addEventListener('click', function () {
-          if (state.extraUnlocked >= FINAL_QUIZ_TIEBREAKERS.length) return;
+          if (state.tiebreakers.length >= 5) return;
           stopQTimer();
-          state.extraUnlocked += 1;
-          state.qIdx = FINAL_QUIZ_QUESTIONS.length + state.extraUnlocked - 1;
+          var nextTb = drawQuizTiebreaker(state.tiebreakers.length + 1, state.baseQuestions.length);
+          if (nextTb) state.tiebreakers.push(nextTb);
+          state.qIdx = state.baseQuestions.length + state.tiebreakers.length - 1;
           state.phase = 'ready';
           state.answerShown = false;
           state.timerLeft = state.writeDuration;
+          persistMatch();
           playTick();
           render();
         });
       }
 
-      function resetAllQuiz() {
+      function drawFreshRound() {
         stopQTimer();
+        state.baseQuestions = drawQuizMatch(state.matchSize);
+        state.tiebreakers = [];
         state.qIdx = 0;
-        state.extraUnlocked = 0;
         state.phase = 'ready';
         state.timerLeft = state.writeDuration;
         state.answerShown = false;
         state.hitsByQ = {};
         state.phoneAnswers = {};
         state.doneQ = {};
+        persistMatch();
+        playTick();
         render();
       }
 
-      var clearBtn = document.getElementById('jp-clear-btn');
-      if (clearBtn) clearBtn.addEventListener('click', resetAllQuiz);
+      var newDrawBtn = document.getElementById('jp-new-draw');
+      if (newDrawBtn) newDrawBtn.addEventListener('click', drawFreshRound);
       var resetAllBtn = document.getElementById('jp-reset-all');
-      if (resetAllBtn) resetAllBtn.addEventListener('click', resetAllQuiz);
+      if (resetAllBtn) resetAllBtn.addEventListener('click', drawFreshRound);
 
       function applyExactScores() {
         var map = {};
@@ -2268,7 +2313,7 @@
         'Façam 10 polichinelos juntos contando em voz alta no mesmo ritmo!',
         'Olhem nos olhos um do outro por 10 segundos sem rir!',
         'Façam 5 agachamentos sincronizados de mãos dadas!',
-        'Falem 5 palavras ligadas ao Natal em 10 segundos, alternando 1 de cada vez!',
+        'Falem 5 palavras ligadas a festa e celebração em 10 segundos, alternando 1 de cada vez!',
         'Deem 3 voltas no lugar e acertem um "toca aqui" (high-five) de primeira!',
         'Façam uma careta juntos e segurem por 5 segundos sem dar risada!',
         'Um faz uma pose de estátua e o outro precisa copiar igualzinho na hora!',
@@ -2292,7 +2337,7 @@
       color: '#2563eb',
       kind: 'all',
       val: 10,
-      desc: 'Espírito de Natal! Todos os 3 casais celebram juntos e ganham +10 pontos no placar geral. Clique em "Aplicar no Placar Geral".'
+      desc: 'Espírito de Festa! Todos os 3 casais celebram juntos e ganham +10 pontos no placar geral. Clique em "Aplicar no Placar Geral".'
     },
     {
       label: '+15 pts Bônus',
@@ -2313,14 +2358,14 @@
       color: '#9333ea',
       kind: 'points',
       val: 25,
-      desc: 'Show musical em dupla! O casal precisa cantar juntos o refrão sorteado abaixo (ou outro louvor/canção natalina aprovada pela família) para ganhar +25 pontos!',
+      desc: 'Show musical em dupla! O casal precisa cantar juntos o refrão sorteado abaixo (ou outra música escolhida pela família) para ganhar +25 pontos!',
       challenges: [
-        'Noite Feliz ("Noite feliz, noite feliz! Ó Senhor, Deus de amor...")',
-        'Bate o Sino ("Bate o sino pequenino, sino de Belém...")',
-        'Então é Natal ("Então é Natal, e o que você fez?...")',
-        'Porque Ele Vive ("Porque Ele vive, posso crer no amanhã...")',
-        'Grandioso És Tu ("Então minh\'alma canta a Ti, Senhor...")',
-        'Um hino ou louvor natalino escolhido pela família!'
+        'Evidências ("E nessa loucura de dizer que não te quero...")',
+        'País Tropical ("Moro num país tropical, abençoado por Deus...")',
+        'Cheia de Manias ("Cheia de manias, toda dengosa...")',
+        'Tempo Perdido ("Todos os dias quando acordo...")',
+        'Aquarela ("Numa folha qualquer eu desenho um sol amarelo...")',
+        'Um sucesso brasileiro ou clássico de festa escolhido pela família!'
       ]
     },
     {
@@ -2588,18 +2633,18 @@
   // 7. SINTONIA DE CASAL (MODO TV — 1 CASAL POR VEZ)
   // =========================================================
   var SINTONIA_QUESTIONS = [
-    'Quem demora mais para se arrumar no Natal?',
-    'Quem come rabanada ou doce escondido antes da ceia?',
+    'Quem demora mais para se arrumar para a festa?',
+    'Quem come escondido antes do jantar ser servido?',
     'Quem gasta mais comprando presentes?',
-    'Quem chora mais fácil em filmes ou mensagens de Natal?',
+    'Quem chora mais fácil em filmes emocionantes?',
     'Quem dá os melhores presentes surpresa?',
-    'Quem dorme primeiro depois da ceia?',
+    'Quem dorme primeiro depois da festa?',
     'Quem sempre atrasa para chegar nos compromissos?',
     'Quem canta mais alto no carro ou no chuveiro?',
     'Quem é mais competitivo nas brincadeiras em família?',
     'Quem faz mais drama quando fica doente?',
     'Quem controla o controle remoto da TV na sala?',
-    'Quem tem mais paciência para desembolar pisca-pisca?',
+    'Quem tem mais paciência para montar coisas complicadas?',
     'Quem manda mais áudios gigantes no WhatsApp?',
     'Quem esquece mais onde deixou as chaves ou o celular?',
     'Quem pede mais comida por delivery?',
@@ -2607,11 +2652,11 @@
     'Quem toma a iniciativa para fazer as pazes depois de uma discussão?',
     'Quem tira mais fotos para postar no Instagram?',
     'Quem ronca mais alto?',
-    'Quem mais ama o Natal de verdade?',
-    'Quem faz a melhor cara de surpresa quando ganha meia ou sabonete?',
+    'Quem mais ama festas e comemorações em família?',
+    'Quem faz a melhor cara de surpresa quando ganha um presente simples?',
     'Quem reclama mais do calor (ou do frio) na festa?',
     'Quem demora mais para escolher um filme na Netflix?',
-    'Quem come mais rápido na hora da ceia?',
+    'Quem come mais rápido na hora do jantar?',
     'Quem tem mais chance de esquecer o aniversário de namoro/casamento?',
     'Quem é mais organizado(a) com a casa e as malas de viagem?',
     'Quem fala mais durante os filmes?',
@@ -2666,7 +2711,7 @@
     'Quem muda de ideia mais vezes sobre o que jantar?',
     'Quem tem mais mania de limpeza?',
     'Quem é mais ansioso(a) esperando uma encomenda chegar?',
-    'Quem fica mais tempo escolhendo a roupa para a ceia?',
+    'Quem fica mais tempo escolhendo a roupa para sair?',
     'Quem já está planejando as férias do ano que vem?',
     'Quem é mais fácil de convencer a comer um lanche à noite?',
     'Quem se distrai mais fácil durante uma conversa?',

@@ -1,5 +1,5 @@
 /* =========================================================
-   DESIGN SYSTEM EDITORIAL — NATAL EM FAMÍLIA
+   DESIGN SYSTEM EDITORIAL — GINCANA EM FAMÍLIA
    ========================================================= */
 :root {
   --bg-deep: #f6f1e7;
@@ -3254,5 +3254,15 @@ body.tv-mode .turn-spotlight-person {
 @media (max-width: 680px) {
   .live-room-grid {
     grid-template-columns: 1fr;
+  }
+}
+
+.jp-stepper-30 {
+  grid-template-columns: repeat(10, minmax(0, 1fr));
+}
+
+@media (max-width: 720px) {
+  .jp-stepper-30 {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
   }
 }

@@ -9,7 +9,7 @@
   };
 
   var STAGES = [
-    { level: 1, name: 'Clássico de Natal', rows: 3, colors: ['red', 'green', 'white'], memorizeSec: 5 },
+    { level: 1, name: 'Clássico 3 Cores', rows: 3, colors: ['red', 'green', 'white'], memorizeSec: 5 },
     { level: 2, name: '4 Cores Rápido', rows: 3, colors: ['red', 'green', 'white', 'gold'], memorizeSec: 4 },
     { level: 3, name: 'Grande Pirâmide', rows: 4, colors: ['red', 'green', 'white', 'gold'], memorizeSec: 6 }
   ];
