@@ -1,55 +1,63 @@
 /* =========================================================
-   DESIGN SYSTEM EDITORIAL — GINCANA EM FAMÍLIA
+   DESIGN SYSTEM PIXEL ARCADE — GINCANA EM FAMÍLIA
    ========================================================= */
 :root {
-  --bg-deep: #f6f1e7;
-  --bg-surface: #fffdf9;
-  --bg-card: #fffdf9;
-  --bg-card-hover: #ffffff;
-  --bg-inset: #efe7d8;
-  --border-gold: rgba(154, 107, 32, 0.28);
-  --border-subtle: #e4dac6;
-  --gold: #9a6b20;
-  --gold-strong: #7d5415;
-  --gold-soft: rgba(154, 107, 32, 0.1);
-  --red: #8c2d3b;
-  --red-soft: rgba(140, 45, 59, 0.1);
-  --green-bright: #1f6f50;
-  --text-main: #1c1917;
-  --text-muted: #5c5349;
-  --text-dim: #8a7f72;
-  --text-on-gold: #fffdf9;
-  --shadow-sm: 0 2px 10px rgba(28, 25, 23, 0.04);
-  --shadow-lg: 0 18px 42px rgba(28, 25, 23, 0.08);
-  --scroll-thumb: rgba(154, 107, 32, 0.28);
-  --scroll-thumb-hover: rgba(154, 107, 32, 0.52);
-  --radius-lg: 16px;
-  --radius-md: 12px;
-  --radius-sm: 8px;
+  --bg-deep: #eef6ff;
+  --bg-surface: #ffffff;
+  --bg-card: #ffffff;
+  --bg-card-hover: #fffbeb;
+  --bg-inset: #e0ecff;
+  --border-gold: #f59e0b;
+  --border-subtle: #1e293b;
+  --gold: #ff9f1c;
+  --gold-strong: #f97316;
+  --gold-soft: #fef3c7;
+  --red: #ff3b6b;
+  --red-soft: #ffe4ec;
+  --crimson: #ff3b6b;
+  --emerald: #10b981;
+  --green-bright: #10b981;
+  --arcade-cyan: #06b6d4;
+  --arcade-purple: #7c3aed;
+  --text-main: #171a2b;
+  --text-muted: #475569;
+  --text-dim: #64748b;
+  --text-on-gold: #171a2b;
+  --shadow-sm: 4px 4px 0px #1e293b;
+  --shadow-lg: 6px 6px 0px #1e293b;
+  --scroll-thumb: #ff9f1c;
+  --scroll-thumb-hover: #ff3b6b;
+  --radius-lg: 6px;
+  --radius-md: 4px;
+  --radius-sm: 3px;
 }
 
 body.theme-dark {
-  --bg-deep: #111317;
-  --bg-surface: #181b21;
-  --bg-card: #181b21;
-  --bg-card-hover: #1e222a;
-  --bg-inset: #12151b;
-  --border-gold: rgba(212, 169, 85, 0.28);
-  --border-subtle: rgba(235, 224, 200, 0.11);
-  --gold: #d4a955;
-  --gold-strong: #e5be6e;
-  --gold-soft: rgba(212, 169, 85, 0.12);
-  --red: #c95667;
-  --red-soft: rgba(201, 86, 103, 0.15);
-  --green-bright: #34d399;
-  --text-main: #f3eee4;
-  --text-muted: #b6afa2;
-  --text-dim: #7f786c;
-  --text-on-gold: #15120c;
-  --shadow-sm: 0 4px 14px rgba(0, 0, 0, 0.28);
-  --shadow-lg: 0 22px 54px rgba(0, 0, 0, 0.52);
-  --scroll-thumb: rgba(212, 169, 85, 0.28);
-  --scroll-thumb-hover: rgba(212, 169, 85, 0.52);
+  --bg-deep: #130e2b;
+  --bg-surface: #1d1642;
+  --bg-card: #1d1642;
+  --bg-card-hover: #281f59;
+  --bg-inset: #2a215e;
+  --border-gold: #facc15;
+  --border-subtle: #6d5ce7;
+  --gold: #facc15;
+  --gold-strong: #fde047;
+  --gold-soft: rgba(250, 204, 21, 0.16);
+  --red: #ff4d80;
+  --red-soft: rgba(255, 77, 128, 0.2);
+  --crimson: #ff4d80;
+  --emerald: #22e58b;
+  --green-bright: #22e58b;
+  --arcade-cyan: #22d3ee;
+  --arcade-purple: #a78bfa;
+  --text-main: #ffffff;
+  --text-muted: #c7d2fe;
+  --text-dim: #94a3b8;
+  --text-on-gold: #130e2b;
+  --shadow-sm: 4px 4px 0px #070414;
+  --shadow-lg: 6px 6px 0px #070414;
+  --scroll-thumb: #facc15;
+  --scroll-thumb-hover: #22d3ee;
 }
 
 /* Scrollbar fino e discreto */
@@ -80,8 +88,10 @@ body.theme-dark {
 }
 
 body {
-  font-family: 'Inter', 'Segoe UI', system-ui, -apple-system, sans-serif;
-  background: var(--bg-deep);
+  font-family: 'Fredoka', 'Segoe UI', system-ui, -apple-system, sans-serif;
+  background-color: var(--bg-deep);
+  background-image: radial-gradient(rgba(59, 130, 246, 0.14) 1.5px, transparent 1.5px);
+  background-size: 20px 20px;
   color: var(--text-main);
   min-height: 100vh;
   line-height: 1.55;
@@ -89,6 +99,10 @@ body {
   font-variant-numeric: tabular-nums;
   -webkit-font-smoothing: antialiased;
   transition: background 0.25s ease, color 0.2s ease;
+}
+
+body.theme-dark {
+  background-image: radial-gradient(rgba(167, 139, 250, 0.18) 1.5px, transparent 1.5px);
 }
 
 #snow-canvas,
@@ -118,15 +132,14 @@ body {
   left: 0;
   right: 0;
   z-index: 900;
-  background: rgba(246, 241, 231, 0.92);
-  backdrop-filter: blur(12px);
-  border-bottom: 1px solid var(--border-subtle);
+  background: rgba(238, 246, 255, 0.96);
+  border-bottom: 3px solid var(--border-subtle);
   box-shadow: var(--shadow-sm);
   padding: 10px 20px;
 }
 
 body.theme-dark .sticky-scoreboard {
-  background: rgba(17, 19, 23, 0.92);
+  background: rgba(19, 14, 43, 0.96);
 }
 
 .sticky-inner {
@@ -3654,4 +3667,243 @@ body.tv-mode .turn-spotlight-person {
   background: var(--bg-surface);
   border: 1px solid var(--border-subtle);
   font-size: 0.9rem;
+}
+
+/* =========================================================
+   PIXEL ARCADE DESIGN OVERRIDES (JOYFUL GAME THEME)
+   ========================================================= */
+.hero h1,
+.scoreboard-top h2,
+.day-title,
+.game-title,
+.arcade-card h3,
+.modal-head h3,
+.player-brand,
+.couple-pts,
+.podium-pts,
+.cm-timer-text,
+.stop-letter-badge,
+.cd-clock,
+.taboo-word,
+.turn-spotlight-person {
+  font-family: 'Silkscreen', 'Fredoka', monospace;
+  letter-spacing: -0.02em;
+}
+
+.hero-badge,
+.badge-time,
+.badge-cat,
+.turn-spotlight-eyebrow {
+  font-family: 'Silkscreen', monospace;
+  font-size: 0.7rem;
+  letter-spacing: 0.04em;
+}
+
+.hero {
+  border: 3px solid var(--border-subtle);
+  border-top: none;
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-lg);
+  padding-top: 38px;
+}
+
+.hero::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 9px;
+  background: repeating-linear-gradient(
+    90deg,
+    #ff3b6b 0 40px,
+    #ff9f1c 40px 80px,
+    #facc15 80px 120px,
+    #10b981 120px 160px,
+    #06b6d4 160px 200px,
+    #7c3aed 200px 240px
+  );
+  border-bottom: 3px solid var(--border-subtle);
+  z-index: 3;
+}
+
+.hero h1 {
+  font-size: clamp(1.55rem, 3vw, 2.35rem);
+  line-height: 1.18;
+}
+
+.hero h1 em {
+  font-style: normal;
+  color: var(--red);
+}
+
+.hero-pixel-art {
+  position: absolute;
+  right: 14px;
+  bottom: 4px;
+  width: min(300px, 42%);
+  height: auto;
+  pointer-events: none;
+  opacity: 0.94;
+  z-index: 1;
+}
+
+@media (max-width: 820px) {
+  .hero-pixel-art {
+    width: 170px;
+    opacity: 0.3;
+    right: 6px;
+  }
+}
+
+.btn {
+  border: 2px solid var(--border-subtle);
+  border-radius: var(--radius-md);
+  box-shadow: 3px 3px 0 var(--border-subtle);
+  font-weight: 600;
+}
+
+.btn:hover {
+  transform: translate(-1px, -1px);
+  box-shadow: 4px 4px 0 var(--border-subtle);
+}
+
+.btn:active {
+  transform: translate(2px, 2px);
+  box-shadow: 1px 1px 0 var(--border-subtle);
+}
+
+body.theme-dark .btn {
+  box-shadow: 3px 3px 0 #070414;
+}
+
+body.theme-dark .btn:hover {
+  box-shadow: 4px 4px 0 #070414;
+}
+
+.btn-gold {
+  background: #facc15;
+  color: #171a2b;
+  border-color: var(--border-subtle);
+}
+
+.btn-gold:hover {
+  background: #fde047;
+  border-color: var(--border-subtle);
+}
+
+.btn-red {
+  background: var(--red);
+  color: #ffffff;
+  border-color: var(--border-subtle);
+}
+
+.btn-red:hover {
+  background: #e11d48;
+}
+
+.couple-card,
+.game-card,
+.arcade-card,
+.player-card,
+.tv-stage-box,
+.tv-round-bar,
+.milestone-card,
+.soundboard-dock,
+.team-editor-row,
+.podium-col {
+  border: 2px solid var(--border-subtle);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-sm);
+}
+
+.modal-card {
+  border: 3px solid var(--border-subtle);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-lg);
+}
+
+.couple-card.is-leader {
+  border-color: var(--gold);
+  box-shadow: 4px 4px 0 var(--gold);
+}
+
+.tab-btn,
+.filter-pill {
+  border: 2px solid var(--border-subtle);
+  border-radius: var(--radius-md);
+  box-shadow: 2px 2px 0 var(--border-subtle);
+  font-weight: 600;
+}
+
+.tab-btn.active,
+.filter-pill.active {
+  background: #facc15;
+  color: #171a2b;
+  border-color: var(--border-subtle);
+  box-shadow: 3px 3px 0 var(--border-subtle);
+}
+
+body.theme-dark .tab-btn,
+body.theme-dark .filter-pill {
+  box-shadow: 2px 2px 0 #070414;
+}
+
+.form-control {
+  border: 2px solid var(--border-subtle);
+  border-radius: var(--radius-md);
+}
+
+.form-control:focus {
+  outline: none;
+  border-color: var(--arcade-cyan);
+  box-shadow: 3px 3px 0 var(--gold);
+}
+
+.arcade-icon-box,
+.couple-emblem {
+  border: 2px solid var(--border-subtle);
+  border-radius: var(--radius-md);
+  box-shadow: 2px 2px 0 var(--border-subtle);
+}
+
+.game-title,
+.arcade-card h3,
+.scoreboard-top h2,
+.modal-head h3 {
+  font-size: 1.08rem;
+  line-height: 1.3;
+}
+
+.couple-pts,
+.podium-pts {
+  font-size: 1.65rem;
+}
+
+.stop-letter-badge,
+.stop-cat-chip,
+.stop-cell-btn,
+.impostor-role-card,
+.live-vote-pill {
+  border: 2px solid var(--border-subtle);
+  border-radius: var(--radius-md);
+}
+
+.player-header {
+  border-bottom: 3px solid var(--border-subtle);
+  box-shadow: var(--shadow-sm);
+}
+
+.player-brand {
+  font-size: 1.05rem;
+}
+
+.player-brand em {
+  font-style: normal;
+  color: var(--red);
+}
+
+.countdown-modal-card {
+  border: 3px solid #facc15;
+  box-shadow: 8px 8px 0 #070414;
 }
