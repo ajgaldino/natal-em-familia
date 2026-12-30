@@ -477,22 +477,21 @@ window.NATAL_DEFAULTS = {
       time: '15:00',
       duration: '15 min',
       timerSeconds: 30,
-      title: 'Coloque o Gorro no Papai Noel (Vendado)',
+      title: 'Acerte a Coroa no Alvo (Vendado)',
       category: 'Instagram',
       pointsPreset: [30, 20, 10],
-      scoringNote: 'Os 2 do casal jogam (2 gorros por casal). Vale o gorro mais próximo da cabeça do Papai Noel (ou menor soma de distâncias): 30 / 20 / 10!',
-      description: 'Inspirado no Reels (@gabidrumondgd): estilo "rabo no burro" natalino! O participante é vendado, gira algumas vezes e precisa caminhar até a parede para colar o gorro bem na cabeça do Papai Noel.',
+      scoringNote: 'Cada integrante da equipe joga 1 vez! Vale a coroa mais próxima do centro do alvo/cabeça do boneco (ou menor soma de distâncias): 30 / 20 / 10!',
+      description: 'Estilo "rabo no burro" versão festa! O participante é vendado, gira algumas vezes e precisa caminhar até a parede para colar a coroa (ou óculos de festa) bem no lugar certo.',
       rules: [
-        'Cole uma imagem impressa do Papai Noel (sem gorro) em uma parede livre, na altura dos olhos.',
-        'Entregue 1 gorro de papel com fita dupla-face (ou fita crepe) identificado com o nome/cor do casal para cada jogador.',
+        'Cole um alvo ou desenho grande de rosto/boneco (ou foto impressa divertida) em uma parede livre, na altura dos olhos.',
+        'Entregue 1 coroa (ou óculos/estrela) de papel com fita dupla-face (ou fita crepe) identificado com o nome/cor da equipe para cada jogador.',
         'Coloque a venda no participante, dê de 3 a 5 voltas devagar no lugar e aponte na direção geral da parede.',
-        'Sem poder tatear a imagem antes de colar, a pessoa caminha até a parede e gruda o gorro onde achar que está a cabeça do Papai Noel.',
-        'Os 6 participantes colam seus gorros (sem tirar os anteriores para render boas risadas!). Ao final, mede-se qual casal chegou mais perto do alvo (dica: se quiserem variar, o parceiro pode dar até 2 dicas rápidas de "mais para cima / esquerda").'
+        'Sem poder tatear a imagem antes de colar, a pessoa caminha até a parede e gruda a coroa onde achar que está o alvo.',
+        'Todos os participantes colam suas coroas (sem tirar as anteriores para render boas risadas!). Ao final, mede-se quem chegou mais perto do alvo (dica: se quiserem variar, a equipe pode dar até 2 dicas rápidas de "mais para cima / esquerda").'
       ],
       materials: [
-        '1 imagem impressa do Papai Noel (A4 ou cartolina) na parede',
-        '6 gorros de papel recortados com o nome/cor de cada casal',
-        'Fita adesiva dupla-face ou fita crepe',
+        '1 alvo ou desenho/foto grande (A4 ou cartolina) na parede',
+        'Coroas ou estrelas de papel recortadas com fita dupla-face',
         '1 venda para os olhos'
       ],
       referenceUrl: ''
