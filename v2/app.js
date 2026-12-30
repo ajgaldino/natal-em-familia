@@ -63,9 +63,51 @@
     return h * 60 + m;
   }
 
+  var TEAM_PALETTE = ['#e11d48', '#0284c7', '#16a34a', '#d97706', '#7c3aed', '#0d9488', '#db2777', '#4f46e5'];
+
+  function normalizeTeamMode(mode) {
+    if (mode === 'individual' || mode === 'duplas' || mode === 'trios' || mode === 'grupos') return mode;
+    return 'duplas';
+  }
+
+  function normalizeMembers(couple, mode) {
+    if (couple && Array.isArray(couple.members) && couple.members.length) {
+      var cleaned = couple.members.map(function (m) { return String(m || '').trim(); }).filter(Boolean);
+      if (cleaned.length) {
+        if (mode === 'individual') return [cleaned[0]];
+        return cleaned;
+      }
+    }
+    var name = String((couple && couple.name) || '').trim();
+    var parts = name.split(/\s*(?:&|\/|,|\be\b|\+)\s*/i).map(function (s) { return s.trim(); }).filter(Boolean);
+    if (mode === 'individual') {
+      return [parts[0] || name || 'Jogador'];
+    }
+    if (parts.length >= 2) return parts;
+    return [name || 'Equipe'];
+  }
+
+  function formatTeamNameFromMembers(members) {
+    var list = (members || []).map(function (m) { return String(m || '').trim(); }).filter(Boolean);
+    if (!list.length) return 'Nova Equipe';
+    if (list.length === 1) return list[0];
+    if (list.length === 2) return list[0] + ' & ' + list[1];
+    return list.slice(0, -1).join(', ') + ' & ' + list[list.length - 1];
+  }
+
   function defaultState() {
+    var mode = 'duplas';
     return {
-      couples: clone(DEFAULTS.couples),
+      teamMode: mode,
+      couples: clone(DEFAULTS.couples).map(function (c, idx) {
+        return {
+          id: String(c.id || ('eq-' + (idx + 1))),
+          name: String(c.name || ('Equipe ' + (idx + 1))),
+          color: c.color || TEAM_PALETTE[idx % TEAM_PALETTE.length],
+          emoji: c.emoji || 'star',
+          members: normalizeMembers(c, mode)
+        };
+      }),
       scores: {},
       completed: {},
       customGames: [],
@@ -83,12 +125,22 @@
       var raw = localStorage.getItem(STORAGE_KEY);
       if (!raw) return base;
       var parsed = JSON.parse(raw);
-      if (Array.isArray(parsed.couples) && parsed.couples.length === 3) {
-        base.couples = parsed.couples.map(function (c) {
-          if (c && c.emoji && window.NatalIcons) {
-            return Object.assign({}, c, { emoji: window.NatalIcons.normalizeEmblemKey(c.emoji) });
+      base.teamMode = normalizeTeamMode(parsed.teamMode);
+      if (Array.isArray(parsed.couples) && parsed.couples.length >= 2 && parsed.couples.length <= 8) {
+        base.couples = parsed.couples.map(function (c, idx) {
+          var fallbackColor = TEAM_PALETTE[idx % TEAM_PALETTE.length];
+          var nameStr = String(c.name || ('Equipe ' + (idx + 1)));
+          var emKey = c.emoji || 'star';
+          if (window.NatalIcons) {
+            emKey = window.NatalIcons.normalizeEmblemKey(emKey);
           }
-          return c;
+          return {
+            id: String(c.id || ('eq-' + (idx + 1))),
+            name: nameStr,
+            color: c.color || fallbackColor,
+            emoji: emKey,
+            members: normalizeMembers({ name: nameStr, members: c.members }, base.teamMode)
+          };
         });
       }
       if (parsed.scores && typeof parsed.scores === 'object') base.scores = parsed.scores;
@@ -708,42 +760,273 @@
     openModal('modal-game-form');
   }
 
+  var modalDraftMode = 'duplas';
+  var modalDraftTeams = [];
+  var modalShowShuffler = false;
+
   function openCouplesModal() {
+    modalDraftMode = normalizeTeamMode(state.teamMode);
+    modalShowShuffler = false;
+    modalDraftTeams = state.couples.map(function (c, idx) {
+      return {
+        id: c.id || ('eq-' + (idx + 1)),
+        name: c.name,
+        color: c.color || TEAM_PALETTE[idx % TEAM_PALETTE.length],
+        emoji: window.NatalIcons ? window.NatalIcons.normalizeEmblemKey(c.emoji) : (c.emoji || 'star'),
+        members: normalizeMembers(c, modalDraftMode)
+      };
+    });
+    renderCouplesModal();
+    openModal('modal-couples');
+  }
+
+  function resizeTeamMembersForMode(members, mode, teamIdx) {
+    var list = (members || []).slice();
+    if (mode === 'individual') {
+      return [list[0] || ('Jogador ' + (teamIdx + 1))];
+    }
+    if (mode === 'duplas') {
+      while (list.length < 2) list.push('Pessoa ' + (list.length + 1));
+      return list.slice(0, 2);
+    }
+    if (mode === 'trios') {
+      while (list.length < 3) list.push('Pessoa ' + (list.length + 1));
+      return list.slice(0, 3);
+    }
+    while (list.length < 2) list.push('Pessoa ' + (list.length + 1));
+    return list;
+  }
+
+  function renderCouplesModal() {
     var container = document.getElementById('couples-fields');
     var emblems = window.NatalIcons ? window.NatalIcons.COUPLE_EMBLEMS : [];
-    container.innerHTML = state.couples.map(function (c, idx) {
-      var activeKey = window.NatalIcons ? window.NatalIcons.normalizeEmblemKey(c.emoji) : c.emoji;
+    var modes = [
+      { id: 'individual', label: 'Individual (1/eq)' },
+      { id: 'duplas', label: 'Duplas (2/eq)' },
+      { id: 'trios', label: 'Trios (3/eq)' },
+      { id: 'grupos', label: 'Grupos Livres (2–6/eq)' }
+    ];
+
+    var modeBarHtml = (
+      '<div class="team-mode-bar">' +
+        modes.map(function (m) {
+          return '<button type="button" class="btn btn-sm ' + (modalDraftMode === m.id ? 'btn-gold' : 'btn-ghost') + '" data-set-team-mode="' + m.id + '">' + escapeHtml(m.label) + '</button>';
+        }).join('') +
+        '<button type="button" class="btn btn-sm" id="btn-toggle-shuffler" style="margin-left:auto;">' + ic('shuffle', 14) + ' Misturar Galera</button>' +
+      '</div>'
+    );
+
+    var shufflerHtml = !modalShowShuffler ? '' : (
+      '<div class="team-shuffler-box">' +
+        '<label for="team-shuffle-names" style="display:block;font-size:0.82rem;font-weight:700;margin-bottom:6px;">Cole os nomes dos participantes (um por linha ou separados por vírgula):</label>' +
+        '<textarea id="team-shuffle-names" class="form-control" rows="3" placeholder="Ex: Ana, Bruno, Carla, Daniel, Eduarda, Felipe"></textarea>' +
+        '<div style="display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:8px;flex-wrap:wrap;">' +
+          '<span class="milestone-note" style="margin:0;">Máximo de 8 equipes. No modo Grupos Livres, divide em grupos de 3.</span>' +
+          '<button type="button" class="btn btn-sm btn-gold" id="btn-run-shuffler">' + ic('sparkles', 14) + ' Sortear e Montar Equipes</button>' +
+        '</div>' +
+      '</div>'
+    );
+
+    var rowsHtml = modalDraftTeams.map(function (t, idx) {
+      var activeKey = window.NatalIcons ? window.NatalIcons.normalizeEmblemKey(t.emoji) : t.emoji;
       var quickBtns = emblems.map(function (em) {
         var isAct = activeKey === em.key;
-        return '<button class="emblem-opt ' + (isAct ? 'active' : '') + '" type="button" data-pick-emoji="' + idx + '" data-emoji-val="' + em.key + '" title="' + escapeHtml(em.label) + '">' + ic(em.key, 18) + '</button>';
+        return '<button class="emblem-opt ' + (isAct ? 'active' : '') + '" type="button" data-pick-emoji="' + idx + '" data-emoji-val="' + em.key + '" title="' + escapeHtml(em.label) + '">' + ic(em.key, 16) + '</button>';
       }).join('');
+
+      var membersHtml = '';
+      if (modalDraftMode === 'individual') {
+        membersHtml =
+          '<input class="form-control" type="text" data-team-single="' + idx + '" value="' + escapeHtml(t.members[0] || t.name) + '" required placeholder="Nome do participante" style="flex:1;" />';
+      } else if (modalDraftMode === 'duplas' || modalDraftMode === 'trios') {
+        var count = modalDraftMode === 'duplas' ? 2 : 3;
+        var mInputs = [];
+        for (var m = 0; m < count; m++) {
+          mInputs.push('<input class="form-control" type="text" data-team-member="' + idx + ':' + m + '" value="' + escapeHtml(t.members[m] || '') + '" required placeholder="Integrante ' + (m + 1) + '" />');
+        }
+        membersHtml =
+          '<div style="flex:1;display:flex;flex-direction:column;gap:6px;">' +
+            '<input class="form-control" type="text" data-team-name="' + idx + '" value="' + escapeHtml(t.name) + '" required placeholder="Nome da equipe" />' +
+            '<div class="team-members-grid cols-' + count + '">' + mInputs.join('') + '</div>' +
+          '</div>';
+      } else {
+        membersHtml =
+          '<div style="flex:1;display:flex;flex-direction:column;gap:6px;">' +
+            '<input class="form-control" type="text" data-team-name="' + idx + '" value="' + escapeHtml(t.name) + '" required placeholder="Nome do grupo (Ex: Time Ouro)" />' +
+            '<input class="form-control" type="text" data-team-csv="' + idx + '" value="' + escapeHtml(t.members.join(', ')) + '" required placeholder="Integrantes separados por vírgula (Ex: Ana, Bruno, Carla, Lucas)" />' +
+          '</div>';
+      }
+
       return (
-        '<div style="margin-bottom:14px;">' +
-          '<div style="display:flex;align-items:center;gap:10px;margin-bottom:8px;">' +
-            '<span data-preview-emblem="' + idx + '">' + coupleIcon({ emoji: activeKey }, 'md') + '</span>' +
-            '<input type="hidden" name="emoji-' + idx + '" value="' + escapeHtml(activeKey) + '" />' +
-            '<input class="form-control" type="text" name="name-' + idx + '" value="' + escapeHtml(c.name) + '" required placeholder="Ex: Ana & João" style="flex:1;" />' +
+        '<div class="team-editor-row">' +
+          '<div class="team-editor-top">' +
+            '<span data-preview-emblem="' + idx + '" style="display:inline-flex;">' + coupleIcon({ emoji: activeKey, color: t.color }, 'md') + '</span>' +
+            membersHtml +
+            (modalDraftTeams.length > 2
+              ? '<button type="button" class="btn btn-sm btn-ghost" data-remove-team="' + idx + '" title="Remover equipe" style="color:var(--crimson);">✕</button>'
+              : '') +
           '</div>' +
           '<div class="emblem-picker">' + quickBtns + '</div>' +
         '</div>'
       );
     }).join('');
 
-    container.querySelectorAll('[data-pick-emoji]').forEach(function (btn) {
+    var addBtnHtml = (
+      '<div style="display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:10px;">' +
+        '<span class="milestone-note" style="margin:0;">' + modalDraftTeams.length + ' de 8 equipes configuradas</span>' +
+        (modalDraftTeams.length < 8
+          ? '<button type="button" class="btn btn-sm" id="btn-add-team">+ Adicionar Equipe</button>'
+          : '') +
+      '</div>'
+    );
+
+    container.innerHTML = modeBarHtml + shufflerHtml + '<div class="team-editor-list">' + rowsHtml + '</div>' + addBtnHtml;
+
+    container.querySelectorAll('[data-set-team-mode]').forEach(function (btn) {
       btn.addEventListener('click', function () {
-        var rowIdx = this.getAttribute('data-pick-emoji');
-        var val = this.getAttribute('data-emoji-val');
-        var input = document.getElementById('couples-form').elements['emoji-' + rowIdx];
-        if (input) input.value = val;
-        container.querySelectorAll('[data-pick-emoji="' + rowIdx + '"]').forEach(function (b) {
-          b.classList.toggle('active', b === btn);
+        var nextMode = normalizeTeamMode(btn.getAttribute('data-set-team-mode'));
+        if (nextMode === modalDraftMode) return;
+        modalDraftMode = nextMode;
+        modalDraftTeams = modalDraftTeams.map(function (t, idx) {
+          var nextMembers = resizeTeamMembersForMode(t.members, nextMode, idx);
+          return Object.assign({}, t, {
+            members: nextMembers,
+            name: formatTeamNameFromMembers(nextMembers)
+          });
         });
-        var prev = container.querySelector('[data-preview-emblem="' + rowIdx + '"]');
-        if (prev) prev.innerHTML = coupleIcon({ emoji: val }, 'md');
+        renderCouplesModal();
       });
     });
 
-    openModal('modal-couples');
+    var toggleShuf = document.getElementById('btn-toggle-shuffler');
+    if (toggleShuf) {
+      toggleShuf.addEventListener('click', function () {
+        modalShowShuffler = !modalShowShuffler;
+        renderCouplesModal();
+      });
+    }
+
+    var runShuf = document.getElementById('btn-run-shuffler');
+    if (runShuf) {
+      runShuf.addEventListener('click', function () {
+        var rawNames = (document.getElementById('team-shuffle-names').value || '').trim();
+        var names = rawNames.split(/[\n,;]+/).map(function (s) { return s.trim(); }).filter(Boolean);
+        if (names.length < 2) {
+          showToast('Digite pelo menos 2 nomes para sortear!');
+          return;
+        }
+        for (var i = names.length - 1; i > 0; i--) {
+          var j = Math.floor(Math.random() * (i + 1));
+          var tmp = names[i];
+          names[i] = names[j];
+          names[j] = tmp;
+        }
+        var perTeam = modalDraftMode === 'individual' ? 1 : (modalDraftMode === 'duplas' ? 2 : 3);
+        var groups = [];
+        for (var k = 0; k < names.length && groups.length < 8; k += perTeam) {
+          groups.push(names.slice(k, k + perTeam));
+        }
+        if (groups.length < 2) {
+          var half = Math.ceil(names.length / 2);
+          groups = [names.slice(0, half), names.slice(half)];
+        }
+        var emList = window.NatalIcons ? window.NatalIcons.COUPLE_EMBLEMS : [];
+        modalDraftTeams = groups.map(function (grp, idx) {
+          var existing = modalDraftTeams[idx];
+          var emKey = emList.length ? emList[idx % emList.length].key : 'star';
+          return {
+            id: existing ? existing.id : ('eq-' + (idx + 1) + '-' + Date.now().toString(36).slice(-3)),
+            name: formatTeamNameFromMembers(grp),
+            color: TEAM_PALETTE[idx % TEAM_PALETTE.length],
+            emoji: emKey,
+            members: grp
+          };
+        });
+        modalShowShuffler = false;
+        renderCouplesModal();
+        showToast(groups.length + ' equipes sorteadas!');
+      });
+    }
+
+    container.querySelectorAll('[data-team-single]').forEach(function (inp) {
+      inp.addEventListener('input', function () {
+        var idx = Number(inp.getAttribute('data-team-single'));
+        var val = inp.value;
+        modalDraftTeams[idx].name = val;
+        modalDraftTeams[idx].members = [val.trim() || 'Jogador'];
+      });
+    });
+
+    container.querySelectorAll('[data-team-name]').forEach(function (inp) {
+      inp.addEventListener('input', function () {
+        var idx = Number(inp.getAttribute('data-team-name'));
+        modalDraftTeams[idx].name = inp.value;
+      });
+    });
+
+    container.querySelectorAll('[data-team-member]').forEach(function (inp) {
+      inp.addEventListener('input', function () {
+        var parts = inp.getAttribute('data-team-member').split(':');
+        var idx = Number(parts[0]);
+        var mIdx = Number(parts[1]);
+        var prevAuto = formatTeamNameFromMembers(modalDraftTeams[idx].members);
+        modalDraftTeams[idx].members[mIdx] = inp.value.trim() || ('Pessoa ' + (mIdx + 1));
+        if (!modalDraftTeams[idx].name || modalDraftTeams[idx].name === prevAuto) {
+          modalDraftTeams[idx].name = formatTeamNameFromMembers(modalDraftTeams[idx].members);
+          var nameInp = container.querySelector('[data-team-name="' + idx + '"]');
+          if (nameInp) nameInp.value = modalDraftTeams[idx].name;
+        }
+      });
+    });
+
+    container.querySelectorAll('[data-team-csv]').forEach(function (inp) {
+      inp.addEventListener('input', function () {
+        var idx = Number(inp.getAttribute('data-team-csv'));
+        var parsed = inp.value.split(/[,;]+/).map(function (s) { return s.trim(); }).filter(Boolean);
+        if (parsed.length) modalDraftTeams[idx].members = parsed;
+      });
+    });
+
+    container.querySelectorAll('[data-remove-team]').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        if (modalDraftTeams.length <= 2) return;
+        var idx = Number(btn.getAttribute('data-remove-team'));
+        modalDraftTeams.splice(idx, 1);
+        renderCouplesModal();
+      });
+    });
+
+    var addBtn = document.getElementById('btn-add-team');
+    if (addBtn) {
+      addBtn.addEventListener('click', function () {
+        if (modalDraftTeams.length >= 8) return;
+        var nextIdx = modalDraftTeams.length;
+        var emList = window.NatalIcons ? window.NatalIcons.COUPLE_EMBLEMS : [];
+        var emKey = emList.length ? emList[nextIdx % emList.length].key : 'star';
+        var members = resizeTeamMembersForMode([], modalDraftMode, nextIdx);
+        modalDraftTeams.push({
+          id: 'eq-' + Date.now().toString(36).slice(-4) + '-' + nextIdx,
+          name: modalDraftMode === 'individual' ? ('Jogador ' + (nextIdx + 1)) : ('Equipe ' + (nextIdx + 1)),
+          color: TEAM_PALETTE[nextIdx % TEAM_PALETTE.length],
+          emoji: emKey,
+          members: members
+        });
+        renderCouplesModal();
+      });
+    }
+
+    container.querySelectorAll('[data-pick-emoji]').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        var idx = Number(btn.getAttribute('data-pick-emoji'));
+        var val = btn.getAttribute('data-emoji-val');
+        modalDraftTeams[idx].emoji = val;
+        container.querySelectorAll('[data-pick-emoji="' + idx + '"]').forEach(function (b) {
+          b.classList.toggle('active', b === btn);
+        });
+        var prev = container.querySelector('[data-preview-emblem="' + idx + '"]');
+        if (prev) prev.innerHTML = coupleIcon({ emoji: val, color: modalDraftTeams[idx].color }, 'md');
+      });
+    });
   }
 
   // ---------- Cronômetro ----------
@@ -842,7 +1125,7 @@
     var tiedLeaders = ranked.filter(function (r) { return r.total === top.total; });
 
     if (top.total === 0) {
-      banner.innerHTML = '<div class="trophy">' + ic('star', 30) + '</div><h4>Ainda sem pontuações!</h4><p class="milestone-note">Lance os pontos das brincadeiras para revelar o Casal Campeão.</p>';
+      banner.innerHTML = '<div class="trophy">' + ic('star', 30) + '</div><h4>Ainda sem pontuações!</h4><p class="milestone-note">Lance os pontos das brincadeiras para revelar o Grande Campeão.</p>';
       tieNote.classList.add('hidden');
     } else if (tiedLeaders.length > 1) {
       var names = tiedLeaders.map(function (t) { return t.couple.name; }).join(' e ');
@@ -850,13 +1133,19 @@
       tieNote.textContent = 'Empate técnico em 1º lugar! Sugestão: façam 1 pergunta relâmpago de desempate ou uma rodada extra de 30 segundos.';
       tieNote.classList.remove('hidden');
     } else {
-      banner.innerHTML = '<div class="trophy">' + ic('trophy', 30) + '</div><h4>' + escapeHtml(top.couple.name) + '</h4><p class="milestone-note">Grande Casal Campeão da Festa com ' + top.total + ' pontos!</p>';
+      banner.innerHTML = '<div class="trophy">' + ic('trophy', 30) + '</div><h4>' + escapeHtml(top.couple.name) + '</h4><p class="milestone-note">Grande Campeão da Festa com ' + top.total + ' pontos!</p>';
       tieNote.classList.add('hidden');
       launchConfetti();
     }
 
-    // Ordem visual do pódio: 2º | 1º | 3º
+    // Ordem visual do pódio: 2º | 1º | 3º (e lista extra para 4º..8º)
     var order = [ranked[1], ranked[0], ranked[2]].filter(Boolean);
+    var extraHtml = '';
+    if (ranked.length > 3) {
+      extraHtml = '<div class="podium-extra-list">' + ranked.slice(3).map(function (item) {
+        return '<div class="podium-extra-row"><span><strong>' + item.rank + 'º</strong> ' + coupleIcon(item.couple, 'sm') + ' ' + escapeHtml(item.couple.name) + '</span><span><strong>' + item.total + ' pts</strong></span></div>';
+      }).join('') + '</div>';
+    }
     podium.innerHTML = order.map(function (item) {
       return (
         '<div class="podium-col ' + (item.rank === 1 ? 'first' : '') + '">' +
@@ -866,7 +1155,7 @@
           '<div class="couple-wins">' + item.wins + (item.wins === 1 ? ' prova vencida' : ' provas vencidas') + '</div>' +
         '</div>'
       );
-    }).join('');
+    }).join('') + extraHtml;
 
     stats.textContent = standings.completedCount + ' de ' + standings.totalGames + ' provas concluídas até o momento.';
     openModal('modal-champion');
@@ -1186,18 +1475,25 @@
       renderAll();
     });
 
-    // Formulário dos casais
+    // Formulário das equipes
     document.getElementById('couples-form').addEventListener('submit', function (e) {
       e.preventDefault();
-      var form = e.target;
-      state.couples = state.couples.map(function (c, idx) {
-        var emojiVal = form.elements['emoji-' + idx].value.trim() || c.emoji;
-        var nameVal = form.elements['name-' + idx].value.trim() || c.name;
-        return Object.assign({}, c, { emoji: emojiVal, name: nameVal });
+      state.teamMode = normalizeTeamMode(modalDraftMode);
+      state.couples = modalDraftTeams.map(function (t, idx) {
+        var cleanMembers = normalizeMembers(t, state.teamMode);
+        var cleanName = String(t.name || '').trim() || formatTeamNameFromMembers(cleanMembers);
+        return {
+          id: String(t.id || ('eq-' + (idx + 1))),
+          name: cleanName,
+          color: t.color || TEAM_PALETTE[idx % TEAM_PALETTE.length],
+          emoji: t.emoji || 'star',
+          members: cleanMembers
+        };
       });
       saveState();
       closeAllModals();
       renderAll();
+      showToast('Equipes atualizadas (' + state.couples.length + ')!');
     });
 
     // Cronômetro
@@ -1237,6 +1533,9 @@
   window.NatalPanelAPI = {
     getCouples: function () {
       return clone(state.couples);
+    },
+    getTeamMode: function () {
+      return state.teamMode || 'duplas';
     },
     getGameById: function (gameId) {
       return getActiveGames().find(function (g) { return g.id === gameId; }) || null;

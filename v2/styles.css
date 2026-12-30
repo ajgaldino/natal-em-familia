@@ -371,7 +371,7 @@ body.theme-dark .sticky-scoreboard {
 
 .scoreboard-grid {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
   gap: 14px;
 }
 
@@ -2076,7 +2076,7 @@ body.tv-mode .game-title {
 /* Corrida dos Traços com UNO */
 .uno-boards-grid {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
   gap: 12px;
   margin-bottom: 12px;
 }
@@ -3264,5 +3264,86 @@ body.tv-mode .turn-spotlight-person {
 @media (max-width: 720px) {
   .jp-stepper-30 {
     grid-template-columns: repeat(5, minmax(0, 1fr));
+  }
+}
+
+/* Modal de Equipes & Grupos Flexíveis */
+.team-mode-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 12px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid var(--border-subtle);
+}
+
+.team-shuffler-box {
+  background: var(--bg-inset);
+  border: 1px dashed var(--border-gold);
+  border-radius: var(--radius-md);
+  padding: 12px;
+  margin-bottom: 14px;
+}
+
+.team-editor-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  max-height: 46vh;
+  overflow-y: auto;
+  padding-right: 4px;
+}
+
+.team-editor-row {
+  background: var(--bg-inset);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md);
+  padding: 10px 12px;
+}
+
+.team-editor-top {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  margin-bottom: 8px;
+}
+
+.team-members-grid {
+  display: grid;
+  gap: 6px;
+}
+
+.team-members-grid.cols-2 {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.team-members-grid.cols-3 {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.podium-extra-list {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-top: 6px;
+}
+
+.podium-extra-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 8px 12px;
+  border-radius: var(--radius-sm);
+  background: var(--bg-inset);
+  border: 1px solid var(--border-subtle);
+  font-size: 0.88rem;
+}
+
+@media (max-width: 640px) {
+  .team-members-grid.cols-2,
+  .team-members-grid.cols-3 {
+    grid-template-columns: 1fr;
   }
 }

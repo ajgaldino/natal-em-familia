@@ -41,12 +41,31 @@
   }
 
   function getCoupleMembers(couple) {
-    var name = String((couple && couple.name) || '').trim();
-    var parts = name.split(/\s*(?:&|\/|\be\b|\+)\s*/i).map(function (s) { return s.trim(); }).filter(Boolean);
-    if (parts.length >= 2) {
-      return [parts[0], parts[1]];
+    if (couple && Array.isArray(couple.members) && couple.members.length) {
+      var cleaned = couple.members.map(function (m) { return String(m || '').trim(); }).filter(Boolean);
+      if (cleaned.length) return cleaned;
     }
-    return [name + ' (Pessoa 1)', name + ' (Pessoa 2)'];
+    var name = String((couple && couple.name) || '').trim();
+    var parts = name.split(/\s*(?:&|\/|,|\be\b|\+)\s*/i).map(function (s) { return s.trim(); }).filter(Boolean);
+    if (parts.length >= 2) {
+      return parts;
+    }
+    return [name || 'Jogador'];
+  }
+
+  function parseMemberIdx(slotKey) {
+    var parts = String(slotKey || '').split(':');
+    return parts.length > 1 ? (Number(parts[1]) || 0) : 0;
+  }
+
+  function buildRoundRobinPairs(count) {
+    var pairs = [];
+    for (var i = 0; i < count; i++) {
+      for (var j = i + 1; j < count; j++) {
+        pairs.push([i, j]);
+      }
+    }
+    return pairs;
   }
 
   function buildTurnSlots(couples, mode) {
@@ -54,10 +73,11 @@
     couples.forEach(function (c) {
       if (mode === 'individual') {
         var members = getCoupleMembers(c);
-        slots.push({ key: c.id + ':0', couple: c, memberName: members[0] });
-        slots.push({ key: c.id + ':1', couple: c, memberName: members[1] });
+        members.forEach(function (mName, mIdx) {
+          slots.push({ key: c.id + ':' + mIdx, couple: c, memberName: mName, memberIdx: mIdx });
+        });
       } else {
-        slots.push({ key: c.id, couple: c, memberName: c.name });
+        slots.push({ key: c.id, couple: c, memberName: c.name, memberIdx: 0 });
       }
     });
     return slots;
@@ -433,7 +453,7 @@
         mode: state.mode,
         targetSec: state.targetSec,
         coupleId: currentSlot.couple.id,
-        memberIdx: currentSlot.key.slice(-2) === ':1' ? 1 : 0,
+        memberIdx: parseMemberIdx(currentSlot.key),
         memberName: currentSlot.memberName,
         hasResult: Boolean(currentRes),
         resultTime: currentRes ? currentRes.time : null,
@@ -553,7 +573,7 @@
       var slots = getSlots();
       var cur = slots[state.slotIdx];
       if (!cur) return;
-      var mIdx = cur.key.slice(-2) === ':1' ? 1 : 0;
+      var mIdx = parseMemberIdx(cur.key);
       if (act.coupleId === cur.couple.id && (state.mode === 'couple' || act.memberIdx === mIdx)) {
         toggle();
       }
@@ -670,12 +690,14 @@
         for (var c = 0; c < couples.length; c++) {
           var cp = couples[c];
           var members = getCoupleMembers(cp);
+          var guesser = members[r % members.length];
+          var giver = members.length === 1 ? 'Todos (Sala)' : members[(r + 1) % members.length];
           list.push({
             key: cp.id + ':' + r,
             roundIdx: r,
             couple: cp,
-            guesserName: members[r % 2],
-            giverName: members[(r + 1) % 2]
+            guesserName: guesser,
+            giverName: giver
           });
         }
       }
@@ -1377,12 +1399,15 @@
 
     function getTurns() {
       var list = [];
+      var maxMembers = couples.reduce(function (mx, cp) {
+        return Math.max(mx, getCoupleMembers(cp).length);
+      }, 1);
       for (var r = 0; r < state.roundsPerPerson; r++) {
-        // Alterna por integrante: primeiro os :0 de cada casal, depois os :1 de cada casal
-        for (var mIdx = 0; mIdx < 2; mIdx++) {
+        for (var mIdx = 0; mIdx < maxMembers; mIdx++) {
           for (var c = 0; c < couples.length; c++) {
             var cp = couples[c];
             var members = getCoupleMembers(cp);
+            if (mIdx >= members.length) continue;
             var slotKey = cp.id + ':' + mIdx;
             list.push({
               key: slotKey + ':' + r,
@@ -1757,7 +1782,7 @@
         btn.addEventListener('click', function () { handlePadClick(Number(this.getAttribute('data-gpad'))); });
       });
 
-      var curMemberIdx = curTurn.slotKey.slice(-2) === ':1' ? 1 : 0;
+      var curMemberIdx = parseMemberIdx(curTurn.slotKey);
       syncGame({
         type: 'genius-tv',
         gameId: gameId,
@@ -1779,7 +1804,7 @@
       var turns = getTurns();
       var curTurn = turns[state.turnIdx];
       if (!curTurn) return;
-      var curMemberIdx = curTurn.slotKey.slice(-2) === ':1' ? 1 : 0;
+      var curMemberIdx = parseMemberIdx(curTurn.slotKey);
       if (act.coupleId === curTurn.couple.id && act.memberIdx === curMemberIdx && act.payload) {
         handlePadClick(Number(act.payload.padIdx));
       }
@@ -2828,22 +2853,25 @@
         } else {
           var stMembers = getCoupleMembers(currentCouple);
           var voteLabel = function (idx) {
-            return idx === 2 ? 'Nenhum dos dois' : (stMembers[idx] || '');
+            return idx === stMembers.length ? 'Ninguém' : (stMembers[idx] || '');
           };
           var sKey = currentCouple.id + ':' + state.qStep;
           var votesObj = state.phoneVotes[sKey] || {};
-          var v0 = votesObj[0];
-          var v1 = votesObj[1];
-          var bothVoted = v0 !== undefined && v1 !== undefined;
-          var voteStripHtml = (
-            '<div class="live-votes-strip">' +
-              '<span class="live-vote-pill ' + (v0 !== undefined ? 'voted' : '') + '">' + escapeHtml(stMembers[0]) + ': ' + (bothVoted ? '<strong>' + escapeHtml(voteLabel(v0)) + '</strong>' : (v0 !== undefined ? 'Votou!' : 'Aguardando...')) + '</span>' +
-              '<span class="live-vote-pill ' + (v1 !== undefined ? 'voted' : '') + '">' + escapeHtml(stMembers[1]) + ': ' + (bothVoted ? '<strong>' + escapeHtml(voteLabel(v1)) + '</strong>' : (v1 !== undefined ? 'Votou!' : 'Aguardando...')) + '</span>' +
-            '</div>' +
-            (bothVoted
-              ? '<div class="emoji-answer-box" style="margin-bottom:10px;">' + (v0 === v1 ? ic('check-circle', 16) + ' DEU MATCH NO CELULAR!' : ic('x-circle', 16) + ' NÃO COMBINOU NO CELULAR!') + '</div>'
-              : '')
-          );
+          var allVoted = stMembers.length >= 2 && stMembers.every(function (_, idx) { return votesObj[idx] !== undefined; });
+          var allMatched = allVoted && stMembers.every(function (_, idx) { return votesObj[idx] === votesObj[0]; });
+          var voteStripHtml = stMembers.length < 2
+            ? '<div class="live-votes-strip"><span class="live-vote-pill">Modo Individual: faça dupla improvisada ou vote junto com a sala!</span></div>'
+            : (
+              '<div class="live-votes-strip">' +
+                stMembers.map(function (mName, idx) {
+                  var v = votesObj[idx];
+                  return '<span class="live-vote-pill ' + (v !== undefined ? 'voted' : '') + '">' + escapeHtml(mName) + ': ' + (allVoted ? '<strong>' + escapeHtml(voteLabel(v)) + '</strong>' : (v !== undefined ? 'Votou!' : 'Aguardando...')) + '</span>';
+                }).join('') +
+              '</div>' +
+              (allVoted
+                ? '<div class="emoji-answer-box" style="margin-bottom:10px;">' + (allMatched ? ic('check-circle', 16) + ' DEU MATCH NO CELULAR!' : ic('x-circle', 16) + ' NÃO COMBINOU NO CELULAR!') + '</div>'
+                : '')
+            );
 
           questionAreaHtml = (
             '<div class="sintonia-question">“' + escapeHtml(qText) + '”</div>' +
@@ -3369,7 +3397,7 @@
       var slots = getSlots();
       var cur = slots[state.slotIdx];
       if (!cur) return;
-      var mIdx = cur.key.slice(-2) === ':1' ? 1 : 0;
+      var mIdx = parseMemberIdx(cur.key);
       if (act.coupleId === cur.couple.id && (state.mode === 'couple' || act.memberIdx === mIdx)) {
         toggle();
       }
@@ -3745,26 +3773,33 @@
       tieBonus: {} // { coupleId: number }
     };
 
-    var pairs = [
-      [0, 1],
-      [1, 2],
-      [0, 2]
-    ];
+    var pairs = buildRoundRobinPairs(couples.length);
+    var maxMembers = couples.reduce(function (mx, c) {
+      return Math.max(mx, getCoupleMembers(c).length);
+    }, 1);
 
     function getMemberName(couple, groupIdx) {
       var members = getCoupleMembers(couple);
-      var idx = state.swapped[couple.id] ? (groupIdx === 0 ? 1 : 0) : groupIdx;
-      return members[idx];
+      if (members.length <= 1) return members[0];
+      if (members.length === 2) {
+        var idx = state.swapped[couple.id] ? (groupIdx === 0 ? 1 : 0) : groupIdx;
+        return members[idx % members.length];
+      }
+      return members[groupIdx % members.length];
     }
 
     function buildMatches() {
-      var men = pairs.map(function (p, i) {
-        return { id: 'm-' + i, label: 'Duelo ' + (i + 1), groupIdx: 0, a: couples[p[0]], b: couples[p[1]] };
-      });
-      var women = pairs.map(function (p, i) {
-        return { id: 'w-' + i, label: 'Duelo ' + (i + 1), groupIdx: 1, a: couples[p[0]], b: couples[p[1]] };
-      });
-      return { men: men, women: women, all: men.concat(women) };
+      var groups = [];
+      var all = [];
+      for (var g = 0; g < maxMembers; g++) {
+        var prefix = g === 0 ? 'm-' : (g === 1 ? 'w-' : 'g' + g + '-');
+        var list = pairs.map(function (p, i) {
+          return { id: prefix + i, label: 'Duelo ' + (i + 1), groupIdx: g, a: couples[p[0]], b: couples[p[1]] };
+        });
+        groups.push({ groupIdx: g, list: list });
+        all = all.concat(list);
+      }
+      return { groups: groups, men: groups[0] ? groups[0].list : [], women: groups[1] ? groups[1].list : [], all: all };
     }
 
     function computeRanking(matches) {
@@ -3845,7 +3880,7 @@
         if (ranked[i].totalScore === ranked[i - 1].totalScore) hasTie = true;
       }
 
-      var swapStrip = (
+      var swapStrip = maxMembers !== 2 ? '' : (
         '<div class="bracket-swap-strip">' +
           '<span><strong>Integrantes nas chaves:</strong></span>' +
           couples.map(function (c) {
@@ -3887,13 +3922,19 @@
 
       body.innerHTML = (
         '<div class="tv-toolbar">' +
-          '<div class="milestone-note">Duelos concluídos: <strong>' + doneCount + ' de 6</strong> — clique no vencedor de cada duelo!</div>' +
+          '<div class="milestone-note">Duelos concluídos: <strong>' + doneCount + ' de ' + matches.all.length + '</strong> — clique no vencedor de cada duelo!</div>' +
           '<button id="br-reset" class="btn btn-sm btn-ghost" type="button">' + ic('rotate-ccw', 14) + ' Zerar Chaves</button>' +
         '</div>' +
         swapStrip +
         '<div class="bracket-cols">' +
-          renderGroupHtml(ic('male', 15) + ' Chave Homens × Homens (3 duelos)', matches.men, nextPendingId) +
-          renderGroupHtml(ic('female', 15) + ' Chave Mulheres × Mulheres (3 duelos)', matches.women, nextPendingId) +
+          matches.groups.map(function (grp) {
+            var title = maxMembers === 1
+              ? ic('users', 15) + ' Chave Individual (' + grp.list.length + ' duelos)'
+              : (maxMembers === 2
+                  ? (grp.groupIdx === 0 ? ic('male', 15) + ' Chave Homens × Homens (' + grp.list.length + ' duelos)' : ic('female', 15) + ' Chave Mulheres × Mulheres (' + grp.list.length + ' duelos)')
+                  : ic('users', 15) + ' Bateria ' + (grp.groupIdx + 1) + ' (' + grp.list.length + ' duelos)');
+            return renderGroupHtml(title, grp.list, nextPendingId);
+          }).join('') +
         '</div>' +
         tieBox +
         '<div class="tv-round-bar">' +
@@ -3966,12 +4007,24 @@
     var couples = api.getCouples();
     var game = api.getGameById(gameId);
     var storageKey = 'natal_v2_couple_bracket_v2_' + gameId;
-    var MATCH_IDS = ['m-0', 'm-1', 'm-2', 'w-0', 'w-1', 'w-2'];
+    var pairs = buildRoundRobinPairs(couples.length);
+    var maxMembers = couples.reduce(function (mx, c) {
+      return Math.max(mx, getCoupleMembers(c).length);
+    }, 1);
+    var MATCH_IDS = [];
+    for (var g = 0; g < maxMembers; g++) {
+      var pfx = g === 0 ? 'm-' : (g === 1 ? 'w-' : 'g' + g + '-');
+      pairs.forEach(function (_, i) { MATCH_IDS.push(pfx + i); });
+    }
 
     function getMemberName(couple, groupIdx) {
       var members = getCoupleMembers(couple);
-      var idx = state.swapped[couple.id] ? (groupIdx === 0 ? 1 : 0) : groupIdx;
-      return members[idx];
+      if (members.length <= 1) return members[0];
+      if (members.length === 2) {
+        var idx = state.swapped[couple.id] ? (groupIdx === 0 ? 1 : 0) : groupIdx;
+        return members[idx % members.length];
+      }
+      return members[groupIdx % members.length];
     }
 
     function defaultTiebreak() {
@@ -4070,36 +4123,27 @@
       return String(mm).padStart(2, '0') + ':' + String(ss).padStart(2, '0');
     }
 
-    var pairs = [
-      [0, 1],
-      [1, 2],
-      [0, 2]
-    ];
-
     function buildMatches() {
       var list = [];
-      pairs.forEach(function (p, i) {
-        list.push({
-          id: 'm-' + i,
-          shortLabel: 'H' + (i + 1),
-          label: 'Partida ' + (i + 1),
-          groupIdx: 0,
-          groupLabel: 'Homens × Homens',
-          a: couples[p[0]],
-          b: couples[p[1]]
+      var num = 1;
+      for (var g = 0; g < maxMembers; g++) {
+        var pfx = g === 0 ? 'm-' : (g === 1 ? 'w-' : 'g' + g + '-');
+        var sPfx = g === 0 ? (maxMembers === 1 ? 'P' : 'H') : (g === 1 ? 'M' : 'B' + (g + 1) + '-');
+        var gLbl = maxMembers === 1
+          ? 'Rodada Individual'
+          : (maxMembers === 2 ? (g === 0 ? 'Homens × Homens' : 'Mulheres × Mulheres') : ('Bateria ' + (g + 1)));
+        pairs.forEach(function (p, i) {
+          list.push({
+            id: pfx + i,
+            shortLabel: sPfx + (i + 1),
+            label: 'Partida ' + (num++),
+            groupIdx: g,
+            groupLabel: gLbl,
+            a: couples[p[0]],
+            b: couples[p[1]]
+          });
         });
-      });
-      pairs.forEach(function (p, i) {
-        list.push({
-          id: 'w-' + i,
-          shortLabel: 'M' + (i + 1),
-          label: 'Partida ' + (i + 4),
-          groupIdx: 1,
-          groupLabel: 'Mulheres × Mulheres',
-          a: couples[p[0]],
-          b: couples[p[1]]
-        });
-      });
+      }
       return list;
     }
 
@@ -5006,12 +5050,14 @@
         for (var c = 0; c < couples.length; c++) {
           var cp = couples[c];
           var members = getCoupleMembers(cp);
+          var mime = members[r % members.length];
+          var guesser = members.length === 1 ? 'Todos (Sala)' : members[(r + 1) % members.length];
           list.push({
             key: cp.id + ':' + r,
             roundIdx: r,
             couple: cp,
-            mimeName: members[r % 2],
-            guesserName: members[(r + 1) % 2]
+            mimeName: mime,
+            guesserName: guesser
           });
         }
       }
@@ -6136,7 +6182,7 @@
         phase: state.screen,
         revealed: state.revealed && curRes === undefined,
         activeCoupleName: curSlot.couple.name,
-        secretTarget: { coupleId: curSlot.couple.id, memberIdx: curSlot.key.slice(-2) === ':1' ? 1 : 0 },
+        secretTarget: { coupleId: curSlot.couple.id, memberIdx: parseMemberIdx(curSlot.key) },
         tierLabel: curItem.tierLabel,
         sketch: curItem.sketch,
         name: curItem.name,
@@ -6398,8 +6444,12 @@
 
     function getMemberName(couple, groupIdx) {
       var members = getCoupleMembers(couple);
-      var idx = state.swapped[couple.id] ? (groupIdx === 0 ? 1 : 0) : groupIdx;
-      return members[idx];
+      if (members.length <= 1) return members[0];
+      if (members.length === 2) {
+        var idx = state.swapped[couple.id] ? (groupIdx === 0 ? 1 : 0) : groupIdx;
+        return members[idx % members.length];
+      }
+      return members[groupIdx % members.length];
     }
 
     function countClaimed(map) {

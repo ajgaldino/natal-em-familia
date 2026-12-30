@@ -72,10 +72,14 @@
   }
 
   function getCoupleMembers(couple) {
-    var name = String((couple && couple.name) || 'Casal').trim();
-    var parts = name.split(/\s*(?:&|\/|\be\b|\+)\s*/i).map(function (s) { return s.trim(); }).filter(Boolean);
-    if (parts.length >= 2) return [parts[0], parts[1]];
-    return [name + ' (Pessoa 1)', name + ' (Pessoa 2)'];
+    if (couple && Array.isArray(couple.members) && couple.members.length) {
+      var cleaned = couple.members.map(function (m) { return String(m || '').trim(); }).filter(Boolean);
+      if (cleaned.length) return cleaned;
+    }
+    var name = String((couple && couple.name) || '').trim();
+    var parts = name.split(/\s*(?:&|\/|,|\be\b|\+)\s*/i).map(function (s) { return s.trim(); }).filter(Boolean);
+    if (parts.length >= 2) return parts;
+    return [name || 'Jogador'];
   }
 
   function setConnBadge(status) {
@@ -241,6 +245,15 @@
       couplesHtml = '<div class="player-card"><div class="turn-spotlight-eyebrow" style="margin-bottom:10px;">Quem é você? Toque no seu nome</div>' +
         state.couples.map(function (c) {
           var members = getCoupleMembers(c);
+          if (members.length === 1) {
+            return (
+              '<div class="player-couple-group">' +
+                '<button class="btn player-pick-btn" type="button" style="width:100%;" data-pick-couple="' + escapeHtml(c.id) + '" data-pick-idx="0" data-pick-name="' + escapeHtml(members[0]) + '" data-pick-cname="' + escapeHtml(c.name) + '">' +
+                  coupleEmblem(c, 'sm') + ' ' + escapeHtml(members[0]) +
+                '</button>' +
+              '</div>'
+            );
+          }
           return (
             '<div class="player-couple-group">' +
               '<div class="player-couple-head">' + coupleEmblem(c, 'sm') + ' <strong>' + escapeHtml(c.name) + '</strong></div>' +
@@ -412,8 +425,9 @@
       var sKey = g.roundKey || ('st-' + g.coupleId + '-' + g.qStep);
       var myVote = state.sentByRound[sKey];
       var members = g.members || ['Pessoa 1', 'Pessoa 2'];
+      var noneIdx = members.length;
       var voteLabel = function (idx) {
-        return idx === 2 ? 'Nenhum dos dois' : (members[idx] || '');
+        return idx === noneIdx ? 'Ninguém' : (members[idx] || '');
       };
       return (
         '<div class="player-card">' +
@@ -429,7 +443,7 @@
               );
             }).join('') +
           '</div>' +
-          '<button class="btn player-big-btn ' + (myVote && myVote.value === 2 ? 'btn-gold' : 'btn-ghost') + '" type="button" data-st-vote="2" style="width:100%;margin-top:10px;">' +
+          '<button class="btn player-big-btn ' + (myVote && myVote.value === noneIdx ? 'btn-gold' : 'btn-ghost') + '" type="button" data-st-vote="' + noneIdx + '" style="width:100%;margin-top:10px;">' +
             ic('ban', 16) + ' Nenhum dos dois' +
           '</button>' +
           (myVote ? '<div class="tv-feedback" style="margin-top:12px;">Voto secreto enviado: <strong>' + escapeHtml(voteLabel(myVote.value)) + '</strong></div>' : '') +
