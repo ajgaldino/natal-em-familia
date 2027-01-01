@@ -15,6 +15,7 @@
   var lastStandings = [];
   var lastActiveGame = { type: 'lobby' };
   var pushTimer = null;
+  var backupTimer = null;
 
   function loadRoomCode() {
     try {
@@ -65,6 +66,7 @@
 
   function dispatchAction(row) {
     if (!row) return;
+    if (row.actionType === 'host_state_backup') return;
     var dedupKey = row.clientMsgId || (row.id ? 'db-' + row.id : '');
     if (dedupKey) {
       if (seenIds[dedupKey]) return;
@@ -190,6 +192,68 @@
     }
   }
 
+  function saveCloudBackup(snapshot, immediate) {
+    if (!sb || !snapshot) return;
+    var run = function () {
+      sb.from('player_actions')
+        .delete()
+        .eq('room_code', roomCode)
+        .eq('round_key', '__HOST_BACKUP__')
+        .then(function () {
+          return sb.from('player_actions').insert({
+            room_code: roomCode,
+            couple_id: '__host__',
+            member_idx: 0,
+            member_name: 'HOST',
+            action_type: 'host_state_backup',
+            round_key: '__HOST_BACKUP__',
+            payload: snapshot
+          });
+        })
+        .then(function (res) {
+          if (res && res.error) console.warn('Cloud backup error:', res.error.message);
+        });
+    };
+    if (immediate) {
+      if (backupTimer) clearTimeout(backupTimer);
+      run();
+    } else {
+      if (backupTimer) clearTimeout(backupTimer);
+      backupTimer = setTimeout(run, 1200);
+    }
+  }
+
+  function scheduleCloudBackup(snapshot) {
+    saveCloudBackup(snapshot, false);
+  }
+
+  function restoreCloudBackup(force) {
+    if (!sb || !window.NatalPanelAPI) return;
+    sb.from('player_actions')
+      .select('payload')
+      .eq('room_code', roomCode)
+      .eq('round_key', '__HOST_BACKUP__')
+      .eq('action_type', 'host_state_backup')
+      .order('id', { ascending: false })
+      .limit(1)
+      .maybeSingle()
+      .then(function (res) {
+        if (!res || !res.data || !res.data.payload) {
+          if (force && window.NatalPanelAPI.showToast) {
+            window.NatalPanelAPI.showToast('Nenhum backup encontrado na nuvem para esta sala.');
+          }
+          return;
+        }
+        var cloudSnap = res.data.payload;
+        var api = window.NatalPanelAPI;
+        var localSnap = api.getSnapshot ? api.getSnapshot() : { savedAt: 0 };
+        var shouldRestore = Boolean(force) || !api.hasProgress() || ((cloudSnap.savedAt || 0) > (localSnap.savedAt || 0));
+        if (shouldRestore) {
+          api.restoreSnapshot(cloudSnap, 'nuvem');
+        }
+      });
+  }
+
   function init() {
     if (!cfg.url || !cfg.key || !window.supabase || !window.supabase.createClient) {
       console.warn('Supabase SDK ou config indisponível.');
@@ -199,6 +263,7 @@
       sb = window.supabase.createClient(cfg.url, cfg.key);
     }
     connectChannel();
+    restoreCloudBackup(false);
   }
 
   function setRoomCode(newCode) {
@@ -337,6 +402,9 @@
     clearActiveGame: clearActiveGame,
     onPlayerAction: onPlayerAction,
     clearRoundActions: clearRoundActions,
+    saveCloudBackup: saveCloudBackup,
+    scheduleCloudBackup: scheduleCloudBackup,
+    restoreCloudBackup: restoreCloudBackup,
     openRoomModal: openRoomModal
   };
 })();

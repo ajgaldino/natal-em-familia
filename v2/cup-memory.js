@@ -365,6 +365,9 @@
     var api = getAPI();
     if (!api) return;
     ensureCouplesInResults();
+    if (api.saveGameProgress && cm.activeGameId) {
+      api.saveGameProgress(cm.activeGameId, { results: cm.results });
+    }
     var couples = api.getCouples();
     var boardEl = document.getElementById('cm-round-board');
     boardEl.innerHTML = couples.map(function (c) {
@@ -755,6 +758,11 @@
   function open(gameId) {
     stopTimers();
     if (gameId) cm.activeGameId = gameId;
+    var api = getAPI();
+    var gp = api && api.loadGameProgress ? api.loadGameProgress(cm.activeGameId) : null;
+    if (gp && gp.results && typeof gp.results === 'object') {
+      cm.results = gp.results;
+    }
     syncCoupleSelect();
     ensureCouplesInResults();
     cm.phase = 'idle';

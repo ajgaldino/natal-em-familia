@@ -111,8 +111,13 @@
     </main>
 
     <footer class="app-footer">
-      <span><span class="ui-icon" style="width:14px;height:14px;"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2Z"/><polyline points="17 21 17 13 7 13 7 21"/><polyline points="7 3 7 8 15 8"/></svg></span> Tudo é salvo automaticamente neste navegador.</span>
-      <div class="footer-actions">
+      <span id="save-status-label"><span class="ui-icon" style="width:14px;height:14px;"><svg viewBox="0 0 12 12" shape-rendering="crispEdges" aria-hidden="true"><rect x="2" y="1" width="8" height="10" fill="currentColor"/><rect x="4" y="2" width="4" height="3" fill="#0f172a" opacity="0.3"/></svg></span> Tudo é salvo automaticamente neste navegador.</span>
+      <div class="footer-actions" style="display:flex;flex-wrap:wrap;gap:6px;">
+        <button id="btn-cloud-save" class="btn btn-sm btn-ghost" type="button">Salvar na Nuvem</button>
+        <button id="btn-cloud-restore" class="btn btn-sm btn-ghost" type="button">Restaurar da Nuvem</button>
+        <button id="btn-export-backup" class="btn btn-sm btn-ghost" type="button">Exportar Backup</button>
+        <button id="btn-import-backup" class="btn btn-sm btn-ghost" type="button">Importar Backup</button>
+        <input id="input-import-backup" type="file" accept=".json,application/json" class="hidden" />
         <button id="btn-reset-scores" class="btn btn-sm btn-ghost" type="button">Zerar Pontuações</button>
       </div>
     </footer>

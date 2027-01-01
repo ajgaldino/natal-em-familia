@@ -2,6 +2,8 @@
   'use strict';
 
   function getAPI() { return window.NatalPanelAPI; }
+  function loadGP(gameId) { var a = getAPI(); return a && a.loadGameProgress ? a.loadGameProgress(gameId) : null; }
+  function saveGP(gameId, d) { var a = getAPI(); if (a && a.saveGameProgress) a.saveGameProgress(gameId, d); }
   function ic(name, size) { return window.NatalIcons ? window.NatalIcons.svg(name, size || 16) : ''; }
   function coupleEmblem(c, size) {
     var val = c && c.emoji ? c.emoji : 'star';
@@ -67,18 +69,19 @@
   function mountBuzzer(body, gameId) {
     var api = getAPI();
     var couples = api.getCouples();
+    var gp = loadGP(gameId) || {};
     var state = {
-      mode: 'team', // 'team' | 'individual'
+      mode: gp.mode === 'individual' ? 'individual' : 'team', // 'team' | 'individual'
       armed: false,
-      roundNum: 1,
+      roundNum: Number(gp.roundNum) || 1,
       roundKey: 'bz-' + Date.now(),
-      promptText: '',
+      promptText: gp.promptText || '',
       buzzes: [],
       candidateIdx: 0,
       roundResolved: false,
-      scores: {}
+      scores: gp.scores || {}
     };
-    couples.forEach(function (c) { state.scores[c.id] = 0; });
+    couples.forEach(function (c) { if (state.scores[c.id] === undefined) state.scores[c.id] = 0; });
 
     function findCouple(cid) {
       return couples.find(function (c) { return c.id === cid; }) || couples[0];
@@ -159,6 +162,7 @@
     document.addEventListener('keydown', onKey);
 
     function render() {
+      saveGP(gameId, { mode: state.mode, roundNum: state.roundNum, promptText: state.promptText, scores: state.scores });
       var activeBuzz = state.buzzes[state.candidateIdx] || null;
 
       var stageHtml = '';
@@ -400,24 +404,25 @@
   function mountStop(body, gameId) {
     var api = getAPI();
     var couples = api.getCouples();
+    var gp = loadGP(gameId) || {};
     var state = {
       phase: 'idle', // 'idle' | 'playing' | 'review'
-      roundNum: 1,
+      roundNum: Number(gp.roundNum) || 1,
       roundKey: 'st-' + Date.now(),
-      durationSec: 90,
-      remainingSec: 90,
+      durationSec: Number(gp.durationSec) || 90,
+      remainingSec: Number(gp.durationSec) || 90,
       startedAt: 0,
       timerId: null,
-      categories: STOP_CLASSIC_10.slice(),
+      categories: Array.isArray(gp.categories) && gp.categories.length === 10 ? gp.categories : STOP_CLASSIC_10.slice(),
       letter: 'A',
-      usedLetters: [],
+      usedLetters: Array.isArray(gp.usedLetters) ? gp.usedLetters : [],
       answers: {}, // { coupleId: [10 strings] }
       submitted: {}, // { coupleId: true }
       cellPts: {}, // { coupleId: [10 numbers] }
-      totalScores: {} // { coupleId: number }
+      totalScores: gp.totalScores || {} // { coupleId: number }
     };
     couples.forEach(function (c) {
-      state.totalScores[c.id] = 0;
+      if (state.totalScores[c.id] === undefined) state.totalScores[c.id] = 0;
       state.answers[c.id] = state.categories.map(function () { return ''; });
     });
 
@@ -532,6 +537,9 @@
     }
 
     function render() {
+      if (state.phase === 'idle') {
+        saveGP(gameId, { roundNum: state.roundNum, durationSec: state.durationSec, categories: state.categories, usedLetters: state.usedLetters, totalScores: state.totalScores });
+      }
       var stageHtml = '';
       if (state.phase === 'idle') {
         stageHtml = (
@@ -918,16 +926,17 @@
       if (categories.indexOf(w.cat) === -1) categories.push(w.cat);
     });
 
+    var gp = loadGP(gameId) || {};
     var state = {
       phase: 'setup', // 'setup' | 'playing' | 'voting' | 'reveal'
       roundKey: 'imp-' + Date.now(),
       players: buildDefaultPlayers(),
-      impostorMode: '1', // '1' | '2' | '3' | 'random'
-      knowEachOther: true,
-      giveHint: true,
-      categoryFilter: 'all',
-      debateSec: 180,
-      remainingSec: 180,
+      impostorMode: gp.impostorMode || '1', // '1' | '2' | '3' | 'random'
+      knowEachOther: typeof gp.knowEachOther === 'boolean' ? gp.knowEachOther : true,
+      giveHint: typeof gp.giveHint === 'boolean' ? gp.giveHint : true,
+      categoryFilter: gp.categoryFilter || 'all',
+      debateSec: Number(gp.debateSec) || 180,
+      remainingSec: Number(gp.debateSec) || 180,
       timerRunning: false,
       timerId: null,
       wordObj: null,

@@ -2,6 +2,8 @@
   'use strict';
 
   function getAPI() { return window.NatalPanelAPI; }
+  function loadGP(gameId) { var a = getAPI(); return a && a.loadGameProgress ? a.loadGameProgress(gameId) : null; }
+  function saveGP(gameId, d) { var a = getAPI(); if (a && a.saveGameProgress) a.saveGameProgress(gameId, d); }
   function ic(name, size) { return window.NatalIcons ? window.NatalIcons.svg(name, size || 16) : ''; }
   function coupleEmblem(c, size) {
     var val = c && c.emoji ? c.emoji : 'star';
@@ -87,8 +89,9 @@
     var api = getAPI();
     var couples = api.getCouples();
     var pool = shuffle(AUCTION_PROMPTS);
+    var gp = loadGP(gameId) || {};
     var state = {
-      idx: 0,
+      idx: Number(gp.idx) || 0,
       phase: 'bid', // 'bid' | 'run' | 'result'
       roundKey: 'auc-0-' + Date.now().toString(36),
       bidValue: 5,
@@ -96,9 +99,9 @@
       count: 0,
       remaining: 30,
       timerId: null,
-      scores: {}
+      scores: gp.scores || {}
     };
-    couples.forEach(function (c) { state.scores[c.id] = 0; });
+    couples.forEach(function (c) { if (state.scores[c.id] === undefined) state.scores[c.id] = 0; });
 
     function stopClock() {
       if (state.timerId) { clearInterval(state.timerId); state.timerId = null; }
@@ -160,6 +163,7 @@
     document.addEventListener('keydown', onKey);
 
     function render() {
+      if (state.phase !== 'run') saveGP(gameId, { idx: state.idx, scores: state.scores });
       var prompt = pool[state.idx];
       var bidder = couples.find(function (c) { return c.id === state.bidderId; }) || couples[0];
       var stageHtml = '';
@@ -337,16 +341,17 @@
     var api = getAPI();
     var couples = api.getCouples();
     var pool = shuffle(LYRICS_BANK);
+    var gp = loadGP(gameId) || {};
     var state = {
-      idx: 0,
+      idx: Number(gp.idx) || 0,
       phase: 'idle', // 'idle' | 'playing' | 'scoring'
       roundKey: 'lyr-0-' + Date.now().toString(36),
       remaining: 20,
       timerId: null,
       answers: {}, // { coupleId: text }
-      scores: {}
+      scores: gp.scores || {}
     };
-    couples.forEach(function (c) { state.scores[c.id] = 0; });
+    couples.forEach(function (c) { if (state.scores[c.id] === undefined) state.scores[c.id] = 0; });
 
     function stopClock() {
       if (state.timerId) { clearInterval(state.timerId); state.timerId = null; }
@@ -381,6 +386,7 @@
     }
 
     function render() {
+      if (state.phase !== 'playing') saveGP(gameId, { idx: state.idx, scores: state.scores });
       var cur = pool[state.idx];
       var stageHtml = '';
 
@@ -556,16 +562,17 @@
     var api = getAPI();
     var couples = api.getCouples();
     var pool = shuffle(TERMO_WORDS);
+    var gp = loadGP(gameId) || {};
     var state = {
-      idx: 0,
+      idx: Number(gp.idx) || 0,
       roundKey: 'tm-0-' + Date.now().toString(36),
-      secret: pool[0],
-      rows: [], // [{ word, evals, coupleName }]
-      turnIdx: 0,
-      solved: false,
-      scores: {}
+      secret: gp.secret || pool[0],
+      rows: Array.isArray(gp.rows) ? gp.rows : [], // [{ word, evals, coupleName }]
+      turnIdx: Number(gp.turnIdx) || 0,
+      solved: Boolean(gp.solved),
+      scores: gp.scores || {}
     };
-    couples.forEach(function (c) { state.scores[c.id] = 0; });
+    couples.forEach(function (c) { if (state.scores[c.id] === undefined) state.scores[c.id] = 0; });
 
     function submitGuess(rawWord, coupleId) {
       if (state.solved || state.rows.length >= 6) return false;
@@ -598,6 +605,7 @@
     });
 
     function render() {
+      saveGP(gameId, { idx: state.idx, secret: state.secret, rows: state.rows, turnIdx: state.turnIdx, solved: state.solved, scores: state.scores });
       var curCp = couples[state.turnIdx] || couples[0];
       var gridHtml = '<div class="termo-grid">';
       for (var r = 0; r < 6; r++) {
@@ -708,15 +716,16 @@
       });
     });
 
+    var gp = loadGP(gameId) || {};
     var state = {
-      categories: OSCAR_CATEGORIES.slice(),
-      catIdx: 0,
+      categories: Array.isArray(gp.categories) && gp.categories.length ? gp.categories : OSCAR_CATEGORIES.slice(),
+      catIdx: Number(gp.catIdx) || 0,
       phase: 'voting', // 'voting' | 'winner'
       roundKey: 'osc-0-' + Date.now().toString(36),
       votes: {}, // { voterKey: targetKey }
-      scores: {}
+      scores: gp.scores || {}
     };
-    couples.forEach(function (c) { state.scores[c.id] = 0; });
+    couples.forEach(function (c) { if (state.scores[c.id] === undefined) state.scores[c.id] = 0; });
 
     onPhoneAction(function (act) {
       if (act.actionType !== 'oscar_vote' || state.phase !== 'voting' || !act.payload) return;
@@ -749,6 +758,7 @@
     }
 
     function render() {
+      saveGP(gameId, { categories: state.categories, catIdx: state.catIdx, scores: state.scores });
       var cat = state.categories[state.catIdx];
       var vCount = Object.keys(state.votes).length;
       var counts = {};

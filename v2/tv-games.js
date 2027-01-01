@@ -8,6 +8,16 @@
     return window.NatalPanelAPI;
   }
 
+  function loadGP(gameId) {
+    var api = getAPI();
+    return api && api.loadGameProgress ? api.loadGameProgress(gameId) : null;
+  }
+
+  function saveGP(gameId, data) {
+    var api = getAPI();
+    if (api && api.saveGameProgress) api.saveGameProgress(gameId, data);
+  }
+
   function syncGame(payload) {
     if (window.NatalSyncHost) {
       window.NatalSyncHost.setActiveGame(payload);
@@ -210,15 +220,16 @@
     var api = getAPI();
     var couples = api.getCouples();
     var game = api.getGameById(gameId);
+    var gp = loadGP(gameId) || {};
     var state = {
-      phase: 'turn', // 'turn' | 'compare'
-      mode: (game && game.timerMode === 'individual') ? 'individual' : 'couple',
-      slotIdx: 0,
-      targetSec: 10,
+      phase: gp.phase === 'compare' ? 'compare' : 'turn', // 'turn' | 'compare'
+      mode: gp.mode || ((game && game.timerMode === 'individual') ? 'individual' : 'couple'),
+      slotIdx: Number(gp.slotIdx) || 0,
+      targetSec: Number(gp.targetSec) || 10,
       running: false,
       startedAt: 0,
       rafId: null,
-      results: {} // { slotKey: { time, diff, signedDiff } }
+      results: gp.results || {} // { slotKey: { time, diff, signedDiff } }
     };
 
     function getSlots() {
@@ -271,6 +282,7 @@
     }
 
     function render() {
+      saveGP(gameId, { phase: state.phase, mode: state.mode, slotIdx: state.slotIdx, targetSec: state.targetSec, results: state.results });
       var slots = getSlots();
       if (state.slotIdx >= slots.length) state.slotIdx = 0;
       var currentSlot = slots[state.slotIdx];
@@ -885,17 +897,18 @@
     var deckQueue = createPriorityDeckQueue('natal_v2_taboo_queue_v2', TABOO_PRIORITY_DECK, TABOO_CLASSIC_DECK, function (item) {
       return item.word;
     });
+    var gp = loadGP(gameId) || {};
     var state = {
-      roundsPerCouple: 2,
-      turnIdx: 0,
-      duration: 60,
-      remaining: 60,
-      phase: 'idle', // idle | running | turn-done | podium
-      privateTv: false,
+      roundsPerCouple: Number(gp.roundsPerCouple) || 2,
+      turnIdx: Number(gp.turnIdx) || 0,
+      duration: Number(gp.duration) || 60,
+      remaining: Number(gp.duration) || 60,
+      phase: gp.phase === 'podium' ? 'podium' : 'idle', // idle | running | turn-done | podium
+      privateTv: Boolean(gp.privateTv),
       timerId: null,
       currentCard: null,
       turnScore: 0,
-      results: {} // { 'coupleId:roundIdx': score }
+      results: gp.results || {} // { 'coupleId:roundIdx': score }
     };
 
     function getTurns() {
@@ -976,6 +989,9 @@
     }
 
     function render() {
+      if (state.phase !== 'running') {
+        saveGP(gameId, { roundsPerCouple: state.roundsPerCouple, turnIdx: state.turnIdx, duration: state.duration, phase: state.phase, privateTv: state.privateTv, results: state.results });
+      }
       var turns = getTurns();
       if (state.turnIdx >= turns.length) state.turnIdx = 0;
       var cur = turns[state.turnIdx];
@@ -1429,15 +1445,16 @@
       return item.answer;
     });
 
+    var gp = loadGP(gameId) || {};
     var state = {
-      coupleIdx: 0,
-      perCouple: 5,
-      step: 0,
+      coupleIdx: Number(gp.coupleIdx) || 0,
+      perCouple: Number(gp.perCouple) || 5,
+      step: Number(gp.step) || 0,
       hintShown: false,
       answerShown: false,
-      dealt: {}, // { coupleId: [puzzle...] }
+      dealt: gp.dealt || {}, // { coupleId: [puzzle...] }
       // { coupleId: { scores: [10|5|0|...], done: false } }
-      turns: {}
+      turns: gp.turns || {}
     };
 
     function getCouplePuzzles(cIdx) {
@@ -1478,6 +1495,7 @@
     }
 
     function render() {
+      saveGP(gameId, { coupleIdx: state.coupleIdx, perCouple: state.perCouple, step: state.step, dealt: state.dealt, turns: state.turns });
       var currentCouple = couples[state.coupleIdx];
       var turn = getTurn(currentCouple.id);
       var list = getCouplePuzzles(state.coupleIdx);
@@ -1700,13 +1718,14 @@
     ];
     var ROUND_PAD_COUNTS = [4, 5, 6];
 
+    var gp = loadGP(gameId) || {};
     var state = {
       roundsPerPerson: ROUND_PAD_COUNTS.length,
-      turnIdx: 0,
-      phase: 'idle', // idle | showing | input | turn-done | podium
+      turnIdx: Number(gp.turnIdx) || 0,
+      phase: gp.phase === 'podium' ? 'podium' : 'idle', // idle | showing | input | turn-done | podium
       sequence: [],
       userIdx: 0,
-      results: {}, // { 'coupleId:memberIdx:roundIdx': achievedLevel }
+      results: gp.results || {}, // { 'coupleId:memberIdx:roundIdx': achievedLevel }
       timeouts: []
     };
 
@@ -1874,6 +1893,9 @@
     }
 
     function render() {
+      if (state.phase === 'idle' || state.phase === 'turn-done' || state.phase === 'podium') {
+        saveGP(gameId, { turnIdx: state.turnIdx, phase: state.phase, results: state.results });
+      }
       var turns = getTurns();
       if (state.turnIdx >= turns.length) state.turnIdx = 0;
       var curTurn = turns[state.turnIdx];
@@ -3110,25 +3132,26 @@
     var autoMajority = (api.getTeamMode && api.getTeamMode() === 'individual') ||
       couples.every(function (c) { return getCoupleMembers(c).length === 1; });
 
+    var gp = loadGP(gameId) || {};
     var state = {
-      playMode: autoMajority ? 'majority' : 'couple', // 'couple' | 'majority'
-      coupleIdx: 0,
-      questionsPerCouple: 7,
-      qStep: 0,
+      playMode: gp.playMode || (autoMajority ? 'majority' : 'couple'), // 'couple' | 'majority'
+      coupleIdx: Number(gp.coupleIdx) || 0,
+      questionsPerCouple: Number(gp.questionsPerCouple) || 7,
+      qStep: Number(gp.qStep) || 0,
       revealed: false,
       // { coupleId: { answers: [true|false|...], done: false } }
-      turns: {},
+      turns: gp.turns || {},
       phoneVotes: {}, // { 'coupleId:qStep': { 0: idx, 1: idx } }
       countdownText: '',
       timeouts: [],
-      majStep: 0,
-      majTotal: 10,
-      majPhase: 'hidden', // 'hidden' | 'voting' | 'revealed' | 'done'
-      majVotes: {}, // { qIdx: { voterKey: choiceIdx } }
-      majAwarded: {}, // { qIdx: { coupleId: pts } }
-      majScores: {} // { coupleId: pts }
+      majStep: Number(gp.majStep) || 0,
+      majTotal: Number(gp.majTotal) || 10,
+      majPhase: gp.majPhase === 'done' ? 'done' : 'hidden', // 'hidden' | 'voting' | 'revealed' | 'done'
+      majVotes: gp.majVotes || {}, // { qIdx: { voterKey: choiceIdx } }
+      majAwarded: gp.majAwarded || {}, // { qIdx: { coupleId: pts } }
+      majScores: gp.majScores || {} // { coupleId: pts }
     };
-    couples.forEach(function (c) { state.majScores[c.id] = 0; });
+    couples.forEach(function (c) { if (state.majScores[c.id] === undefined) state.majScores[c.id] = 0; });
 
     onPhoneAction(function (act) {
       if (act.actionType !== 'sintonia_vote' || !act.payload) return;
@@ -3408,6 +3431,19 @@
     }
 
     function render() {
+      saveGP(gameId, {
+        playMode: state.playMode,
+        coupleIdx: state.coupleIdx,
+        questionsPerCouple: state.questionsPerCouple,
+        qStep: state.qStep,
+        turns: state.turns,
+        majStep: state.majStep,
+        majTotal: state.majTotal,
+        majPhase: state.majPhase === 'done' ? 'done' : 'hidden',
+        majVotes: state.majVotes,
+        majAwarded: state.majAwarded,
+        majScores: state.majScores
+      });
       if (state.playMode === 'majority') {
         renderMajority();
         return;
@@ -3697,14 +3733,15 @@
     var api = getAPI();
     var couples = api.getCouples();
     var game = api.getGameById(gameId);
+    var gp = loadGP(gameId) || {};
     var state = {
-      phase: 'turn', // 'turn' | 'compare'
-      mode: (game && game.timerMode === 'individual') ? 'individual' : 'couple',
-      slotIdx: 0,
+      phase: gp.phase === 'compare' ? 'compare' : 'turn', // 'turn' | 'compare'
+      mode: gp.mode || ((game && game.timerMode === 'individual') ? 'individual' : 'couple'),
+      slotIdx: Number(gp.slotIdx) || 0,
       running: false,
       startedAt: 0,
       rafId: null,
-      results: {} // { slotKey: { time } }
+      results: gp.results || {} // { slotKey: { time } }
     };
 
     function formatClock(sec) {
@@ -3763,6 +3800,7 @@
     }
 
     function render() {
+      saveGP(gameId, { phase: state.phase, mode: state.mode, slotIdx: state.slotIdx, targetSec: state.targetSec, results: state.results });
       var slots = getSlots();
       if (state.slotIdx >= slots.length) state.slotIdx = 0;
       var currentSlot = slots[state.slotIdx];
@@ -4379,10 +4417,11 @@
   function mountBracketMatches(body, gameId) {
     var api = getAPI();
     var couples = api.getCouples();
+    var gp = loadGP(gameId) || {};
     var state = {
-      swapped: {}, // { coupleId: boolean } caso a mulher esteja escrita primeiro
-      winners: {}, // { matchId: coupleId }
-      tieBonus: {} // { coupleId: number }
+      swapped: gp.swapped || {}, // { coupleId: boolean } caso a mulher esteja escrita primeiro
+      winners: gp.winners || {}, // { matchId: coupleId }
+      tieBonus: gp.tieBonus || {} // { coupleId: number }
     };
 
     var pairs = buildRoundRobinPairs(couples.length);
@@ -5736,17 +5775,18 @@
     var deckQueue = createPriorityDeckQueue('natal_v2_mimica_queue_v2', MIMICA_PRIORITY_DECK, MIMICA_CLASSIC_DECK, function (item) {
       return item.text;
     });
+    var gp = loadGP(gameId) || {};
     var state = {
-      roundsPerCouple: 2,
-      turnIdx: 0,
-      duration: 60,
-      remaining: 60,
-      phase: 'idle', // idle | running | turn-done | podium
-      privateTv: false,
+      roundsPerCouple: Number(gp.roundsPerCouple) || 2,
+      turnIdx: Number(gp.turnIdx) || 0,
+      duration: Number(gp.duration) || 60,
+      remaining: Number(gp.duration) || 60,
+      phase: gp.phase === 'podium' ? 'podium' : 'idle', // idle | running | turn-done | podium
+      privateTv: Boolean(gp.privateTv),
       timerId: null,
       currentCard: null,
       turnScore: 0,
-      results: {} // { 'coupleId:roundIdx': score }
+      results: gp.results || {} // { 'coupleId:roundIdx': score }
     };
 
     onPhoneAction(function (act) {
@@ -5845,6 +5885,9 @@
     }
 
     function render() {
+      if (state.phase !== 'running') {
+        saveGP(gameId, { roundsPerCouple: state.roundsPerCouple, turnIdx: state.turnIdx, duration: state.duration, phase: state.phase, privateTv: state.privateTv, results: state.results });
+      }
       var turns = getTurns();
       if (state.turnIdx >= turns.length) state.turnIdx = 0;
       var cur = turns[state.turnIdx];
@@ -6171,12 +6214,13 @@
     var api = getAPI();
     var couples = api.getCouples();
     var slots = buildTurnSlots(couples, 'individual');
+    var gp = loadGP(gameId) || {};
     var state = {
-      phase: 'turn', // 'turn' | 'compare'
-      attemptsPerPerson: 3,
-      slotIdx: 0,
-      results: {}, // { slotKey: [true, false, ...] }
-      tieBonus: {}
+      phase: gp.phase === 'compare' ? 'compare' : 'turn', // 'turn' | 'compare'
+      attemptsPerPerson: Number(gp.attemptsPerPerson) || 3,
+      slotIdx: Number(gp.slotIdx) || 0,
+      results: gp.results || {}, // { slotKey: [true, false, ...] }
+      tieBonus: gp.tieBonus || {}
     };
 
     function isSlotDone(slot) {
@@ -6572,18 +6616,19 @@
       3: [1, 2, 3]
     };
 
+    var gp = loadGP(gameId) || {};
     var state = {
-      phaseCount: 3, // 3 (Fácil -> Médio -> Difícil) | 2 | 1
-      phaseIdx: 0,
-      screen: 'turn', // 'turn' | 'compare'
-      slotIdx: 0,
+      phaseCount: Number(gp.phaseCount) || 3, // 3 (Fácil -> Médio -> Difícil) | 2 | 1
+      phaseIdx: Number(gp.phaseIdx) || 0,
+      screen: gp.screen === 'compare' ? 'compare' : 'turn', // 'turn' | 'compare'
+      slotIdx: Number(gp.slotIdx) || 0,
       revealed: false,
-      privateTv: false,
+      privateTv: Boolean(gp.privateTv),
       timerRunning: false,
       remaining: 60,
       timerId: null,
-      results: {}, // { 'phaseIdx:slotKey': true | false }
-      tieBonus: {}
+      results: gp.results || {}, // { 'phaseIdx:slotKey': true | false }
+      tieBonus: gp.tieBonus || {}
     };
 
     function getPhaseTier(pIdx) {
@@ -7135,7 +7180,7 @@
           }
         }
       } catch (e) {}
-      return { round: 'men', turnIdx: 0, swapped: {}, menCards: {}, womenCards: {} };
+      return loadGP(gameId) || { round: 'men', turnIdx: 0, swapped: {}, menCards: {}, womenCards: {} };
     }
 
     var persisted = loadState();
@@ -7149,15 +7194,17 @@
     };
 
     function saveState() {
+      var snap = {
+        round: state.round,
+        turnIdx: state.turnIdx,
+        swapped: state.swapped,
+        menCards: state.menCards,
+        womenCards: state.womenCards
+      };
       try {
-        localStorage.setItem(storageKey, JSON.stringify({
-          round: state.round,
-          turnIdx: state.turnIdx,
-          swapped: state.swapped,
-          menCards: state.menCards,
-          womenCards: state.womenCards
-        }));
+        localStorage.setItem(storageKey, JSON.stringify(snap));
       } catch (e) {}
+      saveGP(gameId, snap);
     }
 
     function saveSnapshot() {

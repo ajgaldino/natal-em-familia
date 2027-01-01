@@ -2,6 +2,8 @@
   'use strict';
 
   function getAPI() { return window.NatalPanelAPI; }
+  function loadGP(gameId) { var a = getAPI(); return a && a.loadGameProgress ? a.loadGameProgress(gameId) : null; }
+  function saveGP(gameId, d) { var a = getAPI(); if (a && a.saveGameProgress) a.saveGameProgress(gameId, d); }
   function ic(name, size) { return window.NatalIcons ? window.NatalIcons.svg(name, size || 16) : ''; }
   function coupleEmblem(c, size) {
     var val = c && c.emoji ? c.emoji : 'star';
@@ -153,19 +155,25 @@
       return list;
     }
 
+    var gp = loadGP(gameId) || {};
     var state = {
-      mode: 'player', // 'player' | 'team'
-      players: buildPlayers('player'),
-      startingLives: 3,
-      turnIdx: 0,
+      mode: gp.mode === 'team' ? 'team' : 'player', // 'player' | 'team'
+      players: buildPlayers(gp.mode === 'team' ? 'team' : 'player'),
+      startingLives: Number(gp.startingLives) || 3,
+      turnIdx: Number(gp.turnIdx) || 0,
       phase: 'idle', // 'idle' | 'ticking' | 'exploded'
       prompt: deck[0],
       fuseEndAt: 0,
       tickId: null,
       lastTickAt: 0,
-      roundNum: 1,
+      roundNum: Number(gp.roundNum) || 1,
       explodedPlayer: null
     };
+    if (Array.isArray(gp.livesList) && gp.livesList.length === state.players.length) {
+      state.players.forEach(function (p, i) { p.lives = Number(gp.livesList[i]); });
+    } else {
+      state.players.forEach(function (p) { p.lives = state.startingLives; });
+    }
 
     function stopClock() {
       if (state.tickId) {
@@ -270,6 +278,15 @@
     }
 
     function render() {
+      if (state.phase !== 'ticking') {
+        saveGP(gameId, {
+          mode: state.mode,
+          startingLives: state.startingLives,
+          turnIdx: state.turnIdx,
+          roundNum: state.roundNum,
+          livesList: state.players.map(function (p) { return p.lives; })
+        });
+      }
       var cur = state.players[state.turnIdx] || state.players[0];
       var stageHtml = '';
 
@@ -415,15 +432,16 @@
       });
     });
 
+    var gp = loadGP(gameId) || {};
     var state = {
-      authorIdx: 0,
+      authorIdx: Number(gp.authorIdx) || 0,
       phase: 'write', // 'write' | 'vote' | 'reveal'
       roundKey: 'tt-0-' + Date.now().toString(36),
       statements: [], // [{ text, isLie }]
       votes: {}, // { voterKey: stmtIdx }
-      scores: {}
+      scores: gp.scores || {}
     };
-    couples.forEach(function (c) { state.scores[c.id] = 0; });
+    couples.forEach(function (c) { if (state.scores[c.id] === undefined) state.scores[c.id] = 0; });
 
     function startVotePhase(t1, t2, lie) {
       state.statements = shuffle([
@@ -476,6 +494,7 @@
     }
 
     function render() {
+      saveGP(gameId, { authorIdx: state.authorIdx, scores: state.scores });
       var author = players[state.authorIdx] || players[0];
       var stageHtml = '';
 
@@ -672,16 +691,17 @@
     var api = getAPI();
     var couples = api.getCouples();
     var pool = shuffle(BLUFF_WORDS);
+    var gp = loadGP(gameId) || {};
     var state = {
-      idx: 0,
+      idx: Number(gp.idx) || 0,
       phase: 'write', // 'write' | 'vote' | 'reveal'
       roundKey: 'bd-0-' + Date.now().toString(36),
       bluffs: {}, // { coupleId: text }
       mixed: [], // [{ id, text, isReal, coupleName }]
       votes: {}, // { coupleId: optId }
-      scores: {}
+      scores: gp.scores || {}
     };
-    couples.forEach(function (c) { state.scores[c.id] = 0; });
+    couples.forEach(function (c) { if (state.scores[c.id] === undefined) state.scores[c.id] = 0; });
 
     function openVoting() {
       var cur = pool[state.idx];
@@ -735,6 +755,7 @@
     }
 
     function render() {
+      saveGP(gameId, { idx: state.idx, scores: state.scores });
       var cur = pool[state.idx];
       var stageHtml = '';
 
@@ -887,8 +908,9 @@
 
     var pool = shuffle(GARTIC_WORDS);
     var wordIdx = 0;
+    var gp = loadGP(gameId) || {};
     var state = {
-      drawerIdx: 0,
+      drawerIdx: Number(gp.drawerIdx) || 0,
       phase: 'idle', // 'idle' | 'playing' | 'done'
       roundKey: 'gt-0-' + Date.now().toString(36),
       wordObj: pool[0],
@@ -898,9 +920,9 @@
       strokes: [],
       guesses: [],
       winnerName: '',
-      scores: {}
+      scores: gp.scores || {}
     };
-    couples.forEach(function (c) { state.scores[c.id] = 0; });
+    couples.forEach(function (c) { if (state.scores[c.id] === undefined) state.scores[c.id] = 0; });
 
     function stopTimer() {
       if (state.timerId) { clearInterval(state.timerId); state.timerId = null; }
@@ -1003,6 +1025,9 @@
     }
 
     function render() {
+      if (state.phase !== 'playing') {
+        saveGP(gameId, { drawerIdx: state.drawerIdx, scores: state.scores });
+      }
       var drawer = players[state.drawerIdx] || players[0];
       var stageHtml = '';
       if (state.phase === 'idle') {

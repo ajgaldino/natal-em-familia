@@ -114,6 +114,8 @@
       gameOverrides: {},
       deletedDefaultIds: [],
       checkedMaterials: {},
+      gameProgress: {},
+      savedAt: 0,
       snowEnabled: false,
       theme: 'light'
     };
@@ -149,6 +151,8 @@
       if (parsed.gameOverrides && typeof parsed.gameOverrides === 'object') base.gameOverrides = parsed.gameOverrides;
       if (Array.isArray(parsed.deletedDefaultIds)) base.deletedDefaultIds = parsed.deletedDefaultIds;
       if (parsed.checkedMaterials && typeof parsed.checkedMaterials === 'object') base.checkedMaterials = parsed.checkedMaterials;
+      if (parsed.gameProgress && typeof parsed.gameProgress === 'object') base.gameProgress = parsed.gameProgress;
+      if (typeof parsed.savedAt === 'number') base.savedAt = parsed.savedAt;
       if (typeof parsed.snowEnabled === 'boolean') base.snowEnabled = parsed.snowEnabled;
       if (parsed.theme === 'dark' || parsed.theme === 'night') base.theme = 'dark';
       else if (parsed.theme === 'light') base.theme = 'light';
@@ -158,11 +162,79 @@
     return base;
   }
 
-  function saveState() {
+  function getSnapshot() {
+    return {
+      teamMode: state.teamMode,
+      couples: clone(state.couples),
+      scores: clone(state.scores),
+      completed: clone(state.completed),
+      customGames: clone(state.customGames),
+      gameOverrides: clone(state.gameOverrides),
+      deletedDefaultIds: clone(state.deletedDefaultIds),
+      checkedMaterials: clone(state.checkedMaterials),
+      gameProgress: clone(state.gameProgress || {}),
+      savedAt: state.savedAt || 0
+    };
+  }
+
+  function hasProgress() {
+    return (
+      Object.keys(state.scores || {}).length > 0 ||
+      Object.keys(state.completed || {}).length > 0 ||
+      Object.keys(state.gameProgress || {}).length > 0
+    );
+  }
+
+  function restoreSnapshot(snap, sourceLabel) {
+    if (!snap || typeof snap !== 'object') return false;
+    if (snap.teamMode) state.teamMode = normalizeTeamMode(snap.teamMode);
+    if (Array.isArray(snap.couples) && snap.couples.length >= 2 && snap.couples.length <= 8) {
+      state.couples = snap.couples.map(function (c, idx) {
+        var emKey = c.emoji || 'gamepad';
+        if (window.NatalIcons) emKey = window.NatalIcons.normalizeEmblemKey(emKey);
+        return {
+          id: String(c.id || ('eq-' + (idx + 1))),
+          name: String(c.name || ('Equipe ' + (idx + 1))),
+          color: c.color || TEAM_PALETTE[idx % TEAM_PALETTE.length],
+          emoji: emKey,
+          members: normalizeMembers({ name: c.name, members: c.members }, state.teamMode)
+        };
+      });
+    }
+    if (snap.scores && typeof snap.scores === 'object') state.scores = clone(snap.scores);
+    if (snap.completed && typeof snap.completed === 'object') state.completed = clone(snap.completed);
+    if (Array.isArray(snap.customGames)) state.customGames = clone(snap.customGames);
+    if (snap.gameOverrides && typeof snap.gameOverrides === 'object') state.gameOverrides = clone(snap.gameOverrides);
+    if (Array.isArray(snap.deletedDefaultIds)) state.deletedDefaultIds = clone(snap.deletedDefaultIds);
+    if (snap.checkedMaterials && typeof snap.checkedMaterials === 'object') state.checkedMaterials = clone(snap.checkedMaterials);
+    if (snap.gameProgress && typeof snap.gameProgress === 'object') state.gameProgress = clone(snap.gameProgress);
+    if (typeof snap.savedAt === 'number') state.savedAt = snap.savedAt;
+    saveState(true);
+    renderAll();
+    if (sourceLabel) showScoreToast('Progresso restaurado (' + sourceLabel + ')!');
+    return true;
+  }
+
+  function updateSaveStatusLabel() {
+    var el = document.getElementById('save-status-label');
+    if (!el || !state.savedAt) return;
+    var d = new Date(state.savedAt);
+    var hh = String(d.getHours()).padStart(2, '0');
+    var mm = String(d.getMinutes()).padStart(2, '0');
+    var ss = String(d.getSeconds()).padStart(2, '0');
+    el.textContent = 'Salvo automaticamente às ' + hh + ':' + mm + ':' + ss + ' (navegador + nuvem)';
+  }
+
+  function saveState(skipCloud) {
+    state.savedAt = Date.now();
     try {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
     } catch (e) {
       console.warn('Erro ao salvar localStorage:', e);
+    }
+    updateSaveStatusLabel();
+    if (!skipCloud && window.NatalSyncHost && window.NatalSyncHost.scheduleCloudBackup) {
+      window.NatalSyncHost.scheduleCloudBackup(getSnapshot());
     }
   }
 
@@ -1369,9 +1441,10 @@
     document.getElementById('btn-add-game').addEventListener('click', function () { openGameFormModal(null); });
 
     function resetGeneralRanking() {
-      if (!confirm('Resetar o ranking geral? Todas as pontuações e marcações de provas concluídas serão zeradas, mantendo os nomes dos casais e as brincadeiras.')) return;
+      if (!confirm('Resetar o ranking geral? Todas as pontuações e marcações de provas concluídas serão zeradas, mantendo os nomes das equipes e as brincadeiras.')) return;
       state.scores = {};
       state.completed = {};
+      state.gameProgress = {};
       saveState();
       renderAll();
       showScoreToast('Ranking geral resetado!');
@@ -1427,6 +1500,13 @@
       }
     });
 
+    document.querySelector('main').addEventListener('input', function (e) {
+      var target = e.target;
+      if (target.getAttribute('data-action') === 'input-score') {
+        setScore(target.getAttribute('data-game'), target.getAttribute('data-couple'), target.value);
+      }
+    });
+
     document.querySelector('main').addEventListener('change', function (e) {
       var target = e.target;
       var action = target.getAttribute('data-action');
@@ -1440,6 +1520,60 @@
         renderAll();
       }
     });
+
+    // Backup Nuvem & Exportação JSON
+    var btnCloudSave = document.getElementById('btn-cloud-save');
+    if (btnCloudSave) {
+      btnCloudSave.addEventListener('click', function () {
+        if (window.NatalSyncHost && window.NatalSyncHost.saveCloudBackup) {
+          window.NatalSyncHost.saveCloudBackup(getSnapshot(), true);
+          showScoreToast('Progresso salvo na nuvem!');
+        }
+      });
+    }
+    var btnCloudRestore = document.getElementById('btn-cloud-restore');
+    if (btnCloudRestore) {
+      btnCloudRestore.addEventListener('click', function () {
+        if (window.NatalSyncHost && window.NatalSyncHost.restoreCloudBackup) {
+          window.NatalSyncHost.restoreCloudBackup(true);
+        }
+      });
+    }
+    var btnExport = document.getElementById('btn-export-backup');
+    if (btnExport) {
+      btnExport.addEventListener('click', function () {
+        var blob = new Blob([JSON.stringify(getSnapshot(), null, 2)], { type: 'application/json' });
+        var url = URL.createObjectURL(blob);
+        var a = document.createElement('a');
+        a.href = url;
+        a.download = 'gincana-backup-' + new Date().toISOString().slice(0, 10) + '.json';
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        URL.revokeObjectURL(url);
+        showScoreToast('Backup exportado!');
+      });
+    }
+    var btnImport = document.getElementById('btn-import-backup');
+    var inpImport = document.getElementById('input-import-backup');
+    if (btnImport && inpImport) {
+      btnImport.addEventListener('click', function () { inpImport.click(); });
+      inpImport.addEventListener('change', function () {
+        var file = inpImport.files && inpImport.files[0];
+        if (!file) return;
+        var reader = new FileReader();
+        reader.onload = function () {
+          try {
+            var parsed = JSON.parse(String(reader.result || '{}'));
+            restoreSnapshot(parsed, 'arquivo JSON');
+          } catch (err) {
+            showScoreToast('Arquivo de backup inválido!');
+          }
+          inpImport.value = '';
+        };
+        reader.readAsText(file);
+      });
+    }
 
     // Formulário de brincadeira
     document.getElementById('game-form').addEventListener('submit', function (e) {
@@ -1526,10 +1660,14 @@
       });
     });
 
-    // Fechar modais
+    // Fechar modais (evita fechar jogo na TV sem querer clicando fora)
     document.querySelectorAll('.modal-overlay').forEach(function (overlay) {
       overlay.addEventListener('click', function (e) {
-        if (e.target === overlay || e.target.closest('[data-close-modal]')) {
+        if (e.target.closest('[data-close-modal]')) {
+          closeAllModals();
+          return;
+        }
+        if (e.target === overlay && overlay.id !== 'modal-tv-stage' && overlay.id !== 'modal-cup-memory') {
           closeAllModals();
         }
       });
@@ -1575,6 +1713,24 @@
       renderAll();
       showScoreToast('Pontuação ajustada!');
     },
+    loadGameProgress: function (gameId) {
+      if (!gameId || !state.gameProgress) return null;
+      return state.gameProgress[gameId] ? clone(state.gameProgress[gameId]) : null;
+    },
+    saveGameProgress: function (gameId, data) {
+      if (!gameId) return;
+      if (!state.gameProgress) state.gameProgress = {};
+      state.gameProgress[gameId] = clone(data);
+      saveState();
+    },
+    clearGameProgress: function (gameId) {
+      if (!gameId || !state.gameProgress) return;
+      delete state.gameProgress[gameId];
+      saveState();
+    },
+    getSnapshot: getSnapshot,
+    restoreSnapshot: restoreSnapshot,
+    hasProgress: hasProgress,
     showToast: showScoreToast,
     playBeep: playBeep,
     launchConfetti: launchConfetti,

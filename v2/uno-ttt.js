@@ -563,7 +563,7 @@
           if (parsed && typeof parsed === 'object') return parsed;
         }
       } catch (e) {}
-      return null;
+      return api && api.loadGameProgress ? api.loadGameProgress(gameId) : null;
     }
 
     var saved = loadSaved();
@@ -584,20 +584,22 @@
     };
 
     function saveAll() {
+      var snap = {
+        format: state.format,
+        playMode: state.playMode,
+        includeSpecials: state.includeSpecials,
+        useBatteries: state.useBatteries,
+        seedOrder: state.seedOrder,
+        results: state.results,
+        boards: state.boards,
+        matchGames: state.matchGames,
+        swapped: state.swapped,
+        activeStep: state.activeStep
+      };
       try {
-        localStorage.setItem(storageKey, JSON.stringify({
-          format: state.format,
-          playMode: state.playMode,
-          includeSpecials: state.includeSpecials,
-          useBatteries: state.useBatteries,
-          seedOrder: state.seedOrder,
-          results: state.results,
-          boards: state.boards,
-          matchGames: state.matchGames,
-          swapped: state.swapped,
-          activeStep: state.activeStep
-        }));
+        localStorage.setItem(storageKey, JSON.stringify(snap));
       } catch (e) {}
+      if (api && api.saveGameProgress) api.saveGameProgress(gameId, snap);
     }
 
     function stopTimer() {
