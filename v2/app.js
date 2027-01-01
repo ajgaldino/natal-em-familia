@@ -1,7 +1,8 @@
 (function () {
   'use strict';
 
-  var STORAGE_KEY = 'natal_gincana_v1';
+  var STORAGE_KEY = 'gincana_arcade_v2';
+  var LEGACY_STORAGE_KEY = 'natal_gincana_v1';
   var DEFAULTS = window.NATAL_DEFAULTS || { couples: [], milestones: [], games: [] };
 
   var state = loadState();
@@ -125,6 +126,17 @@
     var base = defaultState();
     try {
       var raw = localStorage.getItem(STORAGE_KEY);
+      var migratedFromLegacy = false;
+      if (!raw) {
+        var legacyRaw = localStorage.getItem(LEGACY_STORAGE_KEY);
+        if (legacyRaw) {
+          var legacyParsed = JSON.parse(legacyRaw);
+          if (legacyParsed && (legacyParsed.teamMode || legacyParsed.savedAt || legacyParsed.gameProgress)) {
+            raw = legacyRaw;
+            migratedFromLegacy = true;
+          }
+        }
+      }
       if (!raw) return base;
       var parsed = JSON.parse(raw);
       base.teamMode = normalizeTeamMode(parsed.teamMode);
@@ -156,6 +168,9 @@
       if (typeof parsed.snowEnabled === 'boolean') base.snowEnabled = parsed.snowEnabled;
       if (parsed.theme === 'dark' || parsed.theme === 'night') base.theme = 'dark';
       else if (parsed.theme === 'light') base.theme = 'light';
+      if (migratedFromLegacy) {
+        try { localStorage.setItem(STORAGE_KEY, JSON.stringify(base)); } catch (err) {}
+      }
     } catch (e) {
       console.warn('Erro ao ler localStorage:', e);
     }
@@ -179,9 +194,12 @@
 
   function hasProgress() {
     return (
+      (Number(state.savedAt) || 0) > 0 ||
       Object.keys(state.scores || {}).length > 0 ||
       Object.keys(state.completed || {}).length > 0 ||
-      Object.keys(state.gameProgress || {}).length > 0
+      Object.keys(state.gameProgress || {}).length > 0 ||
+      (Array.isArray(state.customGames) && state.customGames.length > 0) ||
+      (state.teamMode && state.teamMode !== 'duplas')
     );
   }
 
@@ -208,8 +226,8 @@
     if (Array.isArray(snap.deletedDefaultIds)) state.deletedDefaultIds = clone(snap.deletedDefaultIds);
     if (snap.checkedMaterials && typeof snap.checkedMaterials === 'object') state.checkedMaterials = clone(snap.checkedMaterials);
     if (snap.gameProgress && typeof snap.gameProgress === 'object') state.gameProgress = clone(snap.gameProgress);
-    if (typeof snap.savedAt === 'number') state.savedAt = snap.savedAt;
-    saveState(true);
+    state.savedAt = Number(snap.savedAt) || Date.now();
+    saveState(true, false, true);
     renderAll();
     if (sourceLabel) showScoreToast('Progresso restaurado (' + sourceLabel + ')!');
     return true;
@@ -225,16 +243,22 @@
     el.textContent = 'Salvo automaticamente às ' + hh + ':' + mm + ':' + ss + ' (navegador + nuvem)';
   }
 
-  function saveState(skipCloud) {
-    state.savedAt = Date.now();
+  function saveState(skipCloud, immediateCloud, preserveTimestamp) {
+    if (!preserveTimestamp || !state.savedAt) {
+      state.savedAt = Date.now();
+    }
     try {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
     } catch (e) {
       console.warn('Erro ao salvar localStorage:', e);
     }
     updateSaveStatusLabel();
-    if (!skipCloud && window.NatalSyncHost && window.NatalSyncHost.scheduleCloudBackup) {
-      window.NatalSyncHost.scheduleCloudBackup(getSnapshot());
+    if (!skipCloud && window.NatalSyncHost) {
+      if (immediateCloud && window.NatalSyncHost.saveCloudBackup) {
+        window.NatalSyncHost.saveCloudBackup(getSnapshot(), true);
+      } else if (window.NatalSyncHost.scheduleCloudBackup) {
+        window.NatalSyncHost.scheduleCloudBackup(getSnapshot());
+      }
     }
   }
 
@@ -995,7 +1019,7 @@
         var rawNames = (document.getElementById('team-shuffle-names').value || '').trim();
         var names = rawNames.split(/[\n,;]+/).map(function (s) { return s.trim(); }).filter(Boolean);
         if (names.length < 2) {
-          showToast('Digite pelo menos 2 nomes para sortear!');
+          showScoreToast('Digite pelo menos 2 nomes para sortear!');
           return;
         }
         for (var i = names.length - 1; i > 0; i--) {
@@ -1027,7 +1051,7 @@
         });
         modalShowShuffler = false;
         renderCouplesModal();
-        showToast(groups.length + ' equipes sorteadas!');
+        showScoreToast(groups.length + ' equipes sorteadas!');
       });
     }
 
@@ -1445,7 +1469,7 @@
       state.scores = {};
       state.completed = {};
       state.gameProgress = {};
-      saveState();
+      saveState(false, true);
       renderAll();
       showScoreToast('Ranking geral resetado!');
     }
@@ -1615,7 +1639,7 @@
         state.customGames.push(payload);
       }
 
-      saveState();
+      saveState(false, true);
       closeAllModals();
       renderAll();
     });
@@ -1623,6 +1647,34 @@
     // Formulário das equipes
     document.getElementById('couples-form').addEventListener('submit', function (e) {
       e.preventDefault();
+      var fieldsEl = document.getElementById('couples-fields');
+      if (fieldsEl) {
+        fieldsEl.querySelectorAll('[data-team-single]').forEach(function (inp) {
+          var idx = Number(inp.getAttribute('data-team-single'));
+          if (modalDraftTeams[idx]) {
+            var val = inp.value.trim();
+            modalDraftTeams[idx].name = val;
+            modalDraftTeams[idx].members = [val || 'Jogador'];
+          }
+        });
+        fieldsEl.querySelectorAll('[data-team-name]').forEach(function (inp) {
+          var idx = Number(inp.getAttribute('data-team-name'));
+          if (modalDraftTeams[idx]) modalDraftTeams[idx].name = inp.value.trim();
+        });
+        fieldsEl.querySelectorAll('[data-team-member]').forEach(function (inp) {
+          var parts = inp.getAttribute('data-team-member').split(':');
+          var idx = Number(parts[0]);
+          var mIdx = Number(parts[1]);
+          if (modalDraftTeams[idx]) {
+            modalDraftTeams[idx].members[mIdx] = inp.value.trim() || ('Pessoa ' + (mIdx + 1));
+          }
+        });
+        fieldsEl.querySelectorAll('[data-team-csv]').forEach(function (inp) {
+          var idx = Number(inp.getAttribute('data-team-csv'));
+          var parsed = inp.value.split(/[,;]+/).map(function (s) { return s.trim(); }).filter(Boolean);
+          if (modalDraftTeams[idx] && parsed.length) modalDraftTeams[idx].members = parsed;
+        });
+      }
       state.teamMode = normalizeTeamMode(modalDraftMode);
       state.couples = modalDraftTeams.map(function (t, idx) {
         var cleanMembers = normalizeMembers(t, state.teamMode);
@@ -1635,10 +1687,10 @@
           members: cleanMembers
         };
       });
-      saveState();
+      saveState(false, true);
       closeAllModals();
       renderAll();
-      showToast('Equipes atualizadas (' + state.couples.length + ')!');
+      showScoreToast('Equipes atualizadas (' + state.couples.length + ')!');
     });
 
     // Cronômetro
@@ -1742,5 +1794,6 @@
   initSnow();
   bindEvents();
   renderAll();
+  updateSaveStatusLabel();
   if (window.NatalSyncHost) window.NatalSyncHost.init();
 })();

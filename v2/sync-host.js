@@ -16,6 +16,7 @@
   var lastActiveGame = { type: 'lobby' };
   var pushTimer = null;
   var backupTimer = null;
+  var pendingBackupSnapshot = null;
 
   function loadRoomCode() {
     try {
@@ -195,40 +196,100 @@
   function saveCloudBackup(snapshot, immediate) {
     if (!sb || !snapshot) return;
     var run = function () {
+      var snapToSave = pendingBackupSnapshot || snapshot;
+      pendingBackupSnapshot = null;
       sb.from('player_actions')
-        .delete()
-        .eq('room_code', roomCode)
-        .eq('round_key', '__HOST_BACKUP__')
-        .then(function () {
-          return sb.from('player_actions').insert({
-            room_code: roomCode,
-            couple_id: '__host__',
-            member_idx: 0,
-            member_name: 'HOST',
-            action_type: 'host_state_backup',
-            round_key: '__HOST_BACKUP__',
-            payload: snapshot
-          });
+        .insert({
+          room_code: roomCode,
+          couple_id: '__host__',
+          member_idx: 0,
+          member_name: 'HOST',
+          action_type: 'host_state_backup',
+          round_key: '__HOST_BACKUP__',
+          payload: snapToSave
         })
+        .select('id')
+        .single()
         .then(function (res) {
-          if (res && res.error) console.warn('Cloud backup error:', res.error.message);
+          if (res && res.error) {
+            console.warn('Cloud backup error:', res.error.message);
+            return;
+          }
+          var newId = res && res.data ? res.data.id : null;
+          if (newId != null) {
+            sb.from('player_actions')
+              .delete()
+              .eq('room_code', roomCode)
+              .eq('round_key', '__HOST_BACKUP__')
+              .eq('action_type', 'host_state_backup')
+              .lt('id', newId)
+              .then(function () {});
+          }
         });
     };
     if (immediate) {
-      if (backupTimer) clearTimeout(backupTimer);
+      if (backupTimer) {
+        clearTimeout(backupTimer);
+        backupTimer = null;
+      }
+      pendingBackupSnapshot = snapshot;
       run();
     } else {
+      pendingBackupSnapshot = snapshot;
       if (backupTimer) clearTimeout(backupTimer);
       backupTimer = setTimeout(run, 1200);
     }
+  }
+
+  function flushPendingBackup() {
+    if (!pendingBackupSnapshot || !cfg.url || !cfg.key) return;
+    var snapToSend = pendingBackupSnapshot;
+    pendingBackupSnapshot = null;
+    if (backupTimer) {
+      clearTimeout(backupTimer);
+      backupTimer = null;
+    }
+    try {
+      var headers = {
+        'Content-Type': 'application/json',
+        apikey: cfg.key,
+        Prefer: 'return=minimal'
+      };
+      if (String(cfg.key).indexOf('eyJ') === 0) {
+        headers.Authorization = 'Bearer ' + cfg.key;
+      }
+      fetch(String(cfg.url).replace(/\/+$/, '') + '/rest/v1/player_actions', {
+        method: 'POST',
+        keepalive: true,
+        headers: headers,
+        body: JSON.stringify({
+          room_code: roomCode,
+          couple_id: '__host__',
+          member_idx: 0,
+          member_name: 'HOST',
+          action_type: 'host_state_backup',
+          round_key: '__HOST_BACKUP__',
+          payload: snapToSend
+        })
+      }).catch(function () {});
+    } catch (e) {}
   }
 
   function scheduleCloudBackup(snapshot) {
     saveCloudBackup(snapshot, false);
   }
 
-  function restoreCloudBackup(force) {
-    if (!sb || !window.NatalPanelAPI) return;
+  function restoreCloudBackup(force, onDone) {
+    var doneCalled = false;
+    function done() {
+      if (doneCalled) return;
+      doneCalled = true;
+      if (typeof onDone === 'function') onDone();
+    }
+    if (!sb || !window.NatalPanelAPI) {
+      done();
+      return;
+    }
     sb.from('player_actions')
       .select('payload')
       .eq('room_code', roomCode)
@@ -238,19 +299,29 @@
       .limit(1)
       .maybeSingle()
       .then(function (res) {
+        var api = window.NatalPanelAPI;
+        var localSnap = api.getSnapshot ? api.getSnapshot() : { savedAt: 0 };
+        var localSavedAt = Number(localSnap.savedAt) || 0;
         if (!res || !res.data || !res.data.payload) {
-          if (force && window.NatalPanelAPI.showToast) {
-            window.NatalPanelAPI.showToast('Nenhum backup encontrado na nuvem para esta sala.');
+          if (force && api.showToast) {
+            api.showToast('Nenhum backup encontrado na nuvem para esta sala.');
+          } else if (!force && localSavedAt > 0) {
+            saveCloudBackup(localSnap, true);
           }
+          done();
           return;
         }
         var cloudSnap = res.data.payload;
-        var api = window.NatalPanelAPI;
-        var localSnap = api.getSnapshot ? api.getSnapshot() : { savedAt: 0 };
-        var shouldRestore = Boolean(force) || !api.hasProgress() || ((cloudSnap.savedAt || 0) > (localSnap.savedAt || 0));
+        var cloudSavedAt = Number(cloudSnap.savedAt) || 0;
+        var shouldRestore = Boolean(force) || (localSavedAt === 0 && cloudSavedAt > 0) || (cloudSavedAt > localSavedAt);
         if (shouldRestore) {
           api.restoreSnapshot(cloudSnap, 'nuvem');
+        } else if (localSavedAt > cloudSavedAt) {
+          saveCloudBackup(localSnap, true);
         }
+        done();
+      }, function () {
+        done();
       });
   }
 
@@ -262,15 +333,26 @@
     if (!sb) {
       sb = window.supabase.createClient(cfg.url, cfg.key);
     }
-    connectChannel();
-    restoreCloudBackup(false);
+    window.addEventListener('pagehide', flushPendingBackup);
+    document.addEventListener('visibilitychange', function () {
+      if (document.visibilityState === 'hidden') flushPendingBackup();
+    });
+    restoreCloudBackup(false, function () {
+      connectChannel();
+    });
   }
 
   function setRoomCode(newCode) {
     roomCode = normalizeCode(newCode);
     try { localStorage.setItem(ROOM_KEY, roomCode); } catch (e) {}
-    connectChannel();
-    renderRoomModalBody();
+    if (!sb) {
+      renderRoomModalBody();
+      return;
+    }
+    restoreCloudBackup(false, function () {
+      connectChannel();
+      renderRoomModalBody();
+    });
   }
 
   function syncDashboard(couples, rankedStandings) {
